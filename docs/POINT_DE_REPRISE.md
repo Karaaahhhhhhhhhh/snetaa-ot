@@ -1,0 +1,32 @@
+# Point de reprise — application SNETAA-FO Orléans-Tours
+
+État au 28/11/2026 : **version n°39** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
+
+## Architecture
+- Application web locale (PWA, GitHub Pages), sans serveur ni base en ligne : scripts classiques (`js/*.js`, objets globaux), données dans IndexedDB (objet `D`, sauvegarde différée par `save()`).
+- Noyau `js/core.js` : `D`, `ME` (utilisateur), `can(perm)`, `PERMS`, `REF`, `P` (personnes), `App.routes`, `UI.modal/toast/confirm/prompt`, `$`/`$$`, `log()`, `exportXLSX`, `APP_VERSION`.
+- Équipe : sections chiffrées par membre via Dropbox (`invitation.js` → `sousEnsemble`, `votants.js` → retours `donneesRetour/appliquerRetour`). Les règles d'accès sont appliquées en construisant la section de chaque membre.
+- Cache hors ligne : `sw.js` (`CACHE 'snetaa-ot-vNN'`, réseau d'abord).
+
+## Modules récents
+- `js/frais.js` : fiches de frais **libres** (une fiche regroupe tous les frais depuis la précédente), déplacements repliables avec récapitulatif, convocation exigée par déplacement, justificatifs photographiés (stockés **sur l'appareil**, IndexedDB `snetaa-frais-photos`) lus par OCR (Tesseract, `lib/frais/`), émetteurs reconnus (`EMETTEURS`) et appris (`prof().emetteurs`), relevés multi-lignes (`p.lignes`, surlignage sur le PDF), justificatif partagé (`p.liens`), PDF jsPDF, circuit trésorerie (statuts brouillon / envoyée / à corriger / validée / payée). Barème : 0,20 €/km, péage et parking 100 %, repas au réel plafonné à 10 € sur justificatif (`D.meta.frais.baremes`).
+- `js/reudocs.js` : convocation, ordre du jour, formulaire « Exercice du droit syndical » pré-rempli (pdf-lib sur `lib/docs/formulaire-droit-syndical-vierge.pdf`), invitation des membres du SNETAA national, envoi Thunderbird (mailto) et ZIP + CSV pour Mail Merge, lieux de réunion (dont UD/UL FO de l'académie). Documents imprimables : couleurs en filets et texte, **pas d'aplats foncés**.
+- `js/carriere.js` : barème des cotisations (indicatif : adhésions et cotisations gérées par le national), grille PDF à diffuser.
+- `js/params.js` : carte (lieux de réunion et UD/UL FO en calque), utilisateurs et droits, membres extérieurs (`categorie: 'externe'`, hors votants et relances).
+- `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
+- `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.
+
+## Règles à respecter
+- Aucune donnée personnelle d'adhérent dans le code public ; jamais la signature manuscrite dans le dépôt (elle reste dans les données de l'application).
+- Sauvegardes Dropbox chiffrées par mot de passe obligatoire ; code d'invitation par SMS individuel.
+- Photos des justificatifs : sur l'appareil et dans le PDF, jamais envoyées ailleurs ; seules les coordonnées nécessaires au calcul d'itinéraire partent vers l'IGN.
+- Mails : ouverts dans Thunderbird (mailto), objet préfixé « [SNETAA-FO] » ; « SNETAA » sans « -FO » dans les mails au national ; capa@ pour les adhérents, contact@ pour le national et le rectorat.
+
+## Méthode de travail
+- Copie de travail → dépôt : copier sans les fichiers `tmp_*`, vérifier `git fetch` (une autre session peut publier), incrémenter `APP_VERSION` (core.js) et `CACHE` (sw.js), commit, push.
+- Tests : Playwright (Chrome) sur un serveur local, création d'un compte de test, contrôle des calculs, de l'OCR sur des tickets d'essai, du PDF, des règles d'accès et de l'affichage à 390 px sans défilement horizontal.
+
+## En attente / idées
+- Améliorer la lecture des vrais relevés de péage mensuels (en attente d'exemples réels).
+- Compléter les adresses des unions locales FO (Vierzon, Dreux, Vendôme…) et vérifier celles marquées « à vérifier ».
