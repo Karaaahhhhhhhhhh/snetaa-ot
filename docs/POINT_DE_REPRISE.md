@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 28/11/2026 : **version n°39** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 28/11/2026 : **version n°40** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
@@ -16,6 +16,15 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 - `js/params.js` : carte (lieux de réunion et UD/UL FO en calque), utilisateurs et droits, membres extérieurs (`categorie: 'externe'`, hors votants et relances).
 - `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
 - `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.
+
+## Sécurité (v40, audit du 28/11/2026)
+- Identifiants : tout fichier reçu passe par `jsonSur()` et la base par `Ids.assainir()` (au `migrate`) ; ne jamais insérer dans un `onclick` une valeur qui n'est pas un identifiant vérifié.
+- Retours des militants : `Votants.appliquerRetour(r, exp)` exige l'expéditeur vérifié par sa clé ; périmètre via `Secu.perimetreIds(u)`.
+- Code personnel : `Auth.verifierPin(u, pin)` (PBKDF2 600 000, format `p2$`) ; ne plus comparer `hashPin` à la main.
+- Chiffrement : `Crypto.ITER` = 600 000, champ `it` dans les fichiers. Sauvegardes toujours chiffrées.
+- CSP dans `index.html` : ajouter tout nouveau service en ligne à `connect-src` / `img-src`.
+- Restent à faire après le 10/12 : base chiffrée sur l'appareil, domaine dédié (Pupitre partage l'origine), SheetJS 0.20.3 (fichier à récupérer sur cdn.sheetjs.com, bloqué ici). Rapport d'audit : document « Audit de sécurité — Application SNETAA-FO Orléans-Tours (v39) ».
+- Après le 10/12 : retirer toute la partie élections / cahier de votants, effacer les intentions de vote, garder un fichier de sympathisants (futurs adhérents) avec relances.
 
 ## Règles à respecter
 - Aucune donnée personnelle d'adhérent dans le code public ; jamais la signature manuscrite dans le dépôt (elle reste dans les données de l'application).
