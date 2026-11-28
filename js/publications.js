@@ -19,7 +19,7 @@ const Pubs = {
       <div class="toolbar" style="margin:1rem 0 .5rem"><input placeholder="Rechercher (n°, titre, sujet…)" style="max-width:260px" value="${esc(f.q)}" onchange="Pubs._filtre=Object.assign(Pubs._filtre||{},{q:this.value});App.route()"> <select style="width:auto" onchange="Pubs._filtre=Object.assign(Pubs._filtre||{},{c:this.value});App.route()">${UI.opts(Pubs.CATS, f.c, 'Toutes les catégories')}</select> <span class="small mut">${l.length} publication(s)</span></div>
       <div class="tablewrap"><table><thead><tr><th></th><th>Date</th><th>Titre</th><th>Catégorie</th><th>Lien / fichier</th><th></th></tr></thead><tbody>
       ${l.map(x => `<tr><td>${x.epingle ? '📌' : ''}</td><td class="nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.titre)}</b>${x.description ? `<div class="small mut">${esc(x.description)}</div>` : ''}${(x.sommaire || []).length ? `<details class="small" style="margin-top:.25rem" ${f.q ? 'open' : ''}><summary style="cursor:pointer;color:var(--violet)">Sommaire (${x.sommaire.length} sujets)</summary><ul style="margin:.3rem 0 0 1rem;padding:0">${x.sommaire.map(t => `<li>${f.q && norm(t).includes(norm(f.q)) ? '<mark>' + esc(t) + '</mark>' : esc(t)}</li>`).join('')}</ul></details>` : ''}</td><td><span class="tag ${x.categorie === 'Bulletin d\'adhésion' ? 'ok' : ''}">${esc(x.categorie)}</span></td>
-        <td class="small">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">ouvrir le lien</a> · <a href="#" onclick="copyText(${JSON.stringify(x.url).replace(/"/g, '&quot;')});return false">copier</a>` : ''}${x.page && x.page !== x.url ? ` · <a href="${esc(x.page)}" target="_blank" rel="noopener">page du site</a>` : ''} ${x.fichier ? `<a href="${x.fichier.data}" download="${esc(x.fichier.nom)}">📎 ${esc(x.fichier.nom)}</a>` : ''}</td>
+        <td class="small">${x.url ? `<a href="${esc(lienSur(x.url))}" target="_blank" rel="noopener">ouvrir le lien</a> · <a href="#" onclick="copyText(${JSON.stringify(x.url).replace(/"/g, '&quot;')});return false">copier</a>` : ''}${x.page && x.page !== x.url ? ` · <a href="${esc(lienSur(x.page))}" target="_blank" rel="noopener">page du site</a>` : ''} ${x.fichier ? `<a href="${esc(fichierSur(x.fichier.data))}" download="${esc(x.fichier.nom)}">📎 ${esc(x.fichier.nom)}</a>` : ''}</td>
         <td class="nowrap">${g ? `<button class="btn sm ghost" onclick="Pubs.edit('${x.id}')">Modifier</button><button class="btn sm ghost" onclick="Pubs.suppr('${x.id}')">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune publication</td></tr>'}</tbody></table></div>
       <p class="small mut">📌 Les publications épinglées sont insérées par la variable <code>{publications}</code> et proposées en premier lors des envois.</p>`;
   },
@@ -51,7 +51,7 @@ const Pubs = {
   },
   lire(txt) {
     txt = String(txt || '').replace(/^\uFEFF/, '').trim();
-    if (/^[\[{]/.test(txt)) { const o = JSON.parse(txt); return Array.isArray(o) ? o : (o.publications || [o]); }
+    if (/^[\[{]/.test(txt)) { const o = jsonSur(txt); return Array.isArray(o) ? o : (o.publications || [o]); }
     const l = [];
     txt.split(/^={3,}\s*PUBLICATION\s*={3,}\s*$/mi).slice(1).forEach(bloc => {
       const o = {}; bloc.split(/^={3,}\s*FIN\s*={3,}\s*$/mi)[0].split('\n').forEach(li => { const r = li.match(/^\s*([a-zéè]+)\s*:\s*(.*)$/i); if (r) o[norm(r[1]).replace(/ /g, '')] = r[2].trim(); });

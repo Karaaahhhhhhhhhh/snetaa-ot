@@ -328,7 +328,7 @@ function refineCorners(src,cornersN,loose=false){
 let pdfjsP=null;
 function getPdfjs(){if(!pdfjsP)pdfjsP=(async()=>{await runLib("pdfjs");window.pdfjsLib.GlobalWorkerOptions.workerSrc=absUrl(LIB+"pdf.worker.min.js");return window.pdfjsLib})().catch(e=>{pdfjsP=null;throw e});return pdfjsP}
 async function pdfToCanvases(file,maxPages=6){
-  const lib=await getPdfjs();const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const lib=await getPdfjs();const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
   const out=[];let text="";const lignesPdf=[];
   for(let i=1;i<=Math.min(doc.numPages,maxPages);i++){const pg=await doc.getPage(i);
     const vp0=pg.getViewport({scale:1});
@@ -1241,7 +1241,7 @@ async function makeBackup(){
 }
 async function restoreBackup(file){
   const msg=$("#bkMsg");if(msg)msg.textContent="Restauration…";
-  try{const d=JSON.parse(await file.text());if(!d||d.app!=="frais-syndicaux"||!d.fiches)throw new Error("ce fichier n'est pas une sauvegarde de frais");
+  try{const d=jsonSur(await file.text());if(!d||d.app!=="frais-syndicaux"||!d.fiches)throw new Error("ce fichier n'est pas une sauvegarde de frais");
     const ent=Object.entries(d.images||{});let i=0;
     for(const [id,url] of ent){i++;if(msg)msg.textContent=`Restauration des images… ${i}/${ent.length}`;const bl=await (await fetch(url)).blob();await Store.idbOp("blobs","readwrite",s=>s.put(bl,id));if(Store.urls.has(id))URL.revokeObjectURL(Store.urls.get(id));Store.urls.set(id,URL.createObjectURL(bl))}
     let nf=0;for(const f of Object.values(d.fiches)){if(f.userId&&f.userId!==ME.id)continue;if(!f.userId)Object.assign(f,{userId:ME.id,mois:f.mois||"",hist:f.hist||[]});convertDep(f);const ex=get(f.id);if(ex){if((ex.maj||0)>(f.maj||f.updatedAt||0))continue;D.fraisFiches=all().filter(x=>x.id!==f.id)}all().push(f);nf++}
@@ -1364,7 +1364,7 @@ async function buildBundle(fids,onProg){
 async function unpackBundle(u8){
   if(u8[0]!==70||u8[1]!==83||u8[2]!==66||u8[3]!==49)throw new Error("données reçues illisibles");
   const flag=u8[4],len=new DataView(u8.buffer,u8.byteOffset).getUint32(5);let js=u8.subarray(9,9+len);if(flag&1){js=await gz(js,"d");if(!js)throw new Error("ce navigateur ne sait pas décompresser les données")}
-  const meta=JSON.parse(new TextDecoder().decode(js));let o=9+len;const imgs=[];for(const im of meta.images){imgs.push({id:im.id,bytes:u8.slice(o,o+im.len)});o+=im.len}
+  const meta=jsonSur(new TextDecoder().decode(js));let o=9+len;const imgs=[];for(const im of meta.images){imgs.push({id:im.id,bytes:u8.slice(o,o+im.len)});o+=im.len}
   return{meta,imgs};
 }
 async function importBundle(b){

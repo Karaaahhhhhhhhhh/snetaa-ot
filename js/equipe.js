@@ -16,8 +16,8 @@ const Equipe = {
 
   etat() { return (D.meta.equipe = D.meta.equipe || { historique: [] }); },
   genMdp() {
-    const r = crypto.getRandomValues(new Uint32Array(5)), M = Equipe.MOTS;
-    return [0, 1, 2, 3].map(i => M[r[i] % M.length]).join('-') + '-' + String(10 + r[4] % 90);
+    const r = crypto.getRandomValues(new Uint32Array(7)), M = Equipe.MOTS;
+    return [0, 1, 2, 3, 4, 5].map(i => M[r[i] % M.length]).join('-') + '-' + String(10 + r[6] % 90);
   },
   membres() { return D.users.filter(u => u.actif !== false && u.invitation && u.invitation.secret && u.invitation.statut !== 'révoquée' && !Droits.roles(u).includes('admin')); },
   direct(u) { try { const x = new URL(u); if (/(^|\.)dropbox\.com$/.test(x.hostname)) { x.hostname = 'dl.dropboxusercontent.com'; x.searchParams.delete('dl'); } return x.toString(); } catch (e) { return u; } },
@@ -78,7 +78,7 @@ const Equipe = {
   },
   async verifierCode(titre) {
     const pin = await UI.prompt(titre || 'Confirmation', 'Ton code personnel :', '', 'password'); if (pin == null) return false;
-    if (await Auth.hashPin(pin.trim(), ME.salt) !== ME.pin) { UI.toast('Code incorrect', 'r'); return false; }
+    if (!await Auth.verifierPin(ME, pin.trim())) { UI.toast('Code incorrect', 'r'); return false; }
     return true;
   },
   async nouveauMdp() {
@@ -132,11 +132,12 @@ const Equipe = {
       const res = [];
       for (const f of l) {
         try {
-          const o = JSON.parse(await Equipe.canal.lire(f.path_display));
+          const o = jsonSur(await Equipe.canal.lire(f.path_display));
           const u = o.type === 'retour-equipe' && D.users.find(x => x.id === o.userId);
-          if (!u || !u.invitation || !u.invitation.secret) throw new Error('expéditeur inconnu');
+          if (!u || !u.invitation || !u.invitation.secret || u.actif === false || u.invitation.statut === 'révoquée') throw new Error('expéditeur inconnu ou révoqué');
           const r = await Crypto.decrypt(o.data, u.invitation.secret);
-          const st = Votants.appliquerRetour(r);
+          if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
+          const st = Votants.appliquerRetour(r, u);
           await Equipe.canal.deplacer(f.path_display, Equipe.DOSSIER_RETOURS + '/traites/' + f.name);
           res.push(`<li><b>${esc(u.prenom + ' ' + u.nom)}</b> (${fmtDT(r.date)}) : ${st.nMaj} fiches, ${st.nContacts} contacts, ${st.nNew} nouvelles personnes, ${st.nVal} modification(s) à valider, ${st.nJ} action(s) au journal</li>`);
         } catch (er) { res.push(`<li class="mut">${esc(f.name)} : non intégré (${esc(er.message)})</li>`); }
@@ -201,8 +202,9 @@ const Equipe = {
   },
   /* ancien format de retour militant déposé par mail : l'admin l'intègre via « Intégrer un retour » */
   async integrerFichier(txt) {
-    const o = JSON.parse(txt); if (o.type !== 'retour-equipe') return false;
-    const u = D.users.find(x => x.id === o.userId); if (!u || !u.invitation || !u.invitation.secret) throw new Error('expéditeur inconnu');
-    return Votants.appliquerRetour(await Crypto.decrypt(o.data, u.invitation.secret));
+    const o = jsonSur(txt); if (o.type !== 'retour-equipe') return false;
+    const u = D.users.find(x => x.id === o.userId); if (!u || !u.invitation || !u.invitation.secret || u.actif === false || u.invitation.statut === 'révoquée') throw new Error('expéditeur inconnu ou révoqué');
+    const r = await Crypto.decrypt(o.data, u.invitation.secret); if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
+    return Votants.appliquerRetour(r, u);
   }
 };

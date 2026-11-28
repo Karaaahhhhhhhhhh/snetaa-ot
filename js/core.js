@@ -3,13 +3,34 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-11-28 n°39';
+const APP_VERSION = '2026-11-28 n°40';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+/* ---------- Sécurité : identifiants sûrs (aucun guillemet, chevron ni espace) ----------
+   Les identifiants sont insérés dans des attributs onclick : ceux qui viennent d'un fichier
+   (retour, paquet, sauvegarde, import) sont vérifiés et remplacés s'ils ne sont pas conformes. */
+const Ids = {
+  OK: /^[A-Za-z0-9_.:-]{1,80}$/,
+  CLE: /^(id|pid|uid|par|militant|majPar|userId|.+Id)$/,
+  corrige(k, v) { if (typeof v !== 'string' || !Ids.CLE.test(k) || v === '' || Ids.OK.test(v)) return v; Ids.n++; return k === 'id' ? uid() : ''; },
+  n: 0,
+  /* parcourt un objet déjà chargé (base locale, sauvegarde restaurée) */
+  assainir(o, prof) {
+    prof = prof || 0; if (!o || typeof o !== 'object' || prof > 40) return o;
+    if (Array.isArray(o)) { for (let i = 0; i < o.length; i++) Ids.assainir(o[i], prof + 1); return o; }
+    for (const k of Object.keys(o)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') { delete o[k]; continue; } const v = o[k]; if (v && typeof v === 'object') Ids.assainir(v, prof + 1); else o[k] = Ids.corrige(k, v); }
+    return o;
+  }
+};
+/* liens : seuls http(s), mailto, tel, sms et les fichiers joints (data:/blob:) sont autorisés */
+function lienSur(u) { const s = String(u == null ? '' : u).trim(); return /^(https?:\/\/|mailto:|tel:|sms:|#)/i.test(s) ? s : '#'; }
+function fichierSur(u) { const s = String(u == null ? '' : u).trim(); return /^(data:(application\/pdf|image\/(png|jpe?g|gif|webp))[;,]|blob:)/i.test(s) ? s : '#'; }
+/* JSON.parse sûr pour tout fichier reçu */
+function jsonSur(txt) { return JSON.parse(txt, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : Ids.corrige(k, v)); }
 function pad2(n) { return String(n).padStart(2, '0'); }
 function todayISO() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 function nowISO() { return new Date().toISOString(); }
@@ -66,7 +87,7 @@ function exportXLSX(name, sheets) { // sheets: {NomFeuille: [ {col:val} ]}
 }
 function exportCSV(name, rows, sep = ';') {
   const cols = Object.keys(rows[0] || {});
-  const q = v => { const s = String(v == null ? '' : v); return /[";\n,]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d[\d\s.,]*$/.test(s)) s = "'" + s; return /[";\n,]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const txt = '﻿' + [cols.map(q).join(sep), ...rows.map(r => cols.map(c => q(r[c])).join(sep))].join('\r\n');
   download(name, txt, 'text/csv;charset=utf-8');
 }
@@ -81,7 +102,17 @@ function decodeText(buf) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { return new TextDecoder('windows-1252').decode(buf); }
 }
 /* Lecture d'un tableur (xlsx, xls, ods, csv) → { sheets: {nom: [[...]]} } */
+function xlsxSur(fn) {
+  const avant = new Set(Object.getOwnPropertyNames(Object.prototype));
+  try { return fn(); }
+  finally { Object.getOwnPropertyNames(Object.prototype).forEach(k => { if (!avant.has(k)) { delete Object.prototype[k]; console.warn('Propriété suspecte retirée après lecture du tableur : ' + k); } }); }
+}
 async function readSheetFile(file) {
+  const avant = new Set(Object.getOwnPropertyNames(Object.prototype));
+  try { return await _readSheetFile(file); }
+  finally { Object.getOwnPropertyNames(Object.prototype).forEach(k => { if (!avant.has(k)) { delete Object.prototype[k]; console.warn('Propriété suspecte retirée après lecture du tableur : ' + k); } }); }
+}
+async function _readSheetFile(file) {
   const buf = await readFile(file, 'buffer');
   let wb;
   if (/\.(csv|txt|tsv)$/i.test(file.name)) {
@@ -113,19 +144,26 @@ const Crypto = {
   ok() { return !!(window.crypto && crypto.subtle); },
   b64(buf) { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); },
   unb64(s) { const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; },
-  async key(pass, salt) {
+  ITER: 600000, // OWASP 2025 : PBKDF2-HMAC-SHA-256, 600 000 itérations minimum
+  async key(pass, salt, it) {
     const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: it || 150000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  },
+  /* empreinte lente d'un code personnel (format « p2$ ») */
+  async pinHash(pin, salt) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode('snetaa-pin:' + salt), iterations: this.ITER, hash: 'SHA-256' }, k, 256);
+    return 'p2$' + Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
   },
   async encrypt(obj, pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.key(pass, salt), new TextEncoder().encode(JSON.stringify(obj)));
-    return JSON.stringify({ snetaaEnc: 1, salt: this.b64(salt), iv: this.b64(iv), data: this.b64(data) });
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.key(pass, salt, this.ITER), new TextEncoder().encode(JSON.stringify(obj)));
+    return JSON.stringify({ snetaaEnc: 1, it: this.ITER, salt: this.b64(salt), iv: this.b64(iv), data: this.b64(data) });
   },
   async decrypt(txt, pass) {
     const o = JSON.parse(txt);
-    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.unb64(o.iv) }, await this.key(pass, this.unb64(o.salt)), this.unb64(o.data));
-    return JSON.parse(new TextDecoder().decode(data));
+    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: this.unb64(o.iv) }, await this.key(pass, this.unb64(o.salt), Math.min(Math.max(+o.it || 150000, 100000), 5000000)), this.unb64(o.data));
+    return jsonSur(new TextDecoder().decode(data));
   },
   async hash(s) {
     if (this.ok()) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -135,7 +173,7 @@ const Crypto = {
 /* Lit un fichier JSON éventuellement chiffré */
 async function readJSONMaybeEncrypted(file) {
   const txt = await readFile(file, 'text');
-  let o; try { o = JSON.parse(txt); } catch (e) { throw new Error('Fichier illisible (JSON attendu).'); }
+  let o; try { o = jsonSur(txt); } catch (e) { throw new Error('Fichier illisible (JSON attendu).'); }
   if (o && o.snetaaEnc) {
     const pass = await UI.prompt('Fichier chiffré', 'Mot de passe du fichier :', '', 'password');
     if (pass == null) throw new Error('Annulé');
@@ -262,6 +300,7 @@ function log(action, detail) {
   save();
 }
 function migrate() {
+  Ids.n = 0; Ids.assainir(D); if (Ids.n) console.warn('Identifiants non conformes corrigés : ' + Ids.n);
   if (D.meta && D.meta.syndicat && D.meta.syndicat.mailContact === undefined && /snetaaot\.org$/.test(D.meta.syndicat.mail || '')) D.meta.syndicat.mailContact = 'contact@snetaaot.org';
   const def = defaultDB();
   for (const k of Object.keys(def)) if (D[k] === undefined) D[k] = def[k];
@@ -360,7 +399,14 @@ const P = {
 function can(perm) { if (!ME) return false; if (!ME._perms) Droits.rafraichir(); return ME._perms.has(perm); }
 function userName(id) { const u = D.users.find(x => x.id === id); return u ? (u.prenom + ' ' + u.nom).trim() : ''; }
 const Auth = {
-  async hashPin(pin, salt) { return Crypto.hash(salt + ':' + pin); },
+  async hashPin(pin, salt) { return Crypto.pinHash(pin, salt); },
+  /* vérifie le code ; une ancienne empreinte (SHA-256 simple) est remplacée par la nouvelle dès qu'elle est validée */
+  async verifierPin(u, pin) {
+    if (!u || !u.pin || !pin) return false;
+    if (String(u.pin).startsWith('p2$')) return (await Crypto.pinHash(pin, u.salt)) === u.pin;
+    if ((await Crypto.hash(u.salt + ':' + pin)) !== u.pin) return false;
+    u.pin = await Crypto.pinHash(pin, u.salt); await _saveNow(); return true;
+  },
   render() {
     const box = $('#login'); box.classList.remove('hidden'); $('#app').classList.add('hidden');
     const logos = `<div class="logos"><img src="img/logo-snetaa.png" alt="SNETAA-FO"><img src="img/logo-fnec.png" alt="FNEC FP-FO" style="max-height:56px"></div>`;
@@ -397,7 +443,7 @@ const Auth = {
     const u = Compte.trouver($('#li_user').value); const pin = $('#li_pin').value.trim();
     if (!u) { $('#li_pin').value = ''; return UI.toast('Courriel ou code incorrect', 'r'); }
     const bl = Secu.bloque(u); if (bl) { $('#li_pin').value = ''; return UI.modal('Accès suspendu', `<p>${esc(bl)}</p>`, [{ label: 'OK' }]); }
-    if (await Auth.hashPin(pin, u.salt) !== u.pin) {
+    if (!await Auth.verifierPin(u, pin)) {
       $('#li_pin').value = ''; const n = await Secu.echec(u);
       return UI.toast(n >= 5 ? 'Code incorrect — accès suspendu temporairement' : `Code incorrect (${n} essai${n > 1 ? 's' : ''} sur 5 avant suspension)`, 'r');
     }
@@ -406,7 +452,7 @@ const Auth = {
     Auth.enter(u); log('Connexion');
   },
   enter(u) {
-    ME = u; Droits.rafraichir(); sessionStorage.setItem('snetaa-session', u.id);
+    ME = u; Droits.rafraichir(); sessionStorage.removeItem('snetaa-session');
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     UI.renderNav(); UI.renderUser(); App.route(); Auth.armLock();
     if (typeof Sauv !== 'undefined') setTimeout(() => Sauv.verifierAuDemarrage(), 1200);
@@ -540,8 +586,8 @@ const App = {
     }
     window.addEventListener('hashchange', () => App.route());
     window.addEventListener('beforeunload', () => { if (D) Store.set('db', JSON.parse(JSON.stringify(D))); });
-    const sid = sessionStorage.getItem('snetaa-session'); const u = sid && D.users.find(x => x.id === sid && x.actif !== false);
-    if (u) Auth.enter(u); else Auth.render();
+    sessionStorage.removeItem('snetaa-session'); // sécurité : toute ouverture redemande le code personnel
+    Auth.render();
   },
   go(r) { location.hash = '#/' + r; },
   route() {
@@ -614,7 +660,7 @@ const Liens = {
   get(id) { return Liens.liste().find(l => l.id === id); },
   carte() {
     const l = Liens.liste(); if (!l.length) return '';
-    return `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">🔗 Liens utiles</h3><div style="display:flex;flex-wrap:wrap;gap:.5rem">${l.map(x => `<a class="btn sec sm" href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.note || x.url)}">${esc(x.nom)}</a>`).join('')}</div>${can('adm.params') ? '<p class="small mut" style="margin-bottom:0"><a href="#/params">Modifier les liens</a> (Paramètres)</p>' : ''}</div>`;
+    return `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">🔗 Liens utiles</h3><div style="display:flex;flex-wrap:wrap;gap:.5rem">${l.map(x => `<a class="btn sec sm" href="${esc(lienSur(x.url))}" target="_blank" rel="noopener" title="${esc(x.note || x.url)}">${esc(x.nom)}</a>`).join('')}</div>${can('adm.params') ? '<p class="small mut" style="margin-bottom:0"><a href="#/params">Modifier les liens</a> (Paramètres)</p>' : ''}</div>`;
   },
   annuaire(id) {
     const p = id && P.get(id), a = Liens.get('annuaire-rectorat'); if (!a) return UI.toast('Lien de l\'annuaire absent (Paramètres → Liens utiles)', 'r');

@@ -109,7 +109,7 @@ const Comm = {
   lire(txt) {
     txt = String(txt || '').replace(/^\uFEFF/, '').trim();
     if (/^[\[{]/.test(txt)) {
-      const o = JSON.parse(txt); const l = Array.isArray(o) ? o : (o.modeles || [o]);
+      const o = jsonSur(txt); const l = Array.isArray(o) ? o : (o.modeles || [o]);
       return l.map(m => ({ id: m.id, canal: m.canal || m.type, cat: m.cat || m.rubrique, nom: m.nom, objet: m.objet, corps: m.corps || m.texte }));
     }
     const l = [];

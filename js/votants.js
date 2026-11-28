@@ -223,8 +223,8 @@ const Votants = {
     if (D.users.length && !existing) { if (!await UI.confirm('Cette application contient déjà d\'autres données. Ajouter quand même le paquet ?', 'Ajouter')) return; }
     let user = existing;
     if (!user) {
-      const pin = await UI.prompt('Bienvenue ' + pk.militant.prenom, 'Choisis un code PIN (4 à 8 chiffres) pour protéger l\'accès :', '', 'password');
-      if (!pin || !/^\d{4,8}$/.test(pin)) return UI.toast('PIN invalide', 'r');
+      const pin = await UI.prompt('Bienvenue ' + pk.militant.prenom, 'Choisis un code personnel (6 à 10 chiffres) pour protéger l\'accès :', '', 'password');
+      const errp = pin ? Secu.pinValide(pin) : 'Code personnel obligatoire'; if (errp) return UI.toast(errp, 'r');
       const salt = uid(); user = Object.assign({}, pk.militant, { role: 'militant', salt, pin: await Auth.hashPin(pin, salt), actif: true, perimetre: { etabs: [], deps: [] } });
       D.users.push(user);
     }
@@ -248,24 +248,52 @@ const Votants = {
     const ret = Votants.donneesRetour();
     const pass = await UI.prompt('Renvoyer mon retour', 'Mot de passe pour protéger le fichier (le même que celui du paquet, par exemple) :', '', 'text');
     if (pass == null) return;
-    const txt = pass && Crypto.ok() ? await Crypto.encrypt(ret, pass) : JSON.stringify(ret);
+    if (pass.length < 8 || !Crypto.ok()) return UI.toast('Mot de passe obligatoire (8 caractères minimum)', 'r');
+    const txt = await Crypto.encrypt(ret, pass);
     download(`retour_${norm(ME.prenom + '_' + ME.nom).replace(/ /g, '_')}_${todayISO()}.snetaa`, txt, 'application/json');
     UI.modal('Retour prêt', `<p>Le fichier a été téléchargé. Envoie-le par mail au responsable (${esc(D.meta.syndicat.mail)}) et communique-lui le mot de passe par SMS.</p>`, [{ label: 'OK' }]);
   },
   async importerRetour() {
     const f = await pickFile('.snetaa,.json'); if (!f) return;
-    let r; try { r = await readJSONMaybeEncrypted(f); } catch (e) { return UI.toast(e.message, 'r'); }
-    if (r && r.type === 'retour-equipe') { const u = D.users.find(x => x.id === r.userId); if (!u || !u.invitation || !u.invitation.secret) return UI.toast('Expéditeur inconnu', 'r'); try { r = await Crypto.decrypt(r.data, u.invitation.secret); } catch (e) { return UI.toast('Retour illisible (clé)', 'r'); } }
+    let brut; try { brut = jsonSur(await readFile(f, 'text')); } catch (e) { return UI.toast('Fichier illisible', 'r'); }
+    if (!brut || (!brut.snetaaEnc && brut.type !== 'retour-equipe')) return UI.modal('Retour refusé', '<p>Ce fichier n\'est pas chiffré : par sécurité, seuls les retours chiffrés sont acceptés. Demande au militant de le renvoyer depuis son application (« Envoyer mon retour »).</p>', [{ label: 'OK' }]);
+    let r, exp;
+    if (brut.type === 'retour-equipe') {
+      exp = D.users.find(x => x.id === brut.userId); if (!exp || !exp.invitation || !exp.invitation.secret || exp.actif === false) return UI.toast('Expéditeur inconnu ou révoqué', 'r');
+      try { r = await Crypto.decrypt(brut.data, exp.invitation.secret); } catch (e) { return UI.toast('Retour illisible (clé)', 'r'); }
+    } else {
+      try { r = await readJSONMaybeEncrypted(f); } catch (e) { return UI.toast(e.message, 'r'); }
+      exp = r && r.militant && D.users.find(x => x.id === r.militant.id && x.actif !== false);
+      if (!exp) return UI.toast('Expéditeur inconnu ou révoqué', 'r');
+    }
     if (!r || r.type !== 'retour-militant') return UI.toast('Ce fichier n\'est pas un retour de militant', 'r');
-    const st = Votants.appliquerRetour(r);
+    let st; try { st = Votants.appliquerRetour(r, exp); } catch (e) { return UI.toast('Retour refusé : ' + e.message, 'r'); }
     UI.modal('Retour intégré', `<p>Retour de <b>${esc(r.militant.prenom + ' ' + r.militant.nom)}</b> du ${fmtDT(r.date)} :</p><ul><li>${st.nMaj} fiches mises à jour</li><li>${st.nContacts} nouveaux contacts notés</li><li>${st.nNew} nouvelles personnes ajoutées (à valider)</li><li>${st.nVal} modification(s) proposée(s) → <a href="#/validations" onclick="UI.close()">à valider</a></li><li>${st.nJ} action(s) ajoutée(s) au journal</li>${st.nFrais ? `<li>${st.nFrais} déclaration(s) de frais mise(s) à jour</li>` : ''}</ul>`, [{ label: 'OK' }]);
     App.route();
   },
-  appliquerRetour(r) {
+  /* exp = utilisateur dont la clé personnelle a déchiffré le retour (expéditeur vérifié).
+     Le contenu du retour ne peut ni changer d'expéditeur, ni toucher une fiche hors de son périmètre. */
+  appliquerRetour(r, exp) {
+    if (!exp) throw new Error('expéditeur non vérifié');
+    if (Droits.roles(exp).includes('admin')) throw new Error('un administrateur n\'envoie pas de retour');
+    const perms = Droits.perms(exp), autorises = Secu.perimetreIds(exp);
+    r.militant = { id: exp.id, prenom: exp.prenom, nom: exp.nom };
+    const CHAMPS_NOUVEAU = ['id', 'nom', 'prenom', 'civilite', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'telPortable', 'telFixe', 'notes', 'vote', 'interventions', 'messages', 'created'];
+    r.personnes = (Array.isArray(r.personnes) ? r.personnes : []).filter(np => np && typeof np.id === 'string' && (!P.get(np.id) || autorises.has(np.id)));
+    r.validations = (Array.isArray(r.validations) ? r.validations : []).filter(v => v && v.par === exp.id && (autorises.has(v.pid) || r.personnes.some(n => n.id === v.pid)));
+    r.journal = (Array.isArray(r.journal) ? r.journal : []).map(j => Object.assign({}, j, { u: exp.id }));
     let nMaj = 0, nNew = 0, nContacts = 0;
     r.personnes.forEach(np => {
+      np.vote = np.vote && typeof np.vote === 'object' ? np.vote : { contacts: [] }; np.vote.contacts = Array.isArray(np.vote.contacts) ? np.vote.contacts : [];
+      if (!perms.has('vot.modifier')) np.vote = { contacts: [] };
+      if (!perms.has('adh.modifier') && !perms.has('com.envoyer')) { np.interventions = []; np.messages = []; }
       let p = P.get(np.id);
-      if (!p) { p = P.fix(Object.assign({}, np, { militant: np.militant || r.militant.id, ajoutManuel: np.categorie === 'adherent', aValider: { date: np.created || r.date, par: r.militant.id } })); D.personnes.push(p); nNew++; return; }
+      if (!p) {
+        if (!perms.has('vot.modifier') && !perms.has('adh.modifier')) return;
+        const o = {}; CHAMPS_NOUVEAU.forEach(k => { if (np[k] !== undefined) o[k] = np[k]; });
+        if (!['adherent', 'sympathisant', 'contact'].includes(o.categorie)) o.categorie = 'contact';
+        p = P.fix(Object.assign(o, { militant: exp.id, ajoutManuel: o.categorie === 'adherent', aValider: { date: np.created || r.date, par: exp.id } })); D.personnes.push(p); nNew++; return;
+      }
       const ids = new Set(p.vote.contacts.map(c => c.id));
       np.vote.contacts.forEach(c => { if (!ids.has(c.id)) { p.vote.contacts.push(c); nContacts++; } });
       if ((np.vote.intMaj || '') >= (p.vote.intMaj || '')) { p.vote.intention = np.vote.intention; p.vote.intMaj = np.vote.intMaj; }
@@ -284,7 +312,7 @@ const Votants = {
     /* propositions faites sur l'appareil du militant (modifications, radiations…) */
     D.validations = D.validations || []; let nVal = 0;
     (r.validations || []).forEach(v => { if (!D.validations.some(x => x.id === v.id) && v.statut === 'attente' && P.get(v.pid)) { D.validations.push(Object.assign({}, v, { source: 'retour' })); nVal++; } });
-    let nFrais = 0; const uR = D.users.find(x => x.id === r.militant.id); if (r.frais && uR) nFrais = Frais.appliquerRetour(r.frais, uR, Droits.perms(uR));
+    let nFrais = 0; if (r.frais) nFrais = Frais.appliquerRetour(r.frais, exp, perms);
     const nJ = Params.journalFusion(r.journal, r.militant.prenom + ' ' + r.militant.nom);
     save(); log('Retour militant intégré', `${r.militant.prenom} ${r.militant.nom} : ${nVal} proposition(s) à valider, ${nJ} action(s) ajoutée(s) au journal, ${nMaj} fiches, ${nNew} nouvelles, ${nContacts} contacts`);
     return { nMaj, nNew, nContacts, nVal, nJ, nFrais };

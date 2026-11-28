@@ -285,15 +285,15 @@ const Users = {
     UI.modal(id ? 'Utilisateur' : 'Nouvel utilisateur', `<div class="frow"><div class="f"><label>Prénom</label><input id="u_p" value="${esc(u.prenom)}"></div><div class="f"><label>Nom</label><input id="u_n" value="${esc(u.nom)}"></div><div class="f"><label>Rôle</label><select id="u_r" ${self && u.role === 'admin' ? 'disabled' : ''}>${UI.opts(Object.entries(D.roles).map(([k, r]) => [k, r.label]), u.role)}</select></div></div>
       <div class="frow"><div class="f"><label>Courriel</label><input id="u_m" value="${esc(u.email || '')}"></div><div class="f"><label>Téléphone (utilisé dans les SMS types)</label><input id="u_t" value="${esc(u.tel || '')}"></div><div class="f" style="grid-column:span 2"><label>Adresse de départ (frais de déplacement)</label><input id="u_a" value="${esc(u.adresse || '')}"></div></div>
       <div class="f"><label>Périmètre : départements visibles (si le rôle ne voit pas tout le fichier)</label><div class="pill-select">${Object.entries(REF.departements).map(([k, v]) => `<button type="button" class="${u.perimetre.deps.includes(k) ? 'on' : ''}" data-dep="${k}" onclick="this.classList.toggle('on')">${k} ${v}</button>`).join('')}</div><p class="small mut">Les établissements suivis se règlent dans « Répartition militants ». Un militant voit toujours les personnes qui lui sont attribuées.</p></div>
-      <div class="frow"><div class="f"><label>${id ? 'Nouveau code PIN (laisser vide pour ne pas changer)' : 'Code PIN provisoire (4 à 8 chiffres)'}</label><input id="u_pin" inputmode="numeric" type="password"></div><div class="f"><label class="chk"><input type="checkbox" id="u_act" ${u.actif !== false ? 'checked' : ''} ${self ? 'disabled' : ''}> Compte actif</label></div></div>`,
+      <div class="frow"><div class="f"><label>${id ? 'Nouveau code PIN (laisser vide pour ne pas changer)' : 'Code personnel provisoire (6 à 10 chiffres)'}</label><input id="u_pin" inputmode="numeric" type="password"></div><div class="f"><label class="chk"><input type="checkbox" id="u_act" ${u.actif !== false ? 'checked' : ''} ${self ? 'disabled' : ''}> Compte actif</label></div></div>`,
       [{ label: 'Annuler' }, {
         label: 'Enregistrer', onClick: async m => {
           const pin = m.querySelector('#u_pin').value.trim();
-          if ((!id && !/^\d{4,8}$/.test(pin)) || (pin && !/^\d{4,8}$/.test(pin))) { UI.toast('PIN : 4 à 8 chiffres', 'r'); return false; }
+          if (!id || pin) { const err = Secu.pinValide(pin); if (err) { UI.toast(err, 'r'); return false; } }
           Object.assign(u, { prenom: m.querySelector('#u_p').value.trim(), nom: m.querySelector('#u_n').value.trim().toUpperCase(), email: m.querySelector('#u_m').value.trim(), tel: normPhone(m.querySelector('#u_t').value), adresse: m.querySelector('#u_a').value.trim(), actif: self ? true : m.querySelector('#u_act').checked });
           if (!(self && u.role === 'admin')) u.role = m.querySelector('#u_r').value;
           u.perimetre.deps = $$('[data-dep]', m).filter(b => b.classList.contains('on')).map(b => b.dataset.dep);
-          if (pin) { u.salt = uid(); u.pin = await Auth.hashPin(pin, u.salt); }
+          if (pin) { u.salt = uid(); u.pin = await Auth.hashPin(pin, u.salt); u.pinLong = pin.length; if (!self) u.pinProvisoire = true; }
           if (!id) { u.id = uid(); u.created = nowISO(); D.users.push(u); }
           save(); log(id ? 'Utilisateur modifié' : 'Utilisateur créé', u.prenom + ' ' + u.nom); if (self) UI.renderUser(); App.route();
         }
@@ -342,7 +342,7 @@ const Params = {
     save(); log('Sauvegarde', pass ? 'chiffrée' : 'non chiffrée'); App.route();
   },
   async restaurerTexte(txt) {
-    let o; try { o = JSON.parse(txt); } catch (e) { return UI.toast('Fichier illisible', 'r'); }
+    let o; try { o = jsonSur(txt); } catch (e) { return UI.toast('Fichier illisible', 'r'); }
     if (o && o.snetaaEnc) { const pass = await UI.prompt('Sauvegarde chiffrée', 'Mot de passe de la sauvegarde :', '', 'password'); if (pass == null) return; try { o = await Crypto.decrypt(txt, pass); } catch (e) { return UI.toast('Mot de passe incorrect', 'r'); } }
     return Params._appliquer(o);
   },

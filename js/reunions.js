@@ -223,7 +223,7 @@ const Reu = {
   async importer(id) {
     const f = await pickFile('.xls,.xlsx,.csv,.ods'); if (!f) return;
     try {
-      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' });
+      const buf = new Uint8Array(await f.arrayBuffer()); const wb = xlsxSur(() => XLSX.read(buf, { type: 'array' }));
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }).filter(x => x.some(c => String(c).trim()));
       let hi = rows.findIndex((x, i) => i < 10 && x.some(c => /^nom\b|pr[ée]nom/i.test(String(c).trim())));
       let cn = 0, cp = 1;

@@ -53,7 +53,7 @@ const Compte = {
     if (normEmail(mail) === normEmail(ME.email || '')) return null;
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(mail)) { UI.toast('Courriel invalide', 'r'); return false; }
     if (D.users.some(x => x.id !== ME.id && x.email && normEmail(x.email) === normEmail(mail))) { UI.toast('Ce courriel est déjà utilisé par un autre compte', 'r'); return false; }
-    if (await Auth.hashPin(m.querySelector('#mc_pin').value.trim(), ME.salt) !== ME.pin) { UI.toast('Code personnel incorrect', 'r'); return false; }
+    if (!await Auth.verifierPin(ME, m.querySelector('#mc_pin').value.trim())) { UI.toast('Code personnel incorrect', 'r'); return false; }
     const avant = ME.email; ME.email = mail; localStorage.setItem('snetaa-lastmail', mail);
     log('Courriel de connexion modifié', (avant || '—') + ' → ' + mail); await _saveNow(); UI.toast('Courriel de connexion : ' + mail, 'g'); return null;
   }

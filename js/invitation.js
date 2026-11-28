@@ -38,11 +38,18 @@ const Secu = {
   reussite(u) { delete Secu.echecs()[u.id]; },
 
   /* ---------- Côté administrateur : préparer une invitation ---------- */
-  sousEnsemble(u) {
+  /* fiches qu'un membre reçoit (et donc les seules qu'il peut modifier par ses retours) */
+  perimetre(u) {
     const perms = Droits.perms(u), per = Droits.perimetre(u), moi = Droits.personne(u);
     let ps = D.personnes.filter(p => !p.archive && (perms.has('adh.voir_tout') || p.militant === u.id || P.uais(p).some(x => per.etabs.includes(x)) || per.deps.includes(P.dep(p))));
     if (moi && !ps.includes(moi)) ps.push(moi);
     if (!perms.has('adh.voir') && !perms.has('vot.voir')) ps = moi ? [moi] : [];
+    return ps;
+  },
+  perimetreIds(u) { return new Set(Secu.perimetre(u).map(p => p.id)); },
+  sousEnsemble(u) {
+    const perms = Droits.perms(u);
+    let ps = Secu.perimetre(u);
     ps = ps.map(p => { const o = JSON.parse(JSON.stringify(p)); delete o.extra; if (!perms.has('adh.historique')) { o.interventions = []; o.messages = []; } if (!perms.has('adh.cotis') && !perms.has('tres.voir')) o.cotisations = o.cotisations.map(c => ({ id: c.id, periode: c.periode })); return o; });
     const usr = JSON.parse(JSON.stringify(u)); delete usr.pin; delete usr.salt; delete usr.invitation;
     return {
@@ -139,7 +146,7 @@ const Secu = {
   async ouvrir() {
     const f = await pickFile('.snetaa,.json'); if (!f) return;
     const txt = await readFile(f, 'text');
-    let o; try { o = JSON.parse(txt); } catch (e) { return UI.toast('Fichier illisible', 'r'); }
+    let o; try { o = jsonSur(txt); } catch (e) { return UI.toast('Fichier illisible', 'r'); }
     if (!o.snetaaEnc) return UI.toast('Ce fichier n\'est pas une invitation', 'r');
     const code = await UI.prompt('Code d\'accès', 'Saisis le code d\'accès reçu par SMS (10 caractères) :', '', 'text');
     if (code == null) return;

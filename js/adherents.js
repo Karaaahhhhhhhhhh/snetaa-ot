@@ -7,7 +7,7 @@ function mailto(to, subject, body, cc, bcc) {
   q.push('subject=' + encodeURIComponent(subject || '')); q.push('body=' + encodeURIComponent(body || ''));
   return 'mailto:' + encodeURIComponent(to || '').replace(/%40/g, '@').replace(/%2C/g, ',') + '?' + q.join('&');
 }
-function openLink(url) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function openLink(url) { url = lienSur(url); if (url === '#') return UI.toast('Lien refusé (adresse non sûre)', 'r'); const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
 
 const Adh = {
   /* Champs transmis au national (comparaison avec le fichier importé) */

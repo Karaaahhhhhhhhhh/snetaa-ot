@@ -39,13 +39,13 @@ const Sauv = {
   },
   /* mot de passe : facultatif (téléchargement / dossier local), obligatoire pour le cloud */
   async motDePasse(obligatoire, titre) {
-    return UI.modal(titre || 'Mot de passe de chiffrement', `${obligatoire ? '<div class="alert w small"><b>Chiffrement obligatoire</b> : la sauvegarde part sur un service en ligne. Sans ce mot de passe, elle sera illisible, y compris pour toi : note-le en lieu sûr.</div>' : '<p class="small mut">Recommandé. Laisse vide pour une sauvegarde non chiffrée.</p>'}
-      <div class="f"><label>Mot de passe (8 caractères minimum)</label><input id="sv_p1" type="password" autocomplete="new-password"></div><div class="f"><label>Confirmer</label><input id="sv_p2" type="password" autocomplete="new-password"></div>`,
+    return UI.modal(titre || 'Mot de passe de chiffrement', `${obligatoire ? '<div class="alert w small"><b>Chiffrement obligatoire</b> : la sauvegarde contient tout le fichier syndical. Sans ce mot de passe, elle sera illisible, y compris pour toi : note-le en lieu sûr.</div>' : '<p class="small mut">Recommandé. Laisse vide pour une sauvegarde non chiffrée.</p>'}
+      <div class="f"><label>Mot de passe (12 caractères minimum, une phrase courte est idéale)</label><input id="sv_p1" type="password" autocomplete="new-password"></div><div class="f"><label>Confirmer</label><input id="sv_p2" type="password" autocomplete="new-password"></div>`,
       [{ label: 'Annuler', value: null }, {
         label: 'Continuer', onClick: m => {
           const a = m.querySelector('#sv_p1').value, b = m.querySelector('#sv_p2').value;
           if (!a && !obligatoire) return '';
-          if (a.length < 8) { UI.toast('8 caractères minimum', 'r'); return false; }
+          if (a.length < 12) { UI.toast('12 caractères minimum', 'r'); return false; }
           if (a !== b) { UI.toast('Les deux mots de passe diffèrent', 'r'); return false; }
           return a;
         }
@@ -53,7 +53,8 @@ const Sauv = {
   },
   async contenu(pass) {
     D.meta.lastBackup = nowISO();
-    const txt = pass ? await Crypto.encrypt(D, pass) : JSON.stringify(D);
+    if (!pass) throw new Error('mot de passe de chiffrement obligatoire');
+    const txt = await Crypto.encrypt(D, pass);
     return txt;
   },
   fin(dest, chiffre) { D.meta.backups = D.meta.backups || []; D.meta.backups.unshift({ d: nowISO(), dest, chiffre, par: ME.id }); D.meta.backups.length = Math.min(D.meta.backups.length, 30); save(); log('Sauvegarde', dest + (chiffre ? ' (chiffrée)' : '')); App.route(); },
@@ -96,7 +97,7 @@ const Sauv = {
 
   /* ---------- Téléchargement ---------- */
   async telecharger() {
-    const pass = await Sauv.motDePasse(false); if (pass == null) return;
+    const pass = await Sauv.motDePasse(true); if (!pass) return;
     download(Sauv.nomFichier(), await Sauv.contenu(pass), 'application/json'); Sauv.fin('Téléchargement', !!pass);
   },
 
@@ -116,7 +117,7 @@ const Sauv = {
     try { if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return UI.toast('Accès au dossier refusé', 'r'); }
     catch (e) { return UI.toast('Dossier inaccessible : choisis-le à nouveau', 'r'); }
     const cloud = !!D.meta.dossierCloud;
-    const pass = await Sauv.motDePasse(cloud); if (pass == null) return;
+    const pass = await Sauv.motDePasse(true); if (!pass) return;
     const nom = Sauv.nomFichier();
     const f = await h.getFileHandle(nom, { create: true }); const w = await f.createWritable(); await w.write(await Sauv.contenu(pass)); await w.close();
     UI.toast('Sauvegarde enregistrée dans « ' + h.name + ' »', 'g'); Sauv.fin('Dossier « ' + h.name + ' »' + (cloud ? ' (synchronisé)' : ''), !!pass);
