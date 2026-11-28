@@ -269,6 +269,8 @@ const Users = {
       <div class="frow"><div class="f"><label>Civilité</label><select id="x_civ">${UI.opts([['M.', 'M.'], ['Mme', 'Mme']], 'M.')}</select></div><div class="f"><label>Prénom</label><input id="x_p"></div><div class="f"><label>Nom</label><input id="x_n"></div></div>
       <div class="frow"><div class="f"><label>Fonction</label><select id="x_fs" onchange="const a=this.value==='__autre';document.getElementById('x_fw').style.display=a?'':'none';if(a)document.getElementById('x_f').focus()">${UI.opts([...Users.FONCTIONS_EXT.map(x => [x, x]), ['__autre', 'Autre fonction (à saisir)…']], 'Secrétaire national')}</select></div><div class="f" id="x_fw" style="display:none"><label>Autre fonction</label><input id="x_f" placeholder="ex. Trésorier national, Conseiller juridique…"></div><div class="f"><label>Organisation</label><input id="x_o" value="SNETAA-FO national"></div></div>
       <div class="frow"><div class="f"><label>Courriel</label><input id="x_m" type="email"></div><div class="f"><label>Portable</label><input id="x_t" inputmode="tel"></div><div class="f"><label>Date de naissance <span class="mut">(facultative)</span></label><input id="x_d" type="date"></div></div>
+      <label class="chk"><input type="checkbox" id="x_demo" checked onchange="document.getElementById('x_rw').style.display=this.checked?'none':''"> <b>Profil découverte</b> : toutes les fonctions de l'application, comme l'administrateur principal, mais sur des <b>données fictives</b> ; rien de ce qu'il fait n'est enregistré ni envoyé.</label>
+      <div class="f" id="x_rw" style="display:none"><label>Rôle attribué</label><select id="x_r">${UI.opts(Object.entries(D.roles).filter(([k]) => !['admin', 'decouverte'].includes(k)).map(([k, r]) => [k, r.label]), 'lecture')}</select></div>
       <div class="alert small"><b>Vérification à la première connexion</b> : si tu ne connais pas sa date de naissance, laisse le champ vide. L'invitation comportera alors un <b>troisième code, que tu lui dictes au téléphone</b> (en reconnaissant sa voix) : sans ce code, le fichier d'invitation ne peut même pas être ouvert.</div>`,
       [{ label: 'Annuler' }, { label: 'Créer la fiche', onClick: m => {
         const g = s => m.querySelector(s).value.trim(); if (!g('#x_n') || !g('#x_p')) { UI.toast('Prénom et nom obligatoires', 'r'); return false; }
@@ -276,7 +278,9 @@ const Users = {
         const p = P.nouveau({ categorie: 'externe', academie: '', civilite: g('#x_civ'), prenom: cap(g('#x_p')), nom: g('#x_n').toUpperCase(), email: g('#x_m'), telPortable: normPhone(g('#x_t')), dateNaissance: g('#x_d'), fonctionExterieure: fct, organisation: g('#x_o'), notes: [fct, g('#x_o')].filter(Boolean).join(' – '), ajoutManuel: false });
         D.personnes.push(p); save(); log('Membre extérieur créé', P.full(p) + (fct ? ' (' + fct + ')' : ''));
         if (typeof ReuDocs !== 'undefined' && /national/i.test(g('#x_o')) && !ReuDocs.nationaux().some(x => norm(x.nom) === norm(p.nom) && norm(x.prenom) === norm(p.prenom))) { ReuDocs.nationaux().push({ id: uid(), prenom: p.prenom, nom: p.nom, fonction: fct || 'Secrétaire national', mail: p.email }); save(); }
-        Adh.tab = 'acces'; App.go('fiche/' + p.id); UI.toast('Fiche créée : « Ouvrir un accès », coche ses droits, puis envoie l’invitation', 'g');
+        const demo = m.querySelector('#x_demo').checked, role = demo ? 'decouverte' : g('#x_r');
+        Droits.nouvelAcces(p, role);
+        Adh.tab = 'acces'; App.go('fiche/' + p.id); UI.toast('Fiche et accès créés (' + (D.roles[role] || {}).label + ') : envoie l’invitation depuis l’onglet « Accès & droits »', 'g');
       } }], { wide: true });
   },
   perm(r, k, on) { const p = D.roles[r].perms; if (on && !p.includes(k)) p.push(k); if (!on) D.roles[r].perms = p.filter(x => x !== k); save(); log('Droits modifiés', D.roles[r].label + ' : ' + k + (on ? ' +' : ' −')); },

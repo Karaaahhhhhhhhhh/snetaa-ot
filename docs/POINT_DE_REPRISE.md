@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 28/11/2026 : **version n°41** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 28/11/2026 : **version n°42** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
@@ -14,6 +14,7 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 - `js/reudocs.js` : convocation, ordre du jour, formulaire « Exercice du droit syndical » pré-rempli (pdf-lib sur `lib/docs/formulaire-droit-syndical-vierge.pdf`), invitation des membres du SNETAA national, envoi Thunderbird (mailto) et ZIP + CSV pour Mail Merge, lieux de réunion (dont UD/UL FO de l'académie). Documents imprimables : couleurs en filets et texte, **pas d'aplats foncés**.
 - `js/carriere.js` : barème des cotisations (indicatif : adhésions et cotisations gérées par le national), grille PDF à diffuser.
 - `js/params.js` : carte (lieux de réunion et UD/UL FO en calque), utilisateurs et droits, membres extérieurs (`categorie: 'externe'`, hors votants et relances). Membre extérieur (v41) : fonction au choix ou libre (`Users.FONCTIONS_EXT`), date de naissance facultative ; sans date, l'invitation exige un 3e code dicté au téléphone, intégré à la clé de chiffrement du fichier (`verif: 'appel'`).
+- `js/demo.js` (v42) : rôle `decouverte` pour les membres extérieurs (case cochée par défaut à la création, case aussi sur la fiche, onglet Accès). Leur invitation ne contient qu'un jeu fictif (`Demo.jeu`, 60 fiches, téléphones 06 39 98 réservés à la fiction) ; sur leur appareil : rôle admin local, `D.meta.demo` + `demoFige` (seul l'état d'activation est enregistré, `_saveNow` et `beforeunload` n'écrivent plus), envois Dropbox bloqués, bandeau violet. Retours d'un compte découverte refusés.
 - `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
 - `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.
 

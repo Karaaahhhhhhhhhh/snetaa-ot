@@ -14,6 +14,7 @@ const Droits = {
   roles(u) { return Array.from(new Set([...(u.role && u.role !== 'aucun' ? [u.role] : []), ...Droits.rolesMandats(u)])); },
   perms(u) {
     if (!u) return new Set();
+    if (Droits.roles(u).includes('decouverte')) return new Set(ALLPERMS);
     const s = new Set();
     Droits.roles(u).forEach(r => ((D.roles[r] || {}).perms || []).forEach(x => s.add(x)));
     (u.permsPlus || []).forEach(x => s.add(x));
@@ -44,11 +45,13 @@ const Droits = {
       <div class="kv"><div>Fonctions donnant des droits</div><div>${fonctions.map(m => `<span class="tag v">${esc(Mandats.libelle(m))}</span>`).join(' ') || '<span class="mut">aucune (désigne la personne dans l\'onglet Mandats)</span>'}</div></div>`;
     if (!u) {
       const libres = D.users.filter(x => !x.pid);
+      if (p.categorie === 'externe') h += Droits.caseDecouverte(p, null);
       h += `<p style="margin-top:1rem">${p.categorie === 'externe' ? '' : `<button class="btn" onclick="Droits.militant('${p.id}')">🗳 Désigner comme militant (élections)</button> `}<button class="btn sec" onclick="Droits.creer('${p.id}')">✉ Ouvrir un accès (invitation sécurisée)</button></p>
         <p class="small mut">« Militant » : la personne apparaît dans la répartition des électeurs à contacter. Elle peut travailler sur papier (listes imprimées), avec un paquet militant, ou sur son téléphone si tu lui envoies ensuite une invitation.</p><p>
         ${libres.length ? ` ou relier un compte existant : <select id="dr_lien" style="width:auto">${UI.opts(libres.map(x => [x.id, x.prenom + ' ' + x.nom]), '', '—')}</select> <button class="btn sm sec" onclick="Droits.relier('${p.id}')">Relier</button>` : ''}</p></div>`;
       return h;
     }
+    if (p.categorie === 'externe') h += Droits.caseDecouverte(p, u);
     const roles = Droits.roles(u), base = new Set(); roles.forEach(r => ((D.roles[r] || {}).perms || []).forEach(x => base.add(x)));
     const eff = Droits.perms(u), per = Droits.perimetre(u), admin = roles.includes('admin');
     h += `<div class="kv" style="margin-top:.6rem"><div>Compte</div><div><b>${esc(u.prenom + ' ' + u.nom)}</b> ${u.actif === false ? '<span class="tag ko">désactivé</span>' : '<span class="tag ok">actif</span>'}</div>
@@ -60,6 +63,22 @@ const Droits = {
       ${!admin || u.id !== ME.id ? Secu.blocFiche(u) : ''}
       <p style="margin-top:.8rem"><button class="btn sec sm" onclick="Droits.pin('${u.id}')">${u.id === ME.id ? 'Changer mon code personnel' : 'Code provisoire (sur cet appareil)'}</button> ${u.id !== ME.id ? `<button class="btn sec sm" onclick="Droits.actif('${u.id}',${u.actif === false})">${u.actif === false ? 'Réactiver le compte' : 'Désactiver le compte'}</button> <button class="btn sec sm" onclick="Droits.delier('${u.id}')">Délier de la fiche</button>` : ''}</p></div>`;
     return h;
+  },
+  /* compte d'accès sans invitation (l'invitation part ensuite depuis l'onglet Accès) */
+  nouvelAcces(p, role) {
+    const u = { id: uid(), pid: p.id, prenom: p.prenom, nom: (p.nom || '').toUpperCase(), email: p.email, tel: p.telPortable, role: role || 'aucun', salt: '', pin: '', actif: true, perimetre: { etabs: [], deps: [] }, permsPlus: [], permsMoins: [], created: nowISO() };
+    D.users.push(u); save(); log('Accès créé', P.full(p) + ' (' + Droits.libelle(u) + ')'); UI.renderNav(); return u;
+  },
+  caseDecouverte(p, u) {
+    const on = !!u && u.role === 'decouverte';
+    return `<label class="chk" style="margin-top:.8rem;display:block"><input type="checkbox" ${on ? 'checked' : ''} onchange="Droits.decouverte('${p.id}',this.checked)"> <b>Profil découverte</b> : toutes les fonctions, comme l'administrateur principal, sur des <b>données fictives</b> ; rien n'est enregistré ni envoyé.${on ? '' : ' Décoché : le rôle et les droits se règlent ci-dessous.'}</label>`;
+  },
+  decouverte(pid, on) {
+    const p = P.get(pid); let u = Droits.userDe(p);
+    if (!u) { if (on) Droits.nouvelAcces(p, 'decouverte'); App.route(); return; }
+    u.role = on ? 'decouverte' : 'aucun'; save(); log('Rôle modifié', u.prenom + ' ' + u.nom + ' → ' + (on ? 'découverte' : 'aucun'));
+    Droits.rafraichir(); UI.renderNav(); App.route();
+    if (u.invitation && u.invitation.statut !== 'révoquée') UI.toast('Envoie-lui une nouvelle invitation : le changement ne s\'applique sur son appareil qu\'à la prochaine invitation');
   },
   async creer(pid) {
     const p = P.get(pid);

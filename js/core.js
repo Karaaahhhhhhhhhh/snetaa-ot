@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-11-28 n°41';
+const APP_VERSION = '2026-11-28 n°42';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -243,6 +243,7 @@ function defaultRoles() {
     s1: { label: 'Délégué d\'établissement (S1)', perms: ['adh.voir', 'adh.historique', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
     tresorier: { label: 'Trésorier académique', perms: ['adh.voir', 'adh.voir_tout', 'adh.cotis', 'adh.exporter', 'reu.voir', 'frais.saisir', 'frais.valider', 'frais.regler', 'tres.voir', 'tres.gerer', 'adm.sauvegarde'] },
     militant: { label: 'Militant sans mandat (ses contacts)', perms: ['adh.voir', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
+    decouverte: { label: 'Découverte (toutes les fonctions sur données fictives, rien n\'est enregistré)', perms: ALLPERMS.slice(), locked: true },
     lecture: { label: 'Consultation seule', perms: ['adh.voir', 'adh.voir_tout', 'vot.voir', 'reu.voir', 'tres.voir'] }
   };
 }
@@ -292,7 +293,8 @@ const Store = {
     });
   }
 };
-const _saveNow = () => Store.set('db', JSON.parse(JSON.stringify(D)));
+/* mode découverte : seul le premier enregistrement (à l'activation) est conservé, ensuite rien n'est écrit */
+const _saveNow = () => { if (D && D.meta && D.meta.demo) { if (D.meta.demoFige) return Promise.resolve(); D.meta.demoFige = true; } return Store.set('db', JSON.parse(JSON.stringify(D))); };
 const save = debounce(_saveNow, 350);
 function log(action, detail) {
   D.journal.unshift({ id: uid(), d: nowISO(), u: ME ? ME.id : '', a: action, x: detail || '', app: /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent) ? 'téléphone' : 'ordinateur' });
@@ -455,6 +457,7 @@ const Auth = {
     ME = u; Droits.rafraichir(); sessionStorage.removeItem('snetaa-session');
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     UI.renderNav(); UI.renderUser(); App.route(); Auth.armLock();
+    if (typeof Demo !== 'undefined') Demo.bandeau();
     if (typeof Sauv !== 'undefined') setTimeout(() => Sauv.verifierAuDemarrage(), 1200);
     if (typeof Alertes !== 'undefined') Alertes.demarrer();
   },
@@ -585,7 +588,7 @@ const App = {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
     }
     window.addEventListener('hashchange', () => App.route());
-    window.addEventListener('beforeunload', () => { if (D) Store.set('db', JSON.parse(JSON.stringify(D))); });
+    window.addEventListener('beforeunload', () => { if (D && !(D.meta && D.meta.demo && D.meta.demoFige)) Store.set('db', JSON.parse(JSON.stringify(D))); });
     sessionStorage.removeItem('snetaa-session'); // sécurité : toute ouverture redemande le code personnel
     Auth.render();
   },

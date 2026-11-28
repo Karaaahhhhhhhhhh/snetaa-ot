@@ -275,6 +275,7 @@ const Votants = {
      Le contenu du retour ne peut ni changer d'expéditeur, ni toucher une fiche hors de son périmètre. */
   appliquerRetour(r, exp) {
     if (!exp) throw new Error('expéditeur non vérifié');
+    if (Droits.roles(exp).includes('decouverte')) throw new Error('compte en mode découverte (données fictives)');
     if (Droits.roles(exp).includes('admin')) throw new Error('un administrateur n\'envoie pas de retour');
     const perms = Droits.perms(exp), autorises = Secu.perimetreIds(exp);
     r.militant = { id: exp.id, prenom: exp.prenom, nom: exp.nom };

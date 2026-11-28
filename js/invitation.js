@@ -48,6 +48,7 @@ const Secu = {
   },
   perimetreIds(u) { return new Set(Secu.perimetre(u).map(p => p.id)); },
   sousEnsemble(u) {
+    if (Droits.roles(u).includes('decouverte')) return Demo.jeu(u); // profil découverte : jamais de données réelles
     const perms = Droits.perms(u);
     let ps = Secu.perimetre(u);
     ps = ps.map(p => { const o = JSON.parse(JSON.stringify(p)); delete o.extra; if (!perms.has('adh.historique')) { o.interventions = []; o.messages = []; } if (!perms.has('adh.cotis') && !perms.has('tres.voir')) o.cotisations = o.cotisations.map(c => ({ id: c.id, periode: c.periode })); return o; });
@@ -143,6 +144,7 @@ const Secu = {
     if (inv.sections && inv.sections.length) D.sections = inv.sections;
     if (inv.national) D.national = inv.national;
     if (inv.dpe) D.dpe = inv.dpe;
+    if (inv.demo) Demo.activer(user);
     D.validations = D.validations || [];
     (inv.validations || []).forEach(v => { const i = D.validations.findIndex(x => x.id === v.id); if (i >= 0) D.validations[i] = v; else D.validations.push(v); });
     Object.assign(D.meta, inv.meta); D.meta.paquet = { date: inv.date, de: inv.de };
