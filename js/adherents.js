@@ -423,6 +423,7 @@ const Adh = {
       <h3>Affectation(s)</h3><div id="e_affs">${aff.map(affRow).join('')}</div><button type="button" class="btn sm sec" onclick="document.getElementById('e_affs').insertAdjacentHTML('beforeend',Adh._affRow({},9))">+ Ajouter un établissement</button>
       <h3>Adhésion</h3><div class="frow"><div class="f"><label>Calendrier d'adhésion</label><select id="e_cal">${UI.opts([['scolaire', 'Scolaire (1er sept. - 31 août)'], ['civil', 'Civil (1er janv. - 31 déc.) — ex-FO']], p.calendrier)}</select></div><div class="f"><label>Date de première adhésion</label><input type="date" id="e_dpa" value="${esc(p.datePremiereAdhesion || '')}"></div></div>
       ${isNew && can('adh.national') ? `<label class="chk"><input type="checkbox" id="e_autre" onchange="document.getElementById('e_autrew').style.display=this.checked?'':'none'"> Officiellement dans notre académie mais encore enregistré dans une autre académie</label><div class="f" id="e_autrew" style="display:none"><select id="e_autreac">${UI.opts(REF.academies.filter(a => a !== D.meta.syndicat.academie), '', '— académie d\'origine —')}</select></div>` : ''}
+      ${p.categorie === 'externe' ? `<h3>Membre extérieur</h3><div class="frow"><div class="f"><label>Fonction</label><input id="e_fext" list="dl_fext" value="${esc(p.fonctionExterieure || '')}"><datalist id="dl_fext">${Users.FONCTIONS_EXT.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div><div class="f"><label>Organisation</label><input id="e_org" value="${esc(p.organisation || '')}"></div></div>` : ''}
       <div class="f"><label>Notes</label><textarea id="e_notes">${esc(p.notes || '')}</textarea></div>`;
     Adh._affRow = affRow;
     UI.modal(isNew ? 'Nouvelle fiche' : 'Modifier la fiche', html, [{ label: 'Annuler' }, { label: 'Enregistrer', onClick: m => Adh.saveEdit(m, p, isNew) }], { wide: true });
@@ -460,6 +461,7 @@ const Adh = {
       statut: g('#e_st'), discipline: (STATUT(g('#e_st'))[2] || !g('#e_st')) ? g('#e_disc').trim().toUpperCase() : '', academie: g('#e_acad'), militant: g('#e_mil'), calendrier: g('#e_cal'), datePremiereAdhesion: g('#e_dpa'), notes: g('#e_notes')
     });
     Carriere.lire(m, p);
+    if (m.querySelector('#e_fext')) { p.fonctionExterieure = g('#e_fext').trim(); p.organisation = g('#e_org').trim(); }
     if (p.emailInvalide && p.emailInvalide.email !== p.email) p.emailInvalide = null;
     p.affectations = $$('.affrow', m).map(r => ({ uai: normUAI(r.querySelector('.a_uai').value), nom: r.querySelector('.a_nom').value.trim(), ville: r.querySelector('.a_ville').value.trim().toUpperCase(), quotite: r.querySelector('.a_q').value.trim(), principal: r.querySelector('.a_pr').checked })).filter(a => a.uai || a.nom);
     if (p.affectations.length && !p.affectations.some(a => a.principal)) p.affectations[0].principal = true;

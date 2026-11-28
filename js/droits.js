@@ -64,10 +64,9 @@ const Droits = {
   async creer(pid) {
     const p = P.get(pid);
     if (!p.email && !p.telPortable) return UI.toast('Renseigne d\'abord le courriel et le portable de la fiche (les deux canaux de l\'invitation)', 'r');
-    if (!p.dateNaissance && !await UI.confirm('La date de naissance n\'est pas renseignée sur la fiche : elle sert de question de vérification à la première connexion. Continuer sans ?', 'Continuer')) return;
     const u = { id: uid(), pid, prenom: p.prenom, nom: p.nom, email: p.email, tel: p.telPortable, role: 'aucun', salt: '', pin: '', actif: true, perimetre: { etabs: [], deps: [] }, permsPlus: [], permsMoins: [], created: nowISO() };
     D.users.push(u); save(); log('Accès créé', P.full(p) + ' (' + Droits.libelle(u) + ')'); UI.renderNav();
-    App.route(); if (p.categorie === 'externe') UI.toast('Accès créé : coche ses droits ci-dessous, puis « Envoyer une invitation »', 'g'); else Secu.inviter(u.id);
+    App.route(); if (p.categorie === 'externe') UI.toast('Accès créé : coche ses droits ci-dessous, puis « Envoyer une invitation »' + (p.dateNaissance ? '' : ' (vérification par un code dicté au téléphone)'), 'g'); else Secu.inviter(u.id);
   },
   /* désigner un militant : compte sans code (pas de connexion tant qu'aucune invitation n'est activée) */
   militant(pid) {

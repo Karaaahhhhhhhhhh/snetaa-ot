@@ -68,16 +68,19 @@ const Secu = {
     const code = Secu.code(10), id = uid(), secret = Secu.code(12);
     const expire = new Date(Date.now() + Secu.JOURS * 86400000).toISOString();
     const charge = Object.assign({ type: 'invitation', version: 1, id, secret, expire, de: ME.prenom + ' ' + ME.nom, date: nowISO(), userId: u.id, controle: p && p.dateNaissance ? await Crypto.hash('ddn|' + p.dateNaissance) : '' }, Secu.sousEnsemble(u));
-    const fichier = await Crypto.encrypt(charge, code);
-    u.invitation = { id, secret, cree: nowISO(), expire, statut: 'envoyée', mail, tel, verifie: null };
+    const parAppel = !(p && p.dateNaissance), verif = parAppel ? Secu.code(6) : '';
+    let fichier = await Crypto.encrypt(charge, parAppel ? code + '|' + verif : code);
+    if (parAppel) { const o = JSON.parse(fichier); o.verif = 'appel'; fichier = JSON.stringify(o); }
+    u.invitation = { id, secret, cree: nowISO(), expire, statut: 'envoyée', mail, tel, verifie: null, mode: parAppel ? 'appel' : 'ddn' };
     u.actif = true; u.bloque = null; save(); log('Invitation créée', u.prenom + ' ' + u.nom + ' (' + charge.personnes.length + ' fiches)');
     const nomF = `invitation_SNETAA-FO_${norm(u.prenom + '_' + u.nom).replace(/ /g, '_')}.snetaa`;
     const url = /^https?:/.test(location.protocol) ? location.origin + location.pathname : 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/';
     const fmt = code.slice(0, 5) + '-' + code.slice(5);
-    const corpsMail = `Bonjour ${u.prenom},\n\nJe t'ouvre un accès à l'application de gestion syndicale du SNETAA-FO ${D.meta.syndicat.section}.\n\n1. Enregistre le fichier joint à ce mail (${nomF}).\n2. Ouvre l'application : ${url}\n   (sur téléphone : menu ⋮ « Installer l'application » ou Partager « Sur l'écran d'accueil »)\n3. Sur l'écran de connexion, clique sur « J'ai reçu une invitation » et choisis le fichier.\n4. Saisis le code d'accès que je t'envoie séparément par SMS, puis choisis ton code personnel.\n5. Communique-moi le code de confirmation affiché à la fin.\n\nL'invitation est valable jusqu'au ${fmtDate(expire)}. Ne transfère ni ce mail ni le fichier.\n\nBien syndicalement,\n\n${D.meta.syndicat.signature}`;
+    const corpsMail = `Bonjour ${u.prenom},\n\nJe t'ouvre un accès à l'application de gestion syndicale du SNETAA-FO ${D.meta.syndicat.section}.\n\n1. Enregistre le fichier joint à ce mail (${nomF}).\n2. Ouvre l'application : ${url}\n   (sur téléphone : menu ⋮ « Installer l'application » ou Partager « Sur l'écran d'accueil »)\n3. Sur l'écran de connexion, clique sur « J'ai reçu une invitation » et choisis le fichier.\n4. Saisis le code d'accès que je t'envoie séparément par SMS${parAppel ? ', puis le code de vérification que je te dicterai au téléphone' : ''}, puis choisis ton code personnel.\n5. Communique-moi le code de confirmation affiché à la fin.\n\nL'invitation est valable jusqu'au ${fmtDate(expire)}. Ne transfère ni ce mail ni le fichier.\n\nBien syndicalement,\n\n${D.meta.syndicat.signature}`;
     const sms = `SNETAA-FO : ton code d'accès à l'application est ${fmt} (valable jusqu'au ${fmtDate(expire)}). Ne le communique à personne. ${ME.prenom}`;
     Secu._inv = { nomF, fichier, corpsMail, sms, mail, tel, fmt, u };
-    UI.modal('Invitation pour ' + u.prenom + ' ' + u.nom, `<div class="alert small"><b>Deux canaux différents</b> : le fichier part par mail, le code par SMS (ou de vive voix). Une personne qui intercepte l'un des deux ne peut rien en faire.</div>
+    const fmtV = verif ? verif.slice(0, 3) + '-' + verif.slice(3) : '';
+    UI.modal('Invitation pour ' + u.prenom + ' ' + u.nom, `<div class="alert small">${parAppel ? `<b>Trois canaux différents</b> : le fichier part par mail, le code d'accès par SMS et le code de vérification <b>de vive voix, au téléphone</b>. Le fichier ne peut être ouvert qu'avec les deux codes réunis : une personne qui intercepte le mail et le SMS ne peut rien en faire.` : `<b>Deux canaux différents</b> : le fichier part par mail, le code par SMS (ou de vive voix). Une personne qui intercepte l'un des deux ne peut rien en faire. À la première connexion, sa date de naissance lui sera demandée.`}</div>
       <h3>1. Le fichier, par mail ${mail ? '→ ' + esc(mail) : '<span class="tag ko">aucun courriel sur la fiche</span>'}</h3>
       <p><button class="btn" onclick="download(Secu._inv.nomF,Secu._inv.fichier,'application/json')">⬇ Télécharger le fichier d'invitation</button> <button class="btn sec" ${mail ? '' : 'disabled'} onclick="openLink(mailto(Secu._inv.mail,'[SNETAA-FO] Ton accès à l\\'application',Secu._inv.corpsMail));Secu.note('envoyeMail')">✉ Préparer le mail</button></p>
       <p class="small mut">Joins le fichier téléchargé au mail avant de l'envoyer (la messagerie ne peut pas le joindre automatiquement).</p>
@@ -85,7 +88,10 @@ const Secu = {
       <p style="font-size:1.6rem;letter-spacing:.15em;font-weight:700;color:var(--navy)">${esc(fmt)}</p>
       <p>${tel ? `<a class="btn" href="${esc('sms:' + phoneIntl(tel) + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(sms))}" onclick="Secu.note('envoyeSms')">📱 Envoyer le SMS</a> ` : ''}<button class="btn sec" onclick="copyText(Secu._inv.sms)">Copier le texte du SMS</button></p>
       <p class="small mut">Ce code n'est affiché qu'une fois et n'est conservé nulle part. Valable ${Secu.JOURS} jours.</p>
-      <h3>3. Vérification</h3><p class="small">À la fin de l'activation, la personne voit un <b>code de confirmation</b> à 6 caractères. Demande-le-lui par téléphone et saisis-le dans sa fiche (onglet « Accès & droits ») : l'accès est alors marqué « identité vérifiée ».</p>`,
+      ${parAppel ? `<h3>3. Le code de vérification, de vive voix au téléphone</h3>
+      <p style="font-size:1.6rem;letter-spacing:.15em;font-weight:700;color:var(--carmin,#C80030)">${esc(fmtV)}</p>
+      <p class="small"><b>Appelle la personne</b> (à un numéro que tu connais déjà, pas à un numéro reçu par mail), assure-toi que c'est bien elle, et dicte-lui ce code. Ne l'envoie <b>ni par mail ni par SMS</b>. Note-le si l'appel a lieu plus tard : il n'est conservé nulle part et ne pourra pas être réaffiché (il faudrait refaire une invitation).</p>` : ''}
+      <h3>${parAppel ? 4 : 3}. Vérification</h3><p class="small">À la fin de l'activation, la personne voit un <b>code de confirmation</b> à 6 caractères. Demande-le-lui par téléphone et saisis-le dans sa fiche (onglet « Accès & droits ») : l'accès est alors marqué « identité vérifiée ».</p>`,
       [{ label: 'Fermer', onClick: () => { App.route(); } }], { wide: true, nofocus: true });
   },
   note(k) { const u = Secu._inv.u; u.invitation[k] = nowISO(); save(); },
@@ -150,7 +156,13 @@ const Secu = {
     if (!o.snetaaEnc) return UI.toast('Ce fichier n\'est pas une invitation', 'r');
     const code = await UI.prompt('Code d\'accès', 'Saisis le code d\'accès reçu par SMS (10 caractères) :', '', 'text');
     if (code == null) return;
-    let inv; try { inv = await Crypto.decrypt(txt, code.toUpperCase().replace(/[^A-Z0-9]/g, '')); } catch (e) { return UI.toast('Code d\'accès incorrect', 'r'); }
+    const net = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let cle = net(code);
+    if (o.verif === 'appel') {
+      const v = await UI.prompt('Code de vérification', 'Saisis maintenant le code de vérification (6 caractères) que t\'a dicté au téléphone la personne qui t\'a invité·e :', '', 'text');
+      if (v == null) return; cle += '|' + net(v);
+    }
+    let inv; try { inv = await Crypto.decrypt(txt, cle); } catch (e) { return UI.toast(o.verif === 'appel' ? 'Code d\'accès ou code de vérification incorrect' : 'Code d\'accès incorrect', 'r'); }
     if (inv.type !== 'invitation') return UI.toast('Ce fichier n\'est pas une invitation', 'r');
     if (inv.expire < nowISO()) return UI.modal('Invitation expirée', `<p>Cette invitation a expiré le ${fmtDate(inv.expire)}. Demande-en une nouvelle à ${esc(inv.de)}.</p>`, [{ label: 'OK' }]);
     const u = inv.users[0];
