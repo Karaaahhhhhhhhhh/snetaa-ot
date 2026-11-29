@@ -194,6 +194,21 @@ const Carte = {
     if (sansGeo && navigator.onLine !== false) setTimeout(() => Carte.localiser(true), 300);
   },
   drawDeb: debounce(() => Carte.draw(), 250),
+  /* UD / UL FO : secrétaire et coordonnées tirés des Contacts utiles (catégorie « FO - Unions ») */
+  unionFO(l, ud) {
+    if (typeof Contacts === 'undefined' || !Contacts.peutVoir()) return '';
+    const dep = String(l.cp || '').slice(0, 2), ville = norm(l.ville || ''), nom = norm(l.nom || '');
+    const lst = Contacts.lignes().filter(c => {
+      if (c.cat !== 'FO - Unions') return false;
+      const en = norm(c.entite || ''), estUD = /\bud\b|departementale/.test(en), estUL = /\bul\b|locale/.test(en);
+      if (en && (en === nom || en.includes(nom) || nom.includes(en))) return true;
+      if (ud) return estUD && !estUL && (c.dep === dep || (!c.dep && en.includes(norm(REF.departements[dep] || '#'))));
+      return estUL && ville && (en.includes(ville) || norm(c.adresse || '').includes(ville));
+    });
+    const rang = c => /secr[ée]taire g[ée]n[ée]ral|secr[ée]taire d[ée]partemental|^secr[ée]taire$/i.test(c.fonction || '') ? 0 : /adjoint/i.test(c.fonction || '') ? 2 : /secr[ée]taire/i.test(c.fonction || '') ? 1 : 3;
+    lst.sort((a, b) => rang(a) - rang(b));
+    return `<div style="margin-top:.5rem;border-top:1px solid #ddd;padding-top:.4rem">${lst.map(c => `<div style="margin-bottom:.4rem"><b>${esc(Contacts.full(c) || c.entite || '—')}</b>${c.fonction ? `<br><span class="small">${esc(c.fonction)}</span>` : ''}<div class="small">${Contacts.coords(c) || ''}</div><div class="small mut">📅 ${esc(c.validite || 'validité non précisée')}</div></div>`).join('') || `<span class="small mut">Aucune fiche « FO - Unions » pour cette union dans les <a href="#/contacts">Contacts utiles</a>.</span>`}</div>`;
+  },
   async drawLieux() {
     if (!Carte.lieuxLayer || typeof ReuDocs === 'undefined') return; Carte.lieuxLayer.clearLayers(); let maj = false;
     for (const l of ReuDocs.lieux()) {
@@ -201,7 +216,7 @@ const Carte = {
       if (!l.lat) continue;
       const fo = /FO/.test(l.categorie || ''), ud = /UD/.test(l.categorie || '');
       const ic = L.divIcon({ className: 'lieu-mk', html: `<span class="lieu-pin ${fo ? (ud ? 'ud' : 'ul') : 'reu'}">${fo ? (ud ? 'UD' : 'UL') : '★'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] });
-      L.marker([l.lat, l.lon], { icon: ic, zIndexOffset: 500 }).bindPopup(`<b>${esc(l.nom)}</b>${l.categorie ? '<br><span class="small mut">' + esc(l.categorie) + '</span>' : ''}<br>${esc([l.adresse, l.cp, l.ville].filter(Boolean).join(', '))}${l.note ? '<br><i class="small">' + esc(l.note) + '</i>' : ''}`).addTo(Carte.lieuxLayer);
+      L.marker([l.lat, l.lon], { icon: ic, zIndexOffset: 500 }).bindPopup(() => `<b>${esc(l.nom)}</b>${l.categorie ? '<br><span class="small mut">' + esc(l.categorie) + '</span>' : ''}<br>${esc([l.adresse, l.cp, l.ville].filter(Boolean).join(', '))}${l.note ? '<br><i class="small">' + esc(l.note) + '</i>' : ''}${fo ? Carte.unionFO(l, ud) : ''}`, { maxWidth: 300 }).addTo(Carte.lieuxLayer);
     }
     if (maj) save();
   },
