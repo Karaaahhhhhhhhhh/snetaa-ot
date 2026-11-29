@@ -44,7 +44,8 @@ const Reu = {
     const acad = Mandats.TYPES.filter(t => t[2] === 'acad');
     UI.modal(id ? 'Modifier la réunion' : 'Nouvelle réunion', `<div class="f"><label>Intitulé</label><input id="r_t" value="${esc(r.titre || '')}"></div>
       <div class="frow"><div class="f"><label>Type</label><select id="r_ty" onchange="Reu.typeChange(this.value)">${UI.opts(Reu.TYPES, r.type)}</select></div><div class="f"><label>Date</label><input type="date" id="r_d" value="${esc(r.date)}"></div><div class="f"><label>Début</label><input type="time" id="r_h" value="${esc(r.heure || '')}"></div><div class="f"><label>Fin</label><input type="time" id="r_hf" value="${esc(r.heureFin || '')}"></div></div>
-      <div class="frow"><div class="f"><label>Lieu</label><select id="r_li" onchange="$('#r_lw').style.display=this.value?'none':''">${UI.opts([['', 'Autre lieu (à saisir)…'], ...ReuDocs.lieux().map(l => [l.id, [l.nom, l.ville].filter(Boolean).join(' – ')])], r.lieuId || (r.id ? '' : (ReuDocs.lieux()[0] || {}).id || ''))}</select></div>
+      ${Reu.champsVisio(r)}
+      <div class="frow" id="r_lrow" style="${r.format === 'visio' ? 'display:none' : ''}"><div class="f"><label>Lieu</label><select id="r_li" onchange="$('#r_lw').style.display=this.value?'none':''">${UI.opts([['', 'Autre lieu (à saisir)…'], ...ReuDocs.lieux().map(l => [l.id, [l.nom, l.ville].filter(Boolean).join(' – ')])], r.lieuId || (r.id ? '' : (ReuDocs.lieux()[0] || {}).id || ''))}</select></div>
         <div class="f" id="r_lw" style="${(r.lieuId || (!r.id && ReuDocs.lieux().length)) ? 'display:none' : ''}"><label>Lieu (nom, adresse, ville)</label><input id="r_l" value="${esc(r.lieuId ? '' : (r.lieu || ''))}"></div>
         <div class="f"><label>&nbsp;</label><button type="button" class="btn sm ghost" onclick="ReuDocs.reglages()">Gérer les lieux</button></div></div>
       <div class="f"><label>Points à l'ordre du jour (un par ligne)</label><textarea id="r_o" style="min-height:90px">${esc(r.docs && r.docs.ordre ? r.docs.ordre.join('\n') : (r.odj || ''))}</textarea></div>
@@ -60,6 +61,7 @@ const Reu = {
       [{ label: 'Annuler' }, { label: 'Enregistrer', onClick: m => {
         Object.assign(r, { titre: m.querySelector('#r_t').value || 'Réunion', type: m.querySelector('#r_ty').value, date: m.querySelector('#r_d').value, heure: m.querySelector('#r_h').value, heureFin: m.querySelector('#r_hf').value, odj: m.querySelector('#r_o').value });
         const li = m.querySelector('#r_li').value, lo = ReuDocs.lieu(li); r.lieuId = lo ? li : ''; r.lieu = lo ? [lo.nom, lo.ville].filter(Boolean).join(', ') : m.querySelector('#r_l').value;
+        if (!Reu.lireVisio(m, r)) return false;
         ReuDocs.docs(r).ordre = r.odj.split('\n').map(x => x.replace(/^\s*(\d+[.)-]|[-•*])\s*/, '').trim()).filter(Boolean);
         r.vote = { actif: m.querySelector('#r_va').checked, mandats: $$('.r_vm', m).filter(c => c.checked).map(c => c.value) };
         r.quorum = { regle: m.querySelector('#r_qr').value, pct: +m.querySelector('#r_qp').value || 50, fixe: +m.querySelector('#r_qf').value || 0, pouvoirs: m.querySelector('#r_qpo').checked };
@@ -77,6 +79,61 @@ const Reu = {
   },
 
   /* ---------- Règles : réponses, vote, quorum ---------- */
+  /* ---------- visioconférence : réunion en visio ou mixte ---------- */
+  FORMATS: [['presentiel', 'Présentiel'], ['visio', 'Visioconférence'], ['mixte', 'Mixte : sur place et en visio']],
+  OUTILS: ['Microsoft Teams', 'Zoom', 'Google Meet', 'Visio-agents (État)', 'BigBlueButton', 'Jitsi Meet', 'Webex'],
+  champsVisio(r) {
+    const v = r.visio || {}, on = r.format === 'visio' || r.format === 'mixte';
+    return `<div class="frow"><div class="f"><label>Format</label><select id="r_fm" onchange="const o=this.value!=='presentiel';$('#r_vz').style.display=o?'':'none';$('#r_lrow').style.display=this.value==='visio'?'none':''">${UI.opts(Reu.FORMATS, r.format || 'presentiel')}</select></div></div>
+      <div id="r_vz" style="${on ? '' : 'display:none'}"><div class="frow"><div class="f" style="grid-column:span 2"><label>Lien de connexion</label><input id="r_vl" type="url" inputmode="url" placeholder="https://…" value="${esc(v.lien || '')}"></div><div class="f"><label>Outil</label><input id="r_vo" list="dl_visio" placeholder="Teams, Zoom…" value="${esc(v.outil || '')}"><datalist id="dl_visio">${Reu.OUTILS.map(o => `<option value="${esc(o)}">`).join('')}</datalist></div></div>
+        <div class="frow"><div class="f"><label>ID de réunion <span class="mut">(facultatif)</span></label><input id="r_vi" value="${esc(v.ident || '')}"></div><div class="f"><label>Code d'accès <span class="mut">(facultatif)</span></label><input id="r_vc" value="${esc(v.code || '')}"></div></div>
+        <p class="small mut" style="margin-top:0">Le lien peut être ajouté plus tard. Il est repris dans les convocations et s'envoie depuis la fiche de la réunion (« ✉ Envoyer le lien »).</p></div>`;
+  },
+  lireVisio(m, r) {
+    const fm = m.querySelector('#r_fm').value, lien = m.querySelector('#r_vl').value.trim();
+    if (fm !== 'presentiel' && lien && !/^https:\/\/[^\s"'<>]+$/i.test(lien)) { UI.toast('Le lien de visio doit commencer par https://', 'r'); return false; }
+    r.format = fm;
+    r.visio = fm === 'presentiel' ? null : { lien, outil: m.querySelector('#r_vo').value.trim(), ident: m.querySelector('#r_vi').value.trim(), code: m.querySelector('#r_vc').value.trim() };
+    if (fm === 'visio') { r.lieuId = ''; r.lieu = 'Visioconférence'; }
+    return true;
+  },
+  texteVisio(r) { // lignes de connexion (mails, convocations)
+    const v = r.visio || {}; if (!r.format || r.format === 'presentiel') return '';
+    return (v.outil ? 'Outil : ' + v.outil + '\n' : '') + 'Lien de connexion : ' + (v.lien || 'il te sera envoyé avant la réunion') + '\n' + (v.ident ? 'ID de réunion : ' + v.ident + '\n' : '') + (v.code ? 'Code d’accès : ' + v.code + '\n' : '');
+  },
+  blocVisio(r, g) {
+    if (!r.format || r.format === 'presentiel') return '';
+    const v = r.visio || {}, n = Reu.destVisio(r).filter(o => o.coche).length;
+    return `<div class="card" style="border-left:4px solid #601080"><b>💻 ${r.format === 'visio' ? 'Réunion en visioconférence' : 'Réunion mixte : sur place et en visioconférence'}</b>${v.outil ? ` <span class="small mut">(${esc(v.outil)})</span>` : ''}
+      <div style="margin:.3rem 0;overflow-wrap:anywhere">${v.lien ? `<a href="${esc(lienSur(v.lien))}" target="_blank" rel="noopener">${esc(v.lien)}</a>` : '<span class="mut">Lien pas encore renseigné' + (g ? ' : « Modifier » pour l’ajouter' : '') + '.</span>'}${v.ident ? `<div class="small">ID : ${esc(v.ident)}</div>` : ''}${v.code ? `<div class="small">Code d'accès : ${esc(v.code)}</div>` : ''}</div>
+      ${r.format === 'mixte' ? '<p class="small mut" style="margin:.2rem 0">Indique pour chacun s’il vient sur place ou en visio (onglet « Réponses à la convocation »).</p>' : ''}
+      ${g && v.lien ? `<div class="noprint" style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn sm" onclick="Reu.envoiVisio('${r.id}')">✉ Envoyer le lien (${n})</button><button class="btn sm sec" onclick="Reu.copierVisio('${r.id}')">Copier le message</button></div>` : ''}</div>`;
+  },
+  basculeVisio(id, i) { const x = Reu.get(id).participants[i]; x.visio = !x.visio; save(); Reu.fiche(id); },
+  destVisio(r) { // personnes concernées : invités qui n'ont pas décliné (en mixte : celles qui viennent en visio)
+    return r.participants.map((x, i) => { const p = ReuDocs.personne(x) || {}; return { x, i, nom: Reu.nom(x), mail: String(p.email || '').split(/[;,\s]+/).find(m => /@/.test(m)) || '', coche: Reu.rep(x) !== 'non' && (r.format === 'visio' || !!x.visio) }; }).map(o => Object.assign(o, { coche: o.coche && !!o.mail }));
+  },
+  sujetVisio(r) { return '[SNETAA-FO] Lien de connexion – ' + ReuDocs.instance(r) + ' du ' + ReuDocs.dateLongue(r.date, false); },
+  corpsVisio(r) {
+    return 'Bonjour,\n\nVoici les informations pour participer en visioconférence à : ' + ReuDocs.instance(r) + ', ' + ReuDocs.quand(r) + (ReuDocs.horaire(r) ? ', ' + ReuDocs.horaire(r) : '') + '.\n\n'
+      + Reu.texteVisio(r) + '\nPense à te connecter quelques minutes avant le début, et à couper ton micro quand tu ne prends pas la parole.\nMerci de ne pas transférer ce lien.\n\nBien syndicalement,\n\n' + ((D.meta.syndicat || {}).signature || '');
+  },
+  copierVisio(id) { const r = Reu.get(id); try { navigator.clipboard.writeText(Reu.sujetVisio(r) + '\n\n' + Reu.corpsVisio(r)).then(() => UI.toast('Message copié', 'g'), () => UI.toast('Copie refusée par le navigateur', 'r')); } catch (e) { UI.toast('Copie impossible', 'r'); } },
+  envoiVisio(id) {
+    const r = Reu.get(id), l = Reu.destVisio(r);
+    UI.modal('Envoyer le lien de connexion', `<p class="small">Le mail s'ouvre dans ta messagerie, adresses en <b>copie cachée</b> (personne ne voit les autres destinataires). Coche les personnes concernées.</p>
+      <div style="max-height:45vh;overflow:auto">${l.map(o => `<label class="chk" style="display:block;padding:.15rem 0"><input type="checkbox" class="rv_c" value="${o.i}" ${o.coche ? 'checked' : ''} ${o.mail ? '' : 'disabled'}> ${esc(o.nom)} <span class="small mut">${o.mail ? esc(o.mail) : 'pas de courriel'}${o.x.lienEnvoye ? ' · déjà envoyé le ' + fmtDate(o.x.lienEnvoye) : ''}</span></label>`).join('') || '<p class="mut">Aucun participant.</p>'}</div>`,
+      [{ label: 'Annuler' }, { label: '✉ Ouvrir le mail', onClick: m => {
+        const sel = $$('.rv_c', m).filter(c => c.checked).map(c => l.find(o => o.i === +c.value)).filter(Boolean);
+        if (!sel.length) { UI.toast('Coche au moins une personne', 'r'); return false; }
+        const moi = (D.meta.syndicat || {}).mail || '', lots = []; for (let k = 0; k < sel.length; k += 40) lots.push(sel.slice(k, k + 40));
+        const ouvrir = n => { openLink(mailto(moi, Reu.sujetVisio(r), Reu.corpsVisio(r), '', lots[n].map(o => o.mail).join(','))); lots[n].forEach(o => { o.x.lienEnvoye = todayISO(); }); save(); };
+        ouvrir(0); log('Lien de visio envoyé', r.titre + ' : ' + plural(sel.length, 'personne'));
+        if (lots.length > 1) UI.modal('Envoi en plusieurs mails', `<p class="small">Pour ne pas dépasser la longueur maximale d'un lien, l'envoi est découpé en ${lots.length} mails. Le 1er est ouvert ; ouvre les suivants :</p>${lots.slice(1).map((x, k) => `<button class="btn sm" style="margin:.2rem" onclick="this.disabled=true;Reu._lot(${k + 1})">Mail ${k + 2} (${x.length})</button>`).join('')}`, [{ label: 'Terminé', onClick: () => Reu.fiche(id) }]);
+        else setTimeout(() => Reu.fiche(id), 300);
+        Reu._lot = ouvrir;
+      } }]);
+  },
   rep(x) { return x.rep || (x.statut === 'excusé' ? 'non' : x.statut === 'présent' ? 'oui' : ''); },
   pres(x) { return x.statut === 'présent' ? 'présent' : (x.statut === 'absent' || x.statut === 'excusé') ? 'absent' : ''; },
   pointe(r) { return r.participants.some(x => x.statut === 'présent' || x.statut === 'absent'); },
@@ -110,6 +167,7 @@ const Reu = {
       <div class="card"><div class="fiche-head"><div><div class="big">${esc(r.titre)}</div><div class="mut">${esc(r.type || '')} — ${fmtDate(r.date)} ${esc(r.heure || '')}${r.heureFin ? '–' + esc(r.heureFin) : ''} — ${esc(r.lieu || '')}</div></div>
       <div class="noprint" style="margin-left:auto;display:flex;gap:.4rem;flex-wrap:wrap">${g ? `<button class="btn sec" onclick="Reu.edit('${r.id}')">Modifier</button><button class="btn sec" onclick="Reu.ajouter('${r.id}')">+ Participants</button>` : ''}<button class="btn sec" onclick="Reu.feuille('${r.id}')">🖨 Émargement</button><button class="btn sec" onclick="Reu.pdf('${r.id}')">📄 Compte rendu PDF</button>${can('frais.saisir') ? `<button class="btn sec" onclick="Frais.depuisReunion('${r.id}')">🧾 Déclarer mes frais</button>` : ''}${g ? `<button class="btn sec" onclick="Reu.suppr('${r.id}')">Supprimer</button>` : ''}</div></div>
       ${ReuDocs.pointsODJ(r).length && (r.odj || (r.docs && r.docs.ordre && r.docs.ordre.length)) ? `<ol class="small" style="margin:.6rem 0 0">${ReuDocs.pointsODJ(r).map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}</div>
+      ${Reu.blocVisio(r, g)}
       ${g ? ReuDocs.carte(r) : ''}
       <div id="reu_vote"></div>
       <div class="tabs noprint"><button class="${mode === 'rep' ? 'on' : ''}" onclick="Reu.mode['${id}']='rep';Reu.filtre='tous';Reu.fiche('${id}')">✉ Réponses à la convocation</button><button class="${mode === 'jour' ? 'on' : ''}" onclick="Reu.mode['${id}']='jour';Reu.filtre='tous';Reu.fiche('${id}')">✔ Jour J : pointage</button></div>
@@ -154,8 +212,9 @@ const Reu = {
         ? (g ? `<div class="pill-select reu-3">${['oui', 'non', ''].map(s => `<button class="${rp === s ? 'on ' + (s || 'att') : ''}" onclick="Reu.setRep('${id}',${i},'${s}')">${repLib[s]}</button>`).join('')}</div>` : `<span class="tag">${repLib[rp]}</span>`)
         : (g ? `<div class="pill-select reu-2">${[['présent', 'Présent'], ['absent', 'Absent']].map(s => `<button class="${pr === s[0] ? 'on ' + (s[0] === 'présent' ? 'oui' : 'non') : ''}" onclick="Reu.setPres('${id}',${i},'${s[0]}')">${s[1]}</button>`).join('')}</div>` : `<span class="tag">${pr || 'non pointé'}</span>`)
           + (vote && Reu.votant(r, x) && x.statut !== 'présent' && g ? `<label class="chk small"><input type="checkbox" ${x.pouvoir ? 'checked' : ''} onchange="Reu.setPouvoir('${id}',${i},this.checked)"> A donné un pouvoir</label>` : '');
+      const vz = r.format === 'mixte' && mode === 'rep' && rp !== 'non' ? (g ? ` <button class="tag ${x.visio ? 'vote' : ''} noprint" style="border:0;cursor:pointer" title="Toucher pour changer" onclick="Reu.basculeVisio('${id}',${i})">${x.visio ? '💻 en visio' : '🏢 sur place'}</button>` : (x.visio ? ' <span class="tag vote">💻 en visio</span>' : '')) : '';
       return `<div class="reu-p"><div class="reu-n"><b>${esc(Reu.nom(x))}</b>${x.pid ? ` <a class="small noprint" href="#/fiche/${x.pid}">fiche</a>` : ''}${g ? ` <button class="btn ghost sm noprint" style="padding:0 .3rem" title="Retirer de la réunion" onclick="Reu.retirer('${id}',${i})">✕</button>` : ''}
-        <div class="reu-tags">${badge(x)} ${mand(x)} ${mode === 'jour' ? `<span class="tag ${rp === 'oui' ? 'ok' : rp === 'non' ? 'ko' : 'w'}">${rp === 'oui' ? 'avait dit oui' : rp === 'non' ? 'excusé' : 'sans réponse'}</span>` : ''}${x.heure && x.statut === 'présent' ? ` <span class="small mut">arrivé ${esc(x.heure)}</span>` : ''}</div>
+        <div class="reu-tags">${badge(x)} ${mand(x)}${vz}${x.lienEnvoye && r.format && r.format !== 'presentiel' ? ` <span class="small mut">lien envoyé le ${fmtDate(x.lienEnvoye)}</span>` : ''} ${mode === 'jour' ? `<span class="tag ${rp === 'oui' ? 'ok' : rp === 'non' ? 'ko' : 'w'}">${rp === 'oui' ? 'avait dit oui' : rp === 'non' ? 'excusé' : 'sans réponse'}</span>` : ''}${x.heure && x.statut === 'présent' ? ` <span class="small mut">arrivé ${esc(x.heure)}</span>` : ''}</div>
         ${Reu.etab(x) ? `<div class="small mut">${esc(Reu.etab(x))}</div>` : ''}</div><div class="reu-c">${ctl}</div></div>`;
     }).join('') || `<p class="mut">${r.participants.length ? 'Personne dans ce filtre.' : 'Aucun participant : ajoute-les avec « + Participants ».'}</p>`}</div>`;
   },
@@ -246,7 +305,7 @@ const Reu = {
     const r = Reu.get(id), c = Reu.categories(r), vote = r.vote && r.vote.actif;
     const li = a => a.map(x => '• ' + Reu.nom(x)).join('\n') || '—';
     const bloc = a => !vote ? li(a) : `_Votants : ${a.filter(x => Reu.votant(r, x)).length}_\n${li(a.filter(x => Reu.votant(r, x)))}\n_Sans droit de vote : ${a.filter(x => !Reu.votant(r, x)).length}_\n${li(a.filter(x => !Reu.votant(r, x)))}`;
-    let t = `*${r.titre}* – ${fmtDate(r.date)}${r.heure ? ' à ' + r.heure : ''}${r.lieu ? '\n📍 ' + r.lieu : ''}\n`;
+    let t = `*${r.titre}* – ${fmtDate(r.date)}${r.heure ? ' à ' + r.heure : ''}${r.lieu && r.format !== 'visio' ? '\n📍 ' + r.lieu : ''}${r.format === 'visio' ? '\n💻 En visioconférence' : r.format === 'mixte' ? '\n💻 Aussi en visioconférence' : ''}\n`;
     if (vote) { const Q = Reu.quorum(r, c.pt); t += `🗳️ Votants ${c.pt ? 'présents' : 'annoncés'} : ${Q.pres} / ${Q.n}${c.pt && Q.pouv ? ' + ' + plural(Q.pouv, 'pouvoir') : ''}\n⚖️ ${Q.aucun ? 'Pas de quorum requis' : `Quorum (${Reu.libRegle(Q.q)}) : ${Q.requis} – ${Q.atteint ? 'atteint' : 'non atteint, il manque ' + Q.manque}`}\n`; }
     t += `\n✅ *${c.pt ? 'Présents' : 'Annoncés'} (${c.presents.length})*\n${bloc(c.presents)}\n\n🟠 *Excusés (${c.excuses.length})*\n${bloc(c.excuses)}\n\n❌ *${c.pt ? 'Absents' : 'Sans réponse'} (${c.absents.length})*\n${bloc(c.absents)}`;
     if (r.decisions) t += `\n\n📌 *Décisions*\n${r.decisions}`;

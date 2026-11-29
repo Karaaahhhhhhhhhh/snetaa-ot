@@ -63,6 +63,11 @@ const ReuDocs = {
   },
   instance(r) { return (r.docs && r.docs.instance) || r.titre || r.type || 'Réunion'; },
   lieuDe(r) {
+    if (r.format === 'visio') return { nom: 'Visioconférence', l1: (r.visio || {}).outil || '', l2: 'lien de connexion envoyé par mail' };
+    if (r.format === 'mixte') { const b = ReuDocs.lieuBrut(r); return Object.assign(b, { l2: [b.l2, 'ou en visioconférence'].filter(Boolean).join(' — ') }); }
+    return ReuDocs.lieuBrut(r);
+  },
+  lieuBrut(r) {
     const l = r.lieuId && ReuDocs.lieu(r.lieuId);
     if (l) return { nom: l.nom, l1: l.adresse || '', l2: [l.cp, l.ville].filter(Boolean).join(' ') };
     const t = String(r.lieu || '').split(/\s*[,\n]\s*/).filter(Boolean);
@@ -335,10 +340,11 @@ const ReuDocs = {
   /* ---------- Textes des mails (ouverts dans Thunderbird) ---------- */
   sujet(r) { return '[SNETAA-FO] Convocation – ' + ReuDocs.instance(r) + ' du ' + ReuDocs.dateLongue(r.date, false); },
   corpsMail(r, p) {
-    const L = ReuDocs.lieuDe(r), c = ReuDocs.conf(), art = ((r.docs || {}).asa || {}).article || '13';
+    const L = ReuDocs.lieuBrut(r), c = ReuDocs.conf(), art = ((r.docs || {}).asa || {}).article || '13';
     return 'Bonjour ' + (p.prenom || '') + ',\n\n' + ReuDocs.introConv(r) + '\n\n'
       + 'Date : ' + ReuDocs.quand(r) + (ReuDocs.horaire(r) ? ', ' + ReuDocs.horaire(r) : '') + '\n'
-      + 'Lieu : ' + [L.nom, L.l1, L.l2].filter(Boolean).join(', ') + '\n\n'
+      + (r.format === 'visio' ? 'La réunion se tient en visioconférence.\n' : 'Lieu : ' + [L.nom, L.l1, L.l2].filter(Boolean).join(', ') + '\n' + (r.format === 'mixte' ? 'Tu peux aussi y participer en visioconférence :\n' : ''))
+      + (typeof Reu !== 'undefined' ? Reu.texteVisio(r) : '') + '\n'
       + 'Tu trouveras en pièce jointe ta convocation et l’ordre du jour' + (art !== 'aucun' ? ', ainsi que le formulaire « Exercice du droit syndical » pré-rempli : signe-le et dépose-le au secrétariat de ton établissement avec la convocation, ' + c.delaiASA : '') + '.\n\n'
       + 'Merci de me confirmer ta présence (ou ton absence) en répondant à ce mail.\n\n'
       + 'Mode d’emploi (autorisation d’absence et frais de déplacement) : ' + ReuDocs.urlPublique('docs/Mode_emploi_frais_convocations.pdf') + '\n\n'
@@ -349,7 +355,7 @@ const ReuDocs = {
   corpsInvite(r, n) {
     const L = ReuDocs.lieuDe(r);
     return 'Bonjour ' + n.prenom + ',\n\nNous serions heureux de t’accueillir à notre ' + ReuDocs.instance(r) + ' pour un point sur l’actualité nationale du SNETAA.\n\n'
-      + 'Date : ' + ReuDocs.quand(r) + (ReuDocs.horaire(r) ? ', ' + ReuDocs.horaire(r) : '') + '\nLieu : ' + [L.nom, L.l1, L.l2].filter(Boolean).join(', ') + '\n\n'
+      + 'Date : ' + ReuDocs.quand(r) + (ReuDocs.horaire(r) ? ', ' + ReuDocs.horaire(r) : '') + '\nLieu : ' + [L.nom, L.l1, L.l2].filter(Boolean).join(', ') + '\n' + (typeof Reu !== 'undefined' ? Reu.texteVisio(r) : '') + '\n'
       + 'Tu trouveras en pièce jointe la lettre d’invitation et l’ordre du jour. Peux-tu nous confirmer ta venue et ton horaire d’arrivée ?\n\nBien syndicalement,\n\n' + ReuDocs.conf().signataireNom + '\nSecrétaire académique SNETAA Orléans-Tours\n' + ReuDocs.conf().mail;
   },
 
