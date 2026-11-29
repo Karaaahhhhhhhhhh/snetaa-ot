@@ -241,6 +241,7 @@ const Votants = {
     const ret = { type: 'retour-militant', version: 1, date: nowISO(), militant: { id: ME.id, prenom: ME.prenom, nom: ME.nom }, personnes: l.map(p => ({ id: p.id, nom: p.nom, prenom: p.prenom, civilite: p.civilite, categorie: p.categorie, statut: p.statut, discipline: p.discipline, affectations: p.affectations, email: p.email, telPortable: p.telPortable, telFixe: p.telFixe, notes: p.notes, vote: p.vote, interventions: p.interventions, messages: p.messages, created: p.created, localEdits: p.localEdits, aValider: p.aValider || null })) };
     ret.validations = (D.validations || []).filter(v => v.par === ME.id);
     ret.frais = Frais.pourRetour((D.meta.paquet && D.meta.paquet.date) || '');
+    ret.contactsProp = Contacts.pourRetour();
     ret.journal = D.journal.filter(j => j.u === ME.id || !j.u).slice(0, 5000);
     return ret;
   },
@@ -268,7 +269,7 @@ const Votants = {
     }
     if (!r || r.type !== 'retour-militant') return UI.toast('Ce fichier n\'est pas un retour de militant', 'r');
     let st; try { st = Votants.appliquerRetour(r, exp); } catch (e) { return UI.toast('Retour refusé : ' + e.message, 'r'); }
-    UI.modal('Retour intégré', `<p>Retour de <b>${esc(r.militant.prenom + ' ' + r.militant.nom)}</b> du ${fmtDT(r.date)} :</p><ul><li>${st.nMaj} fiches mises à jour</li><li>${st.nContacts} nouveaux contacts notés</li><li>${st.nNew} nouvelles personnes ajoutées (à valider)</li><li>${st.nVal} modification(s) proposée(s) → <a href="#/validations" onclick="UI.close()">à valider</a></li><li>${st.nJ} action(s) ajoutée(s) au journal</li>${st.nFrais ? `<li>${st.nFrais} déclaration(s) de frais mise(s) à jour</li>` : ''}</ul>`, [{ label: 'OK' }]);
+    UI.modal('Retour intégré', `<p>Retour de <b>${esc(r.militant.prenom + ' ' + r.militant.nom)}</b> du ${fmtDT(r.date)} :</p><ul><li>${st.nMaj} fiches mises à jour</li><li>${st.nContacts} nouveaux contacts notés</li><li>${st.nNew} nouvelles personnes ajoutées (à valider)</li><li>${st.nVal} modification(s) proposée(s) → <a href="#/validations" onclick="UI.close()">à valider</a></li><li>${st.nJ} action(s) ajoutée(s) au journal</li>${st.nCt ? `<li>${st.nCt} mise(s) à jour proposée(s) pour les contacts utiles → <a href="#/contacts" onclick="UI.close()">à valider</a></li>` : ''}${st.nFrais ? `<li>${st.nFrais} déclaration(s) de frais mise(s) à jour</li>` : ''}</ul>`, [{ label: 'OK' }]);
     App.route();
   },
   /* exp = utilisateur dont la clé personnelle a déchiffré le retour (expéditeur vérifié).
@@ -314,9 +315,10 @@ const Votants = {
     D.validations = D.validations || []; let nVal = 0;
     (r.validations || []).forEach(v => { if (!D.validations.some(x => x.id === v.id) && v.statut === 'attente' && P.get(v.pid)) { D.validations.push(Object.assign({}, v, { source: 'retour' })); nVal++; } });
     let nFrais = 0; if (r.frais) nFrais = Frais.appliquerRetour(r.frais, exp, perms);
+    const nCt = Contacts.appliquerRetour(r.contactsProp, exp, perms);
     const nJ = Params.journalFusion(r.journal, r.militant.prenom + ' ' + r.militant.nom);
-    save(); log('Retour militant intégré', `${r.militant.prenom} ${r.militant.nom} : ${nVal} proposition(s) à valider, ${nJ} action(s) ajoutée(s) au journal, ${nMaj} fiches, ${nNew} nouvelles, ${nContacts} contacts`);
-    return { nMaj, nNew, nContacts, nVal, nJ, nFrais };
+    save(); log('Retour militant intégré', `${r.militant.prenom} ${r.militant.nom} : ${nVal} proposition(s) à valider, ${nJ} action(s) ajoutée(s) au journal, ${nMaj} fiches, ${nNew} nouvelles, ${nContacts} contacts, ${nCt} proposition(s) pour les contacts utiles`);
+    return { nMaj, nNew, nContacts, nVal, nJ, nFrais, nCt };
   },
 
   /* ---------- Listes de votants (émargement quotidien) ---------- */

@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 28/11/2026 : **version n°42** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°43** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
@@ -15,6 +15,7 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 - `js/carriere.js` : barème des cotisations (indicatif : adhésions et cotisations gérées par le national), grille PDF à diffuser.
 - `js/params.js` : carte (lieux de réunion et UD/UL FO en calque), utilisateurs et droits, membres extérieurs (`categorie: 'externe'`, hors votants et relances). Membre extérieur (v41) : fonction au choix ou libre (`Users.FONCTIONS_EXT`), date de naissance facultative ; sans date, l'invitation exige un 3e code dicté au téléphone, intégré à la clé de chiffrement du fichier (`verif: 'appel'`).
 - `js/demo.js` (v42) : rôle `decouverte` pour les membres extérieurs (case cochée par défaut à la création, case aussi sur la fiche, onglet Accès). Leur invitation ne contient qu'un jeu fictif (`Demo.jeu`, 60 fiches, téléphones 06 39 98 réservés à la fiction) ; sur leur appareil : rôle admin local, `D.meta.demo` + `demoFige` (seul l'état d'activation est enregistré, `_saveNow` et `beforeunload` n'écrivent plus), envois Dropbox bloqués, bandeau violet. Retours d'un compte découverte refusés.
+- `js/contacts.js` (v43) : « Contacts utiles » (menu Vie syndicale) — annuaire rectorat, DSDEN, inspection, chefs d'établissement, UD/UL FO, syndicats FNEC FP-FO. Données dans `D.contacts` (jamais dans le code : import CSV/VCF/Excel par l'administrateur, fichier `annuaire_academie_orleans_tours.csv`). Chaque fiche : source, **validité** (texte → date approchée `Contacts.dateDe`), état récente / à revoir / ancienne (6 et 18 mois), vérification (`verifieLe/verifiePar`), modification (`majLe/majPar`, `histo`). Un réimport ne remplace jamais une fiche modifiée ou créée dans l'application. Droits `ann.voir / ann.modifier / ann.importer` ; les modifications des membres sont des propositions (`D.contactsProp`) envoyées avec le retour et validées par l'administrateur (onglet « Propositions à valider », badge dans le menu). Courriels prénom.nom seulement en champ « présumé ».
 - `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
 - `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.
 
@@ -39,4 +40,5 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 
 ## En attente / idées
 - Améliorer la lecture des vrais relevés de péage mensuels (en attente d'exemples réels).
-- Compléter les adresses des unions locales FO (Vierzon, Dreux, Vendôme…) et vérifier celles marquées « à vérifier ».
+- Compléter les adresses des unions locales FO (Vierzon, Dreux, Vendôme…) ; Montargis, Gien, Pithiviers corrigées en v43 (site UD FO 45).
+- Contacts utiles : adjoints des chefs d'établissement non trouvés ; SPASEEN-FO (fiches du site national en erreur) ; DSDEN 37 services issus d'un annuaire de 2024.

@@ -48,7 +48,7 @@ const Demo = {
     return {
       demo: true, personnes: ps, users: [usr], roles: D.roles, modeles: D.modeles,
       publications: (D.publications || []).filter(x => x.url && !x.fichier), disciplines: D.disciplines, bareme: D.bareme || [], etablissements: [],
-      reunions: [], frais: [], fraisFiches: [], treso: null, sections: [], national: null, dpe: null, validations: [],
+      reunions: [], frais: [], fraisFiches: [], treso: null, sections: [], national: null, dpe: null, contacts: null, validations: [],
       meta: { syndicat: D.meta.syndicat, elections: D.meta.elections, frais: D.meta.frais, exerciceDebutMois: D.meta.exerciceDebutMois, lockMinutes: D.meta.lockMinutes || 15, mailNational: D.meta.mailNational, mailsAcademies: D.meta.mailsAcademies, equipeLien: '', equipeDepot: '' }
     };
   },

@@ -33,12 +33,14 @@ const ReuDocs = {
     { id: 'udfo41', lat: 47.5896425, lon: 1.3046403, nom: 'UD FO de Loir-et-Cher', adresse: '35-37 avenue de l’Europe', cp: '41000', ville: 'Blois', categorie: 'UD FO' },
     { id: 'udfo45', lat: 47.9069815, lon: 1.9273529, nom: 'UD FO du Loiret', adresse: 'Bourse du travail, 10 rue Théophile Naudy', cp: '45000', ville: 'Orléans', categorie: 'UD FO' },
     { id: 'ulfo-romorantin', nom: 'UL FO de Romorantin', adresse: '32 place de la Paix', cp: '41200', ville: 'Romorantin-Lanthenay', categorie: 'UL FO', note: 'adresse à vérifier' },
-    { id: 'ulfo-montargis', nom: 'UL FO de Montargis', adresse: 'avenue Louis-Maurice Chautemps', cp: '45200', ville: 'Montargis', categorie: 'UL FO', note: 'adresse à vérifier' },
-    { id: 'ulfo-gien', nom: 'UL FO du Giennois', adresse: '14 rue de l’Hôtel de Ville', cp: '45500', ville: 'Gien', categorie: 'UL FO', note: 'adresse à vérifier' }
+    { id: 'ulfo-montargis', nom: 'UL FO de Montargis', adresse: 'Centre Nelson-Mandela (3e étage), 31 avenue Maurice-Chautemps', cp: '45200', ville: 'Montargis', categorie: 'UL FO', note: 'adresse du site de l’UD FO 45 (02/2023)' },
+    { id: 'ulfo-gien', nom: 'UL FO du Giennois', adresse: '14 rue de l’Hôtel de Ville', cp: '45500', ville: 'Gien', categorie: 'UL FO', note: 'adresse du site de l’UD FO 45 (02/2023)' },
+    { id: 'ulfo-pithiviers', nom: 'UL FO du Pithiverais', adresse: 'Centre Madeleine-Rolland, 13 rue Madeleine-Rolland', cp: '45300', ville: 'Pithiviers', categorie: 'UL FO', note: 'adresse du site de l’UD FO 45 (02/2023)' }
   ],
   lieux() {
     const m = ReuDocs.conf(); if (!m.lieux) m.lieux = [{ id: 'beauvais', nom: 'Château de Beauvais', adresse: '23 route de Selles-sur-Cher', cp: '41200', ville: 'Romorantin-Lanthenay', note: '' }];
     if (!m.unionsFO) { ReuDocs.UNIONS_FO.forEach(u => { if (!m.lieux.some(l => l.id === u.id)) m.lieux.push(Object.assign({}, u)); }); m.unionsFO = 1; }
+    if (m.unionsFO < 2) { ReuDocs.UNIONS_FO.forEach(u => { const l = m.lieux.find(x => x.id === u.id); if (!l) m.lieux.push(Object.assign({}, u)); else if (l.note === 'adresse à vérifier' && /ulfo-(montargis|gien)/.test(u.id)) { Object.assign(l, u); delete l.lat; delete l.lon; } }); m.unionsFO = 2; }
     return m.lieux;
   },
   lieu(id) { return ReuDocs.lieux().find(l => l.id === id); },

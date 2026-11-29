@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-11-28 n°42';
+const APP_VERSION = '2026-11-29 n°43';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -232,6 +232,7 @@ const PERMS = [
   ['reu.voir', 'Voir les réunions', 'Réunions'], ['reu.gerer', 'Créer des réunions, pointer les présences', 'Réunions'],
   ['frais.saisir', 'Déclarer ses frais', 'Frais'], ['frais.valider', 'Voir et traiter toutes les déclarations', 'Frais'], ['frais.regler', 'Régler le barème et les listes communes', 'Frais'],
   ['tres.voir', 'Consulter la trésorerie', 'Trésorerie'], ['tres.gerer', 'Saisir et modifier la trésorerie', 'Trésorerie'],
+  ['ann.voir', 'Consulter les contacts utiles (rectorat, DSDEN, inspection, chefs d\'établissement, FO)', 'Contacts utiles'], ['ann.modifier', 'Mettre à jour les contacts utiles (propositions validées par l\'administrateur)', 'Contacts utiles'], ['ann.importer', 'Importer l\'annuaire des contacts utiles', 'Contacts utiles'],
   ['adm.users', 'Gérer les utilisateurs et les droits', 'Administration'], ['adm.params', 'Paramètres de l\'application', 'Administration'], ['adm.sauvegarde', 'Sauvegarder / restaurer', 'Administration'], ['adm.journal', 'Voir le journal des actions', 'Administration']
 ];
 const ALLPERMS = PERMS.map(p => p[0]);
@@ -239,12 +240,12 @@ function defaultRoles() {
   return {
     admin: { label: 'Administrateur principal', perms: ALLPERMS.slice(), locked: true },
     s3: { label: 'Secrétariat académique (S3)', perms: ALLPERMS.filter(p => !['adm.users', 'adm.params'].includes(p)) },
-    s2: { label: 'Secrétaire départemental (S2)', perms: ['adh.voir', 'adh.modifier', 'adh.historique', 'adh.exporter', 'adh.national', 'vot.voir', 'vot.modifier', 'vot.repartir', 'vot.emarg', 'com.envoyer', 'reu.voir', 'reu.gerer', 'frais.saisir'] },
-    s1: { label: 'Délégué d\'établissement (S1)', perms: ['adh.voir', 'adh.historique', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
-    tresorier: { label: 'Trésorier académique', perms: ['adh.voir', 'adh.voir_tout', 'adh.cotis', 'adh.exporter', 'reu.voir', 'frais.saisir', 'frais.valider', 'frais.regler', 'tres.voir', 'tres.gerer', 'adm.sauvegarde'] },
-    militant: { label: 'Militant sans mandat (ses contacts)', perms: ['adh.voir', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
+    s2: { label: 'Secrétaire départemental (S2)', perms: ['ann.voir', 'ann.modifier', 'adh.voir', 'adh.modifier', 'adh.historique', 'adh.exporter', 'adh.national', 'vot.voir', 'vot.modifier', 'vot.repartir', 'vot.emarg', 'com.envoyer', 'reu.voir', 'reu.gerer', 'frais.saisir'] },
+    s1: { label: 'Délégué d\'établissement (S1)', perms: ['ann.voir', 'adh.voir', 'adh.historique', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
+    tresorier: { label: 'Trésorier académique', perms: ['ann.voir', 'adh.voir', 'adh.voir_tout', 'adh.cotis', 'adh.exporter', 'reu.voir', 'frais.saisir', 'frais.valider', 'frais.regler', 'tres.voir', 'tres.gerer', 'adm.sauvegarde'] },
+    militant: { label: 'Militant sans mandat (ses contacts)', perms: ['ann.voir', 'adh.voir', 'vot.voir', 'vot.modifier', 'com.envoyer', 'reu.voir', 'frais.saisir'] },
     decouverte: { label: 'Découverte (toutes les fonctions sur données fictives, rien n\'est enregistré)', perms: ALLPERMS.slice(), locked: true },
-    lecture: { label: 'Consultation seule', perms: ['adh.voir', 'adh.voir_tout', 'vot.voir', 'reu.voir', 'tres.voir'] }
+    lecture: { label: 'Consultation seule', perms: ['ann.voir', 'adh.voir', 'adh.voir_tout', 'vot.voir', 'reu.voir', 'tres.voir'] }
   };
 }
 
@@ -265,7 +266,7 @@ function defaultDB() {
     users: [], personnes: [], etablissements: [], disciplines: REF.disciplines.slice(),
     bareme: [], imports: [], lastSnapshot: null, emargements: [], modeles: [], reunions: [], frais: [], fraisFiches: [],
     treso: { comptes: [], categories: [], ecritures: [], budgets: {} },
-    validations: [], sections: [], national: null, dpe: null,
+    validations: [], sections: [], national: null, dpe: null, contacts: null, contactsProp: [],
     journal: []
   };
 }
@@ -316,6 +317,9 @@ function migrate() {
   D.personnes.forEach(P.fix);
   Object.entries(defaultRoles()).forEach(([k, r]) => { if (!D.roles[k]) D.roles[k] = r; });
   D.users.forEach(u => { if (u.role === 'bureau') u.role = 's3'; });
+  // v43 : droits « Contacts utiles » ajoutés aux rôles existants (une seule fois, l'administrateur peut ensuite les retirer)
+  Object.values(D.roles).forEach(r => { if (r.locked) r.perms = Array.from(new Set((r.perms || []).concat(ALLPERMS))); });
+  if (!D.meta.annPerms) { const aj = { s3: ['ann.voir', 'ann.modifier', 'ann.importer'], s2: ['ann.voir', 'ann.modifier'], s1: ['ann.voir'], tresorier: ['ann.voir'], militant: ['ann.voir'], lecture: ['ann.voir'] }; Object.entries(aj).forEach(([k, l]) => { const r = D.roles[k]; if (r) r.perms = Array.from(new Set((r.perms || []).concat(l))); }); D.meta.annPerms = 1; }
   delete D.roles.bureau;
   // référentiel des lycées (ONISEP / Parcoursup) et services académiques : ajout des manquants, mise à jour des fiches issues du référentiel
   const REFS = [].concat(window.ETABS_REF || [], window.SERVICES_REF || [], (window.COLLEGES_REF || []).filter(e => !(window.ETABS_REF || []).some(x => x.uai === e.uai)));
@@ -528,6 +532,7 @@ const UI = {
     n.push(['sections', 'Sections académiques', '☎', null, 'Vie syndicale']);
     n.push(['snetaa-national', 'SNETAA national', '🏛', null, 'Vie syndicale']);
     n.push(['rectorat-dpe', 'Rectorat & DPE', '🏢', null, 'Vie syndicale']);
+    n.push(['contacts', 'Contacts utiles', '📇', 'ann.voir', 'Vie syndicale', () => (typeof Contacts !== 'undefined' && Contacts.estAdmin() ? Contacts.attente().length : 0)]);
     n.push(['etabs', 'Établissements', '🏫', 'adh.voir', 'Vie syndicale']);
     n.push(['carte', 'Carte & déplacements', '🗺', 'adh.voir', 'Vie syndicale']);
     n.push(['frais', 'Déclarations de frais', '🧾', 'frais.saisir', 'Finances', () => Frais.aTraiter()]);
