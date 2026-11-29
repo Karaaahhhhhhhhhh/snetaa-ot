@@ -26,7 +26,7 @@ const Droits = {
     const per = { deps: [...((u.perimetre || {}).deps || [])], etabs: [...((u.perimetre || {}).etabs || [])] };
     const p = Droits.personne(u);
     if (p) Mandats.de(p).forEach(m => { if (/^S2/.test(m.type) && m.dep) per.deps.push(m.dep); if (/^S1/.test(m.type) && m.uai) per.etabs.push(m.uai); });
-    per.deps = Array.from(new Set(per.deps)); per.etabs = Array.from(new Set(per.etabs));
+    per.deps = Array.from(new Set(per.deps)); per.etabs = Array.from(new Set(per.etabs.map(SEP.racine)));
     return per;
   },
   libelle(u) {

@@ -25,7 +25,7 @@ const Mandats = {
     return t[1] + (m.precision ? ' — ' + m.precision : '');
   },
   tags(p) { return Mandats.de(p).map(m => `<span class="tag v" title="${esc(Mandats.libelle(m))}">${esc(Mandats.court(m.type))}${m.dep ? ' ' + esc(m.dep) : ''}</span>`).join(' '); },
-  s1(uai) { return Mandats.actifs().filter(x => x.m.uai === uai && /^S1/.test(x.m.type)); },
+  s1(uai) { const r = SEP.racine(uai); return Mandats.actifs().filter(x => /^S1/.test(x.m.type) && SEP.racine(x.m.uai) === r); },
   s2(dep) { return Mandats.actifs().filter(x => x.m.dep === dep && /^S2/.test(x.m.type)); },
   /* ---------- Page organigramme ---------- */
   page() {
@@ -33,7 +33,7 @@ const Mandats = {
     const acad = Mandats.actifs().filter(x => Mandats.type(x.m.type)[2] === 'acad').sort((a, b) => Mandats.TYPES.findIndex(t => t[0] === a.m.type) - Mandats.TYPES.findIndex(t => t[0] === b.m.type));
     const pers = x => `<a href="#/fiche/${x.p.id}"><b>${esc(P.full(x.p))}</b></a>${Mandats.ADJ.test(x.m.type) ? ' <span class="small mut">(adj./suppl.)</span>' : ''}<div class="small mut">${esc(P.etab(x.p))}${x.p.telPortable ? ' · ' + esc(x.p.telPortable) : ''}${x.p.email ? ' · ' + esc(x.p.email) : ''}</div>`;
     const cnt = Etabs.compte();
-    const etabsPro = D.etablissements.filter(e => !e.service && (cnt[e.uai] || ['LP', 'SEP', 'LPO'].includes(e.type)));
+    const etabsPro = D.etablissements.filter(e => !e.service && !SEP.m.has(e.uai) && (cnt[e.uai] || ['LP', 'SEP', 'LPO'].includes(e.type)));
     const sansS1 = etabsPro.filter(e => cnt[e.uai] && cnt[e.uai].adh && !Mandats.s1(e.uai).length);
     $('#main').innerHTML = `<div class="pagehead"><div><h1>Mandats & délégués</h1><div class="mut small">S1 : délégués d'établissement · S2 : secrétaires départementaux · S3 : secrétariat académique et bureau</div></div>
       <div class="actions">${g ? `<button class="btn" onclick="Mandats.designer()">+ Désigner</button><button class="btn sec" onclick="Mandats.lot()">+ Désigner une instance (liste de noms)</button>` : ''}<button class="btn sec" onclick="Mandats.exporter()">Exporter</button><button class="btn sec" onclick="window.print()">🖨 Imprimer</button></div></div>

@@ -28,7 +28,7 @@ const Votants = {
     }).sort((a, b) => norm(P.etab(a) + P.full(a)) < norm(P.etab(b) + P.full(b)) ? -1 : 1);
   },
   etabOptions() {
-    const m = new Map(); P.visibles().forEach(p => p.affectations.forEach(a => { const k = a.uai || a.nom; if (k && !m.has(k)) m.set(k, (a.nom || a.uai) + (a.ville ? ' (' + a.ville + ')' : '')); }));
+    const m = new Map(); P.visibles().forEach(p => p.affectations.forEach(a => { if (a.uai && SEP.m.has(a.uai)) { const r = SEP.etab(a.uai); if (r) a = { uai: r.uai, nom: r.nom, ville: r.ville }; } const k = a.uai || a.nom; if (k && !m.has(k)) m.set(k, (a.nom || a.uai) + (a.ville ? ' (' + a.ville + ')' : '')); }));
     return Array.from(m.entries()).sort((a, b) => a[1] < b[1] ? -1 : 1);
   },
   setF(k, v) { Votants.f[k] = v; Votants.f.lim = 300; Votants.renderList(); },

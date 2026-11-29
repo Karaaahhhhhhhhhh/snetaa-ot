@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-11-29 n°43';
+const APP_VERSION = '2026-11-29 n°44';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -331,7 +331,40 @@ function migrate() {
   D.personnes.forEach(p => (p.affectations || []).forEach(a => { if (a.uai && (!a.nom || !a.ville)) { const e = D.etablissements.find(x => x.uai === a.uai); if (e) { a.nom = a.nom || e.nom; a.ville = a.ville || e.ville; } } }));
   if (!D.meta.baremeV && typeof Carriere !== 'undefined') { D.bareme = Carriere.BAREME_DEFAUT(); D.meta.baremeV = 1; }
   if (typeof Frais !== 'undefined') Frais.migrer();
+  SEP.calculer();
 }
+
+/* ---------- Sections d'enseignement professionnel (SEP) ----------
+   Une SEP fait partie du lycée qui l'abrite (même équipe de direction) :
+   ses UAI sont ramenés à celui du lycée pour les comptes, les S1, les périmètres et l'affichage. */
+const SEP = {
+  m: new Map(),
+  est(e) { return !!e && (e.type === 'SEP' || /section d.?enseignement prof|^sep\b|^s\.e\.p\.?\s/i.test(e.nom || '')); },
+  racine(u) { return SEP.m.get(u) || u; },
+  etab(u) { const r = SEP.racine(u); return D.etablissements.find(x => x.uai === r); },
+  sections(u) { return D.etablissements.filter(e => e.type === 'SEP' && e.rattache === u); },
+  mots(s) { return norm(s).replace(/\b(lycee|lyc|polyvalent|professionnel|general|technologique|section|d?enseignement|prof|sep|lp|lpo|lgt|des|de|du|la|le|les|et|metiers|prive|public)\b/g, ' ').split(/\s+/).filter(x => x.length > 2); },
+  calculer() {
+    SEP.m = new Map(); if (!D || !Array.isArray(D.etablissements)) return;
+    const lyc = D.etablissements.filter(x => !SEP.est(x) && /^(LYC|LPO|LGT|LP|LG|SGT)$/.test(x.type || ''));
+    D.etablissements.filter(SEP.est).forEach(e => {
+      e.type = 'SEP';
+      if (!e.rattacheManuel) {
+        let best = null, bs = 0; const me = SEP.mots(e.nom), ad = norm(e.adresse || '');
+        lyc.forEach(x => {
+          let s = 0;
+          if (e.cp && x.cp === e.cp && ad && norm(x.adresse || '') === ad) s += 3;
+          if (e.lat && x.lat && Math.abs(e.lat - x.lat) < .002 && Math.abs(e.lon - x.lon) < .003) s += 2;
+          if (norm(x.ville || '') === norm(e.ville || '')) { const mx = SEP.mots(x.nom); s += me.filter(w => mx.includes(w)).length ? 1.5 : 0; }
+          if (x.statut && e.statut && x.statut !== e.statut) s -= 2;
+          if (s > bs) { bs = s; best = x; }
+        });
+        e.rattache = best && bs >= 2 ? best.uai : '';
+      }
+      if (e.rattache && e.rattache !== e.uai) SEP.m.set(e.uai, e.rattache);
+    });
+  }
+};
 
 /* ---------- Personnes : logique métier ---------- */
 const P = {
@@ -345,9 +378,9 @@ const P = {
   nouveau(o) { return P.fix(Object.assign({ id: uid(), created: nowISO(), nom: '', prenom: '', categorie: 'adherent', academie: D.meta.syndicat.academie }, o || {})); },
   get(id) { return D.personnes.find(p => p.id === id); },
   full(p) { return ((p.nom || '').toUpperCase() + ' ' + (p.prenom || '')).trim(); },
-  etab(p) { const a = (p.affectations || []).find(x => x.principal) || (p.affectations || [])[0]; if (!a) return ''; if (a.nom) return a.nom; const e = a.uai && D.etablissements.find(x => x.uai === a.uai); return e ? e.nom : (a.uai + (a.type ? ' (' + a.type + ')' : '')); },
-  etabs(p) { return (p.affectations || []).map(a => { const e = !a.nom && a.uai && D.etablissements.find(x => x.uai === a.uai); return (a.nom || (e && e.nom) || a.uai) + ((a.ville || (e && e.ville)) ? ' (' + (a.ville || e.ville) + ')' : ''); }).join(' · '); },
-  uais(p) { return (p.affectations || []).map(a => a.uai).filter(Boolean); },
+  etab(p) { const a = (p.affectations || []).find(x => x.principal) || (p.affectations || [])[0]; if (!a) return ''; if (a.uai && SEP.m.has(a.uai)) { const r = SEP.etab(a.uai); if (r) return r.nom; } if (a.nom) return a.nom; const e = a.uai && D.etablissements.find(x => x.uai === a.uai); return e ? e.nom : (a.uai + (a.type ? ' (' + a.type + ')' : '')); },
+  etabs(p) { return (p.affectations || []).map(a => { if (a.uai && SEP.m.has(a.uai)) { const r = SEP.etab(a.uai); if (r) a = { nom: r.nom, ville: r.ville }; } const e = !a.nom && a.uai && D.etablissements.find(x => x.uai === a.uai); return (a.nom || (e && e.nom) || a.uai) + ((a.ville || (e && e.ville)) ? ' (' + (a.ville || e.ville) + ')' : ''); }).join(' · '); },
+  uais(p) { const l = (p.affectations || []).map(a => SEP.racine(a.uai)).filter(Boolean); return l.length > 1 ? Array.from(new Set(l)) : l; },
   dep(p) { const a = (p.affectations || []).find(x => x.principal) || (p.affectations || [])[0]; return (a && depFromUAI(a.uai)) || p.departement || depFromCP(p.cp); },
   key(p) { return norm(p.nom) + '|' + norm(p.prenom) + '|' + (p.dateNaissance || ''); },
   keyLoose(p) { return norm(p.nom) + '|' + norm(p.prenom); },
@@ -531,7 +564,7 @@ const UI = {
     n.push(['agenda', 'Agenda & congés scolaires', '📅', null, 'Vie syndicale']);
     n.push(['sections', 'Sections académiques', '☎', null, 'Vie syndicale']);
     n.push(['snetaa-national', 'SNETAA national', '🏛', null, 'Vie syndicale']);
-    n.push(['rectorat-dpe', 'Rectorat & DPE', '🏢', null, 'Vie syndicale']);
+    n.push(['rectorat-dpe', 'Rectorat, DPE & DSDEN', '🏢', null, 'Vie syndicale']);
     n.push(['contacts', 'Contacts utiles', '📇', 'ann.voir', 'Vie syndicale', () => (typeof Contacts !== 'undefined' && Contacts.estAdmin() ? Contacts.attente().length : 0)]);
     n.push(['etabs', 'Établissements', '🏫', 'adh.voir', 'Vie syndicale']);
     n.push(['carte', 'Carte & déplacements', '🗺', 'adh.voir', 'Vie syndicale']);

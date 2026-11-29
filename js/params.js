@@ -20,7 +20,7 @@ const Etabs = {
   compte() { const m = {}; D.personnes.forEach(p => { if (p.archive) return; P.uais(p).forEach(u => { m[u] = m[u] || { adh: 0, aj: 0, symp: 0 }; if (p.categorie === 'adherent') { m[u].adh++; if (P.cotis(p) === 'ajour') m[u].aj++; } else m[u].symp++; }); }); return m; },
   filtered() {
     const f = Etabs.f, q = norm(f.q), cnt = Etabs.compte();
-    return D.etablissements.filter(e => Etabs.typeOk(e) && (!f.statut || e.statut === f.statut) && (!f.dep || e.dep === f.dep) && (!f.offre || Etabs.offre(e, f.offre)) && (!f.adh || (cnt[e.uai] && (cnt[e.uai].adh || cnt[e.uai].symp))) && (!q || norm(e.nom + ' ' + e.ville + ' ' + e.uai).includes(q)))
+    return D.etablissements.filter(e => !SEP.m.has(e.uai) && Etabs.typeOk(e) && (!f.statut || e.statut === f.statut) && (!f.dep || e.dep === f.dep) && (!f.offre || Etabs.offre(e, f.offre)) && (!f.adh || (cnt[e.uai] && (cnt[e.uai].adh || cnt[e.uai].symp))) && (!q || norm(e.nom + ' ' + e.ville + ' ' + e.uai).includes(q)))
       .sort((a, b) => (a.service ? 0 : 1) - (b.service ? 0 : 1) || (a.dep + a.ville + a.nom < b.dep + b.ville + b.nom ? -1 : 1));
   },
   filtres(cb) {
@@ -46,16 +46,27 @@ const Etabs = {
       ${l.map(e => { const c = cnt[e.uai] || {}; return `<tr class="click" onclick="Etabs.voir('${esc(e.uai)}')"><td><b>${esc(e.nom)}</b><div class="small mut">${esc(e.service ? '' : e.uai)}</div></td><td><span class="tag ${e.service ? 'ko' : ['LP', 'SEP', 'EREA'].includes(e.type) || e.segpa ? 'w' : ''}">${esc(e.type || '')}${e.segpa ? ' + SEGPA' : ''}${e.ulis ? ' + ULIS' : ''}</span></td><td>${e.statut === 'Privé' ? '<span class="tag v">Privé</span>' : esc(e.statut || '')}</td><td>${esc(e.ville || '')}</td><td>${esc(e.dep || '')}</td><td class="num">${c.adh ? c.adh + ' (' + c.aj + ')' : ''}</td><td class="num">${c.symp || ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   },
   voir(uai) {
-    const e = D.etablissements.find(x => x.uai === uai); if (!e) return;
+    uai = SEP.racine(uai);
+    const e = D.etablissements.find(x => x.uai === uai); if (!e) return; const seps = SEP.sections(uai);
     const ps = P.visibles().filter(p => P.uais(p).includes(uai));
-    UI.modal(e.nom, `<div class="kv"><div>Type</div><div>${esc(TYPES_ETAB[e.type] || e.type || '')}${e.segpa ? ' avec SEGPA' : ''}${e.ulis ? ' · ULIS' : ''} — <b>${esc(e.statut || '')}</b></div>${e.service ? '' : `<div>UAI</div><div>${esc(e.uai)}</div>`}<div>Adresse</div><div>${esc([e.adresse, e.cp, e.ville].filter(Boolean).join(', '))}</div>
+    UI.modal(e.nom, `<div class="kv"><div>Type</div><div>${esc(TYPES_ETAB[e.type] || e.type || '')}${e.segpa ? ' avec SEGPA' : ''}${e.ulis ? ' · ULIS' : ''} — <b>${esc(e.statut || '')}</b></div>${e.service ? '' : `<div>UAI</div><div>${esc(e.uai)}${seps.length ? `<div class="small mut">Section d'enseignement professionnel rattachée : ${seps.map(s => esc(s.uai)).join(', ')} (même établissement, même équipe de direction)</div>` : ''}</div>`}<div>Adresse</div><div>${esc([e.adresse, e.cp, e.ville].filter(Boolean).join(', '))}</div>
       ${e.tel ? `<div>Téléphone</div><div><a href="tel:${esc(phoneIntl(e.tel))}">${esc(e.tel)}</a></div>` : ''}${e.mail ? `<div>Courriel</div><div><a href="mailto:${esc(e.mail)}">${esc(e.mail)}</a></div>` : ''}${e.site ? `<div>Site</div><div><a href="${esc(e.site)}" target="_blank" rel="noopener">${esc(e.site)}</a></div>` : ''}${e.onisep ? `<div>ONISEP</div><div><a href="${esc(e.onisep)}" target="_blank" rel="noopener">fiche ONISEP</a></div>` : ''}
       ${e.service || ['CLG', 'SEGPA', 'EREA'].includes(e.type) ? '' : `<div>Voie professionnelle</div><div>${e.pro ? 'oui' : 'non'}${e.apprentissage ? ' · apprentissage' : ''}</div>`}${e.ep ? `<div>Éducation prioritaire</div><div><b>${esc(e.ep)}</b></div>` : ''}${e.internat ? '<div>Internat</div><div>oui</div>' : ''}</div>
       ${e.service || !(e.prebac || []).length && !e.options ? '' : `<h3>Formations pré-bac</h3><div>${['prepaMetiers', 'greta', 'apprentissage'].filter(k => e[k]).map(k => `<span class="tag w">${{ prepaMetiers: '3e prépa-métiers', greta: 'GRETA', apprentissage: 'Apprentissage' }[k]}</span>`).join(' ')}</div>${(e.prebac || []).map(x => `<div class="small">• ${x.lien ? `<a href="${esc(x.lien)}" target="_blank" rel="noopener">${esc(x.f)}</a>` : esc(x.f)}${x.d ? ' : ' + esc(x.d) : ''}</div>`).join('')}${e.options ? `<p class="small mut"><b>Enseignements optionnels et langues :</b> ${esc(e.options)}</p>` : ''}`}
       ${e.postbac && e.postbac.length ? `<h3>Formations post-bac (Parcoursup 2026)</h3>${e.postbac.map(f => `<div class="small">• ${f.lien ? `<a href="${esc(f.lien)}" target="_blank" rel="noopener">${esc(f.f)}</a>` : esc(f.f)}${f.app ? ' <span class="tag">apprentissage</span>' : ''}</div>`).join('')}` : ''}
+      ${Etabs.direction(e, seps)}
       <h3>Délégué·e(s) S1</h3>${Mandats.s1(uai).map(x => `<div><a href="#/fiche/${x.p.id}" onclick="UI.close()"><b>${esc(P.full(x.p))}</b></a> <span class="small mut">${esc(Mandats.type(x.m.type)[1])} ${esc(x.p.telPortable || '')}</span></div>`).join('') || `<p class="small" style="color:var(--bord)">Aucun délégué ${can('adh.modifier') ? `<button class="btn sm sec" onclick="UI.close();Mandats.designer({type:'S1',uai:'${esc(uai)}'})">Désigner</button>` : ''}</p>`}
       <h3>Nos contacts (${ps.length})</h3>${ps.map(p => `<div class="small"><a href="#/fiche/${p.id}" onclick="UI.close()">${esc(P.full(p))}</a> ${P.cotisTag(p)} <span class="mut">${esc(p.discipline || '')}</span></div>`).join('') || '<p class="mut small">Aucun</p>'}`,
       [{ label: 'Fermer' }, ...(can('adm.params') ? [{ label: 'Modifier', onClick: () => { setTimeout(() => Etabs.edit(uai), 30); } }] : []), { label: '🗺 Voir sur la carte', onClick: () => { Carte.focus = uai; App.go('carte'); } }], { wide: true });
+  },
+  /* équipe de direction (chefs d'établissement, adjoints, DDFPT…) : fiches « Contacts utiles » de l'établissement et de ses SEP */
+  direction(e, seps) {
+    if (e.service || typeof Contacts === 'undefined' || !Contacts.peutVoir()) return '';
+    const uais = [e.uai, ...seps.map(s => s.uai)];
+    const rang = c => { const f = norm(c.fonction || ''); return /adjoint/.test(f) ? 2 : /proviseur|principal|directeur|chef d/.test(f) ? 1 : /ddfpt|directeur delegue/.test(f) ? 3 : /gestionnaire|secretaire general/.test(f) ? 4 : 5; };
+    const noms = [e, ...seps].map(x => norm(x.nom || '')).filter(Boolean);
+    const l = Contacts.lignes().filter(c => (c.uai ? uais.includes(normUAI(c.uai)) : c.cat === 'Établissements 2nd degré' && noms.includes(norm(c.entite || ''))) && (Contacts.full(c) || c.fonction)).sort((a, b) => rang(a) - rang(b));
+    return `<h3>Équipe de direction</h3>${l.map(c => `<div style="padding:.25rem 0;border-bottom:1px solid #eee"><b>${esc(Contacts.full(c) || '—')}</b> <span class="small">${esc(c.fonction || '')}</span> ${Contacts.badge(c)}<div class="small">${Contacts.coords(c) || ''}</div></div>`).join('') || '<p class="small mut">Aucune fiche dans les Contacts utiles pour cet établissement.</p>'}`;
   },
   /* Annuaire de l'Éducation nationale (open data officiel) : collèges, SEGPA, EREA, services, coordonnées GPS */
   async annuaire() {
@@ -83,8 +94,8 @@ const Etabs = {
     const g = Etabs._g; let ajoutes = 0, maj = 0, clg = 0, segpa = 0, erea = 0;
     rows.forEach(r => {
       const uai = normUAI(g(r, 'identifiant_de_l_etablissement')); if (!/^\d{7}[A-Z]$/.test(uai)) return;
-      const t = norm(g(r, 'type_etablissement'));
-      const type = /college/.test(t) ? 'CLG' : /erea/.test(t) ? 'EREA' : /lycee/.test(t) ? 'LYC' : /administratif/.test(t) ? 'ADM' : /orientation/.test(t) ? 'CIO' : 'AUTRE';
+      const t = norm(g(r, 'type_etablissement')), nat = norm(g(r, 'libelle_nature') + ' ' + g(r, 'nom_etablissement'));
+      const type = /section d.?enseignement prof/.test(nat) ? 'SEP' : /college/.test(t) ? 'CLG' : /erea/.test(t) ? 'EREA' : /lycee/.test(t) ? 'LYC' : /administratif/.test(t) ? 'ADM' : /orientation/.test(t) ? 'CIO' : 'AUTRE';
       const lat = parseFloat(g(r, 'latitude')), lon = parseFloat(g(r, 'longitude'));
       const o = { uai, nom: String(g(r, 'nom_etablissement') || uai).trim(), statut: /priv/i.test(g(r, 'statut_public_prive')) ? 'Privé' : 'Public', adresse: String(g(r, 'adresse_1') || '').trim(), cp: normCP(g(r, 'code_postal')), ville: String(g(r, 'nom_commune') || '').toUpperCase(), dep: String(g(r, 'code_departement') || '').replace(/^0/, '').slice(-2) || depFromUAI(uai), tel: normPhone(g(r, 'telephone')), mail: String(g(r, 'mail') || ''), segpa: String(g(r, 'segpa')) === '1', ulis: String(g(r, 'ulis')) === '1', source: 'Annuaire de l\'Éducation nationale' };
       const x = D.etablissements.find(e => e.uai === uai);
@@ -94,20 +105,22 @@ const Etabs = {
     // compléter les affectations des fiches (nom et ville de l'établissement)
     D.personnes.forEach(p => p.affectations.forEach(a => { const e = a.uai && D.etablissements.find(x => x.uai === a.uai); if (e) { if (!a.nom) a.nom = e.nom; if (!a.ville) a.ville = e.ville; } }));
     const restants = Array.from(new Set(D.personnes.flatMap(P.uais))).filter(u => /^\d{7}[A-Z]$/.test(u) && !D.etablissements.some(e => e.uai === u)).length;
-    D.meta.annuaire = nowISO(); save(); log('Annuaire de l\'Éducation nationale', ajoutes + ' ajoutés, ' + maj + ' complétés');
+    SEP.calculer(); D.meta.annuaire = nowISO(); save(); log('Annuaire de l\'Éducation nationale', ajoutes + ' ajoutés, ' + maj + ' complétés');
     return { ajoutes, maj, clg, segpa, erea, restants };
   },
   edit(uai) {
     const e = uai ? D.etablissements.find(x => x.uai === uai) : { statut: 'Public', type: 'LP' };
     UI.modal(uai ? 'Modifier' : 'Nouvel établissement / lieu', `<div class="frow"><div class="f"><label>UAI (RNE) ou identifiant</label><input id="et_u" value="${esc(e.uai || '')}" ${uai ? 'disabled' : ''}></div><div class="f" style="grid-column:span 2"><label>Nom</label><input id="et_n" value="${esc(e.nom || '')}"></div></div>
       <div class="frow"><div class="f"><label>Type</label><select id="et_t">${UI.opts(Object.entries(TYPES_ETAB), e.type)}</select></div><div class="f"><label>Statut</label><select id="et_s">${UI.opts(['Public', 'Privé'], e.statut)}</select></div><div class="f"><label>Téléphone</label><input id="et_tel" value="${esc(e.tel || '')}"></div><div class="f"><label>Courriel</label><input id="et_m" value="${esc(e.mail || '')}"></div></div>
-      <div class="frow"><div class="f" style="grid-column:span 2"><label>Adresse</label><input id="et_a" value="${esc(e.adresse || '')}"></div><div class="f"><label>CP</label><input id="et_cp" value="${esc(e.cp || '')}"></div><div class="f"><label>Ville</label><input id="et_v" value="${esc(e.ville || '')}"></div></div>`,
+      <div class="frow"><div class="f" style="grid-column:span 2"><label>Adresse</label><input id="et_a" value="${esc(e.adresse || '')}"></div><div class="f"><label>CP</label><input id="et_cp" value="${esc(e.cp || '')}"></div><div class="f"><label>Ville</label><input id="et_v" value="${esc(e.ville || '')}"></div></div>
+      <div class="f"><label>Si c'est une SEP (type « Section d'enseignement professionnel ») : lycée dont elle fait partie</label><select id="et_r">${UI.opts(D.etablissements.filter(x => !SEP.est(x) && /^(LYC|LPO|LGT|LP|LG|SGT)$/.test(x.type || '') && (!e.dep || x.dep === e.dep)).sort((a, b) => (a.ville + a.nom).localeCompare(b.ville + b.nom, 'fr')).map(x => [x.uai, x.ville + ' — ' + x.nom]), e.rattache || '', 'Rattachement automatique')}</select></div>`,
       [{ label: 'Annuler' }, {
         label: 'Enregistrer', onClick: m => {
           const u = uai || normUAI(m.querySelector('#et_u').value) || 'LIEU-' + uid(); if (!uai && D.etablissements.some(x => x.uai === u)) { UI.toast('Cet identifiant existe déjà', 'r'); return false; }
           Object.assign(e, { uai: u, nom: m.querySelector('#et_n').value.trim(), type: m.querySelector('#et_t').value, statut: m.querySelector('#et_s').value, tel: m.querySelector('#et_tel').value, mail: m.querySelector('#et_m').value, adresse: m.querySelector('#et_a').value, cp: normCP(m.querySelector('#et_cp').value), ville: m.querySelector('#et_v').value.toUpperCase(), manuel: true });
           e.dep = e.dep || depFromUAI(u) || depFromCP(e.cp); delete e.lat; delete e.lon;
-          if (!uai) D.etablissements.push(e); save(); App.route();
+          const r = m.querySelector('#et_r').value; e.rattache = r; e.rattacheManuel = !!r;
+          if (!uai) D.etablissements.push(e); SEP.calculer(); save(); App.route();
         }
       }], { wide: true });
   },
@@ -123,7 +136,7 @@ const Etabs = {
           if (!isNaN(parseFloat(r.lat)) && !isNaN(parseFloat(r.lon))) { o.lat = parseFloat(r.lat); o.lon = parseFloat(r.lon); }
           const x = D.etablissements.find(e => e.uai === u); if (x) { if (x.type && x.type !== 'AUTRE') delete o.type; Object.assign(x, o); m++; } else { D.etablissements.push(o); n++; }
         });
-        save(); log('Import établissements', n + ' ajoutés, ' + m + ' mis à jour'); UI.toast(`${n} ajoutés, ${m} mis à jour`, 'g'); App.route();
+        SEP.calculer(); save(); log('Import établissements', n + ' ajoutés, ' + m + ' mis à jour'); UI.toast(`${n} ajoutés, ${m} mis à jour`, 'g'); App.route();
       }
     });
   }

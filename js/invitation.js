@@ -146,6 +146,7 @@ const Secu = {
     if (inv.dpe) D.dpe = inv.dpe;
     if (inv.contacts) Contacts.integrer(inv.contacts);
     if (inv.demo) Demo.activer(user);
+    SEP.calculer();
     D.validations = D.validations || [];
     (inv.validations || []).forEach(v => { const i = D.validations.findIndex(x => x.id === v.id); if (i >= 0) D.validations[i] = v; else D.validations.push(v); });
     Object.assign(D.meta, inv.meta); D.meta.paquet = { date: inv.date, de: inv.de };

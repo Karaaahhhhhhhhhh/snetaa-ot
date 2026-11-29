@@ -5,7 +5,7 @@
    ========================================================= */
 'use strict';
 const Dpe = {
-  q: '', disc: '', nom: '', serv: '', tab: 'dpe', oq: '',
+  q: '', disc: '', nom: '', serv: '', tab: 'dpe', oq: '', dq: '', ddep: '',
   PREFIXE: '02 38 79', ADRESSE: 'Rectorat — 21 rue Saint-Étienne, 45043 Orléans Cedex 1', STANDARD: '02 38 79 38 79',
   COLS: { service: ['service', 'bureau gestion'], bureau: ['bureau'], role: ['role', 'fonction'], codes: ['codes', 'code'], disciplines: ['disciplines', 'missions', 'discipline'], lettres: ['lettres', 'alphabet'], noms: ['nom', 'gestionnaire'], poste: ['poste', 'telephone'], mail: ['mail', 'courriel', 'adresse electronique'], porte: ['porte'], remarque: ['remarque', 'note'] },
   lignes() { return (D.dpe && D.dpe.lignes) || []; },
@@ -45,11 +45,14 @@ const Dpe = {
   },
   page() {
     const L_ = Dpe.lignes(), ed = can('adm.params');
-    let h = `<div class="pagehead"><div><h1>Rectorat & DPE</h1><div class="mut small">${esc(Dpe.ADRESSE)} — standard <a href="tel:+33238793879">${Dpe.STANDARD}</a>. ${D.dpe && D.dpe.maj ? 'Importé le ' + fmtDate(D.dpe.maj.date) + ' (' + esc(D.dpe.maj.fichier) + ').' : ''}</div></div>
+    let h = `<div class="pagehead"><div><h1>Rectorat, DPE & DSDEN</h1><div class="mut small">${esc(Dpe.ADRESSE)} — standard <a href="tel:+33238793879">${Dpe.STANDARD}</a>. ${D.dpe && D.dpe.maj ? 'Importé le ' + fmtDate(D.dpe.maj.date) + ' (' + esc(D.dpe.maj.fichier) + ').' : ''}</div></div>
       <div class="actions">${ed ? '<button class="btn sec" onclick="Dpe.importer()">⇪ Importer / mettre à jour (Excel)</button>' : ''}</div></div>`;
-    if (!L_.length && !Dpe.org().length) { $('#main').innerHTML = h + `<div class="card"><p>Organigramme pas encore importé.${ed ? ' Importe le fichier Excel (onglets « Rectorat organigramme » et « DPE rectorat »).' : ' Il arrivera avec la prochaine mise à jour envoyée par le secrétaire académique.'}</p></div>`; return; }
-    h += UI.tabs('dpetabs', [['dpe', 'DPE : qui gère qui ?'], ['org', 'Organigramme du rectorat']], Dpe.tab, '(k=>{Dpe.tab=k;Dpe.page()})');
+    const nDs = Dpe.dsden().length;
+    if (!L_.length && !Dpe.org().length && !nDs) { $('#main').innerHTML = h + `<div class="card"><p>Organigramme pas encore importé.${ed ? ' Importe le fichier Excel (onglets « Rectorat organigramme » et « DPE rectorat »).' : ' Il arrivera avec la prochaine mise à jour envoyée par le secrétaire académique.'}</p></div>`; return; }
+    if (!L_.length && Dpe.tab === 'dpe') Dpe.tab = Dpe.org().length ? 'org' : 'dsden';
+    h += UI.tabs('dpetabs', [['dpe', 'DPE : qui gère qui ?'], ['org', 'Organigramme du rectorat'], ...(nDs ? [['dsden', 'Personnels des DSDEN']] : [])], Dpe.tab, '(k=>{Dpe.tab=k;Dpe.page()})');
     if (Dpe.tab === 'org') { $('#main').innerHTML = h + Dpe.pageOrg(); return; }
+    if (Dpe.tab === 'dsden') { $('#main').innerHTML = h + Dpe.pageDsden(); return; }
     const services = Array.from(new Set(L_.map(o => o.service).filter(Boolean)));
     const discs = Array.from(new Set(L_.flatMap(o => String(o.disciplines || '').split(/,|;|\+| - | et /).map(x => x.trim()).filter(x => x.length > 2 && !/^d[ée]partement|^r[ée]f[ée]rent|^mouvement|^actes|^attestation/i.test(x))))).sort((a, b) => a.localeCompare(b, 'fr'));
     const res = Dpe.trouver();
@@ -73,5 +76,18 @@ Dpe.pageOrg = function () {
   return `<div class="card noprint"><input type="search" id="orgq" placeholder="Rechercher (service, sigle, nom : DAJ, examens, DSDEN Cher, médecin…)" value="${esc(Dpe.oq)}" oninput="Dpe.oq=this.value;clearTimeout(Dpe._t);Dpe._t=setTimeout(()=>{Dpe.page();const i=document.querySelector('#orgq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="width:100%">
     <p class="small mut">Standard du rectorat <a href="tel:+33238793879">${Dpe.STANDARD}</a> · <a href="mailto:ce.rectorat@ac-orleans-tours.fr">ce.rectorat@ac-orleans-tours.fr</a> · adresses des agents : prenom.nom@ac-orleans-tours.fr (à vérifier dans l'annuaire académique).</p></div>
     ${poles.map(p => `<div class="card"><h3 style="margin-top:0;color:#601080">${esc(p.pole)}</h3>${p.s.map(s => `<div style="margin:.5rem 0"><b>${esc(s.service)}</b>${s.rem ? ' <span class="small mut">— ' + Natl.telLien(s.rem) + '</span>' : ''}<div class="tablewrap"><table><tbody>${s.l.map(o => `<tr><td class="small" style="width:55%">${esc(o.fonction)}</td><td><b>${esc(o.noms)}</b></td></tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`).join('') || '<p class="mut">Aucun résultat.</p>'}`;
+};
+/* Personnels des DSDEN : fiches « DSDEN xx » des Contacts utiles, présentées comme l'organigramme du rectorat */
+Dpe.dsden = function () { return typeof Contacts !== 'undefined' && Contacts.peutVoir() ? Contacts.lignes().filter(c => /^DSDEN/.test(c.cat || '')) : []; };
+Dpe.pageDsden = function () {
+  const q = norm(Dpe.dq), all = Dpe.dsden(), deps = Contacts.DEPS.filter(([k]) => all.some(c => (c.cat || '').endsWith(k)));
+  const l = all.filter(c => (!Dpe.ddep || (c.cat || '').endsWith(Dpe.ddep)) && (!q || norm(Object.values(c).join(' ')).includes(q)));
+  const grp = []; l.forEach(c => { const k = c.cat; let g = grp.find(x => x.k === k); if (!g) grp.push(g = { k, entite: c.entite, std: c.std, adresse: c.adresse, s: [] }); g.std = g.std || c.std; g.adresse = g.adresse || c.adresse; const sv = c.service || 'Direction'; let s = g.s.find(x => x.service === sv); if (!s) g.s.push(s = { service: sv, l: [] }); s.l.push(c); });
+  grp.sort((a, b) => a.k.localeCompare(b.k)); const ord = s => /direction|dasen|secr[ée]tariat g/i.test(s.service) ? 0 : 1;
+  return `<div class="card noprint"><div class="toolbar"><input type="search" id="dsq" placeholder="Rechercher (service, nom, fonction : DIVEL, IEN, ASH, médecin…)" value="${esc(Dpe.dq)}" oninput="Dpe.dq=this.value;clearTimeout(Dpe._t);Dpe._t=setTimeout(()=>{Dpe.page();const i=document.querySelector('#dsq');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},300)" style="flex:1;min-width:200px">
+    <select onchange="Dpe.ddep=this.value;Dpe.page()">${UI.opts(deps.map(([k, n]) => [k, 'DSDEN ' + k + ' — ' + n]), Dpe.ddep, 'Les six DSDEN')}</select></div>
+    <p class="small mut">Fiches issues des Contacts utiles (catégories « DSDEN ») : chaque mise à jour faite là-bas apparaît ici. 📅 = date de validité de l'information.</p></div>
+    ${grp.map(g => `<div class="card"><h3 style="margin-top:0;color:#601080">${esc(g.entite || g.k)}</h3>${g.std || g.adresse ? `<p class="small mut" style="margin-top:-.3rem">${g.adresse ? esc(g.adresse) : ''}${g.std ? ` · standard <a href="tel:${esc(phoneIntl(String(g.std).replace(/\s/g, '')))}">${esc(g.std)}</a>` : ''}</p>` : ''}
+      ${g.s.sort((a, b) => ord(a) - ord(b)).map(s => `<div style="margin:.5rem 0"><b>${esc(s.service)}</b>${s.l.map(c => `<div style="border-top:1px solid #eee;padding:.45rem 0;display:flex;flex-wrap:wrap;gap:.3rem 1rem"><div style="flex:1 1 220px;min-width:0"><b>${esc(Contacts.full(c) || '—')}</b><div class="small">${esc(c.fonction || '')}</div></div><div class="small" style="flex:1 1 220px;min-width:0;overflow-wrap:anywhere">${Contacts.coords(c) || ''}<div>${Contacts.badge(c)}</div></div></div>`).join('')}</div>`).join('')}</div>`).join('') || '<p class="mut">Aucun résultat.</p>'}`;
 };
 App.routes['rectorat-dpe'] = () => Dpe.page();

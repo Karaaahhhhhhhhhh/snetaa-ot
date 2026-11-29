@@ -117,7 +117,7 @@ const Adh = {
   setF(k, v) { Adh.f[k] = v; if (k !== 'lim') Adh.f.lim = 300; Adh.renderList(); },
   page() {
     const f = Adh.f;
-    const etabs = D.etablissements.length ? D.etablissements.map(e => [e.uai, e.nom + ' (' + (e.ville || '') + ')']) : Array.from(new Set(D.personnes.flatMap(P.uais))).map(u => [u, u]);
+    const etabs = D.etablissements.length ? D.etablissements.filter(e => !SEP.m.has(e.uai)).map(e => [e.uai, e.nom + ' (' + (e.ville || '') + ')']) : Array.from(new Set(D.personnes.flatMap(P.uais))).map(u => [u, u]);
     $('#main').innerHTML = `<div class="pagehead"><div><h1>Fichier adhérents</h1><div class="mut small" id="adhcount"></div></div>
       <div class="actions">${can('adh.modifier') ? `<button class="btn" onclick="Adh.edit()">+ Nouvelle fiche</button>` : ''}
       ${can('adh.exporter') ? `<button class="btn sec" onclick="Adh.exporter()">Exporter</button>` : ''}</div></div>
