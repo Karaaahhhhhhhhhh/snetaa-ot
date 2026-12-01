@@ -3,8 +3,19 @@
    ========================================================= */
 'use strict';
 const Pubs = {
-  CATS: ['AP Magazine', 'Guide national', 'Lettre nationale', 'Publication nationale', 'Bulletin d\'adhésion', 'Communiqué', 'Tract', 'Lettre académique', 'Guide / fiche pratique', 'Autre'],
-  liste() { return (D.publications = D.publications || []); },
+  CATS: ['AP Magazine', 'Guide national', 'Lettre nationale', 'Publication nationale', 'Bulletin d\'adhésion', 'Communiqué', 'Tract', 'Lettre académique', 'Défends tes droits', 'Guide / fiche pratique', 'Autre'],
+  /* publications académiques livrées avec l'application (fichiers dans droits/) : ajoutées d'office sur chaque appareil.
+     Nouvelle fiche « Défends tes droits » : déposer le PDF dans droits/ puis ajouter une ligne ici. */
+  INTEGREES: [
+    { id: 'dtd01', titre: 'Défends tes droits n° 1 – PFMP : ton travail n\'est jamais gratuit', categorie: 'Défends tes droits', date: '2026-12-01', url: 'droits/Defends_tes_droits_n01_PFMP.pdf',
+      description: 'Fiche PLP et contractuels : l\'article 31 du statut des PLP décodé, 2 h par élève et par semaine, HSE payées sans pondération, ni annualisation ni report.',
+      sommaire: ['Le principe : un engagement réciproque (ORS, rémunération)', 'Pourquoi le statut des PLP existe toujours (1992, 2000, 2014)', 'Le piège : le travail qu\'on te pousse à t\'imposer', 'L\'article 31 décodé : heures libérées, heures de suivi, HSE ou heures dues', 'Contractuel·le : mêmes règles, mêmes droits', 'Le suivi des élèves : ce qui en fait partie, ce qui n\'en fait pas partie', 'Élève sans PFMP : qui est responsable de quoi ?'] }
+  ],
+  liste() {
+    const l = (D.publications = D.publications || []);
+    if (!Pubs._init) { Pubs._init = true; Pubs.INTEGREES.forEach(x => { const o = l.find(p => p.id === x.id); x = Object.assign({}, x, { url: /^https?:$/.test(location.protocol) ? new URL(x.url, location.href).href : x.url }); if (o) Object.assign(o, x); else l.push(Object.assign({ integree: true }, x)); }); }
+    return l;
+  },
   bulletin() { return Pubs.liste().find(x => x.categorie === 'Bulletin d\'adhésion' && x.actif !== false); },
   page() {
     const f = Pubs._filtre || { q: '', c: '' };
@@ -18,7 +29,7 @@ const Pubs = {
         ${can('com.envoyer') ? `<p><button class="btn sec sm" onclick="Pubs.faireAdherer()">✉ Proposer l'adhésion aux sympathisants et anciens adhérents…</button></p>` : ''}</div>
       <div class="toolbar" style="margin:1rem 0 .5rem"><input placeholder="Rechercher (n°, titre, sujet…)" style="max-width:260px" value="${esc(f.q)}" onchange="Pubs._filtre=Object.assign(Pubs._filtre||{},{q:this.value});App.route()"> <select style="width:auto" onchange="Pubs._filtre=Object.assign(Pubs._filtre||{},{c:this.value});App.route()">${UI.opts(Pubs.CATS, f.c, 'Toutes les catégories')}</select> <span class="small mut">${l.length} publication(s)</span></div>
       <div class="tablewrap"><table><thead><tr><th></th><th>Date</th><th>Titre</th><th>Catégorie</th><th>Lien / fichier</th><th></th></tr></thead><tbody>
-      ${l.map(x => `<tr><td>${x.epingle ? '📌' : ''}</td><td class="nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.titre)}</b>${x.description ? `<div class="small mut">${esc(x.description)}</div>` : ''}${(x.sommaire || []).length ? `<details class="small" style="margin-top:.25rem" ${f.q ? 'open' : ''}><summary style="cursor:pointer;color:var(--violet)">Sommaire (${x.sommaire.length} sujets)</summary><ul style="margin:.3rem 0 0 1rem;padding:0">${x.sommaire.map(t => `<li>${f.q && norm(t).includes(norm(f.q)) ? '<mark>' + esc(t) + '</mark>' : esc(t)}</li>`).join('')}</ul></details>` : ''}</td><td><span class="tag ${x.categorie === 'Bulletin d\'adhésion' ? 'ok' : ''}">${esc(x.categorie)}</span></td>
+      ${l.map(x => `<tr><td>${x.epingle ? '📌' : ''}</td><td class="nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.titre)}</b>${x.description ? `<div class="small mut">${esc(x.description)}</div>` : ''}${(x.sommaire || []).length ? `<details class="small" style="margin-top:.25rem" ${f.q ? 'open' : ''}><summary style="cursor:pointer;color:var(--violet)">Sommaire (${x.sommaire.length} sujets)</summary><ul style="margin:.3rem 0 0 1rem;padding:0">${x.sommaire.map(t => `<li>${f.q && norm(t).includes(norm(f.q)) ? '<mark>' + esc(t) + '</mark>' : esc(t)}</li>`).join('')}</ul></details>` : ''}</td><td><span class="tag ${x.categorie === 'Bulletin d\'adhésion' ? 'ok' : x.categorie === 'Défends tes droits' ? 'vote' : ''}">${esc(x.categorie)}</span></td>
         <td class="small">${x.url ? `<a href="${esc(lienSur(x.url))}" target="_blank" rel="noopener">ouvrir le lien</a> · <a href="#" onclick="copyText(${JSON.stringify(x.url).replace(/"/g, '&quot;')});return false">copier</a>` : ''}${x.page && x.page !== x.url ? ` · <a href="${esc(lienSur(x.page))}" target="_blank" rel="noopener">page du site</a>` : ''} ${x.fichier ? `<a href="${esc(fichierSur(x.fichier.data))}" download="${esc(x.fichier.nom)}">📎 ${esc(x.fichier.nom)}</a>` : ''}</td>
         <td class="nowrap">${g ? `<button class="btn sm ghost" onclick="Pubs.edit('${x.id}')">Modifier</button><button class="btn sm ghost" onclick="Pubs.suppr('${x.id}')">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune publication</td></tr>'}</tbody></table></div>
       <p class="small mut">📌 Les publications épinglées sont insérées par la variable <code>{publications}</code> et proposées en premier lors des envois.</p>`;
@@ -61,7 +72,7 @@ const Pubs = {
   },
   normaliser(o) {
     const c = norm(o.categorie || o.cat || '');
-    const categorie = Pubs.CATS.find(x => norm(x) === c) || (/^ap|magazine/.test(c) ? 'AP Magazine' : /guide|brochure/.test(c) ? 'Guide national' : /lettre|journal/.test(c) ? 'Lettre nationale' : /bulletin/.test(c) ? 'Bulletin d\'adhésion' : 'Publication nationale');
+    const categorie = Pubs.CATS.find(x => norm(x) === c) || (/^ap|magazine/.test(c) ? 'AP Magazine' : /guide|brochure/.test(c) ? 'Guide national' : /defends|droits/.test(c) ? 'Défends tes droits' : /lettre|journal/.test(c) ? 'Lettre nationale' : /bulletin/.test(c) ? 'Bulletin d\'adhésion' : 'Publication nationale');
     const d = String(o.date || ''); const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : (parseDate(d) || '');
     return { id: o.id || '', titre: String(o.titre).trim(), categorie, date, url: String(o.url || o.pdf || o.page || '').trim(), page: String(o.page || '').trim(), description: String(o.description || '').trim(), sommaire: Array.isArray(o.sommaire) ? o.sommaire.map(String) : String(o.sommaire || '').split(/\s*\|\s*/).map(t => t.trim()).filter(Boolean), epingle: o.epingle === true || /^(oui|o|1|true|vrai)$/i.test(String(o.epingle || '')) };
   },

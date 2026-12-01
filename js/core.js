@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-11-30 n°47';
+const APP_VERSION = '2026-12-01 n°48';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,7 +27,7 @@ const Ids = {
   }
 };
 /* liens : seuls http(s), mailto, tel, sms et les fichiers joints (data:/blob:) sont autorisés */
-function lienSur(u) { const s = String(u == null ? '' : u).trim(); return /^(https?:\/\/|mailto:|tel:|sms:|#)/i.test(s) ? s : '#'; }
+function lienSur(u) { const s = String(u == null ? '' : u).trim(); return /^(https?:\/\/|mailto:|tel:|sms:|#)/i.test(s) || /^(droits|journaux|docs)\/[\w.\-]+\.pdf$/.test(s) ? s : '#'; }
 function fichierSur(u) { const s = String(u == null ? '' : u).trim(); return /^(data:(application\/pdf|image\/(png|jpe?g|gif|webp))[;,]|blob:)/i.test(s) ? s : '#'; }
 /* JSON.parse sûr pour tout fichier reçu */
 function jsonSur(txt) { return JSON.parse(txt, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : Ids.corrige(k, v)); }
