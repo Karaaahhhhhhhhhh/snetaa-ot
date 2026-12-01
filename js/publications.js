@@ -3,14 +3,19 @@
    ========================================================= */
 'use strict';
 const Pubs = {
-  CATS: ['AP Magazine', 'Guide national', 'Lettre nationale', 'Publication nationale', 'Bulletin d\'adhésion', 'Communiqué', 'Tract', 'Lettre académique', 'Défends tes droits', 'Guide / fiche pratique', 'Autre'],
+  CATS: ['AP Magazine', 'Guide national', 'Lettre nationale', 'Publication nationale', 'Bulletin d\'adhésion', 'Communiqué', 'Tract', 'Lettre académique', 'Défends tes droits', 'Élections professionnelles', 'Guide / fiche pratique', 'Autre'],
   /* publications académiques livrées avec l'application (fichiers dans droits/) : ajoutées d'office sur chaque appareil.
      Nouvelle fiche « Défends tes droits » : déposer le PDF dans droits/ puis ajouter une ligne ici. */
   INTEGREES: [
     { id: 'dtd01', titre: 'Défends tes droits n° 1 – PFMP : ton travail n\'est jamais gratuit', categorie: 'Défends tes droits', date: '2026-12-01', url: 'droits/Defends_tes_droits_n01_PFMP.pdf',
       description: 'Fiche PLP et contractuels : l\'article 31 du statut des PLP décodé, 2 h par élève et par semaine, HSE payées sans pondération, ni annualisation ni report.',
-      sommaire: ['Le principe : un engagement réciproque (ORS, rémunération)', 'Pourquoi le statut des PLP existe toujours (1992, 2000, 2014)', 'Le piège : le travail qu\'on te pousse à t\'imposer', 'L\'article 31 décodé : heures libérées, heures de suivi, HSE ou heures dues', 'Contractuel·le : mêmes règles, mêmes droits', 'Le suivi des élèves : ce qui en fait partie, ce qui n\'en fait pas partie', 'Élève sans PFMP : qui est responsable de quoi ?'] }
+      sommaire: ['Le principe : un engagement réciproque (ORS, rémunération)', 'Pourquoi le statut des PLP existe toujours (1992, 2000, 2014)', 'Le piège : le travail qu\'on te pousse à t\'imposer', 'L\'article 31 décodé : heures libérées, heures de suivi, HSE ou heures dues', 'Contractuel·le : mêmes règles, mêmes droits', 'Le suivi des élèves : ce qui en fait partie, ce qui n\'en fait pas partie', 'Élève sans PFMP : qui est responsable de quoi ?'] },
+    { id: 'el26pfcsa', titre: 'Élections 2026 – CSA académique : profession de foi FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CSA_academique_profession_de_foi.pdf', description: 'Comité social d\'administration académique d\'Orléans-Tours, scrutin du 3 au 10 décembre 2026 : « Défendre les personnels, défendre le service public ».', sommaire: [] },
+    { id: 'el26lccsa', titre: 'Élections 2026 – CSA académique : liste FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CSA_academique_liste.pdf', description: '10 titulaires, 10 suppléants. Tête de liste : Muriel NAVARRO-GOBET (lycée Vinci, Amboise).', sommaire: [] },
+    { id: 'el26pfcapa', titre: 'Élections 2026 – CAPA des professeurs (collège, lycée, EPS, PLP, CPE, PsyEN) : profession de foi FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CAPA_enseignants_profession_de_foi.pdf', description: 'Commission administrative paritaire académique commune aux certifiés, agrégés, PEPS, PLP, CPE et PsyEN, scrutin du 3 au 10 décembre 2026.', sommaire: [] },
+    { id: 'el26lccapa', titre: 'Élections 2026 – CAPA des professeurs : liste FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CAPA_enseignants_liste.pdf', description: '19 titulaires, 19 suppléants. Tête de liste : Laurent THEBAUT (lycée Pothier, Orléans).', sommaire: [] }
   ],
+  elections() { return Pubs.liste().filter(x => x.categorie === 'Élections professionnelles'); },
   liste() {
     const l = (D.publications = D.publications || []);
     if (!Pubs._init) { Pubs._init = true; Pubs.INTEGREES.forEach(x => { const o = l.find(p => p.id === x.id); x = Object.assign({}, x, { url: /^https?:$/.test(location.protocol) ? new URL(x.url, location.href).href : x.url }); if (o) Object.assign(o, x); else l.push(Object.assign({ integree: true }, x)); }); }
@@ -72,7 +77,7 @@ const Pubs = {
   },
   normaliser(o) {
     const c = norm(o.categorie || o.cat || '');
-    const categorie = Pubs.CATS.find(x => norm(x) === c) || (/^ap|magazine/.test(c) ? 'AP Magazine' : /guide|brochure/.test(c) ? 'Guide national' : /defends|droits/.test(c) ? 'Défends tes droits' : /lettre|journal/.test(c) ? 'Lettre nationale' : /bulletin/.test(c) ? 'Bulletin d\'adhésion' : 'Publication nationale');
+    const categorie = Pubs.CATS.find(x => norm(x) === c) || (/^ap|magazine/.test(c) ? 'AP Magazine' : /guide|brochure/.test(c) ? 'Guide national' : /election|scrutin|profession de foi/.test(c) ? 'Élections professionnelles' : /defends|droits/.test(c) ? 'Défends tes droits' : /lettre|journal/.test(c) ? 'Lettre nationale' : /bulletin/.test(c) ? 'Bulletin d\'adhésion' : 'Publication nationale');
     const d = String(o.date || ''); const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : (parseDate(d) || '');
     return { id: o.id || '', titre: String(o.titre).trim(), categorie, date, url: String(o.url || o.pdf || o.page || '').trim(), page: String(o.page || '').trim(), description: String(o.description || '').trim(), sommaire: Array.isArray(o.sommaire) ? o.sommaire.map(String) : String(o.sommaire || '').split(/\s*\|\s*/).map(t => t.trim()).filter(Boolean), epingle: o.epingle === true || /^(oui|o|1|true|vrai)$/i.test(String(o.epingle || '')) };
   },

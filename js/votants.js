@@ -32,6 +32,12 @@ const Votants = {
     return Array.from(m.entries()).sort((a, b) => a[1] < b[1] ? -1 : 1);
   },
   setF(k, v) { Votants.f[k] = v; Votants.f.lim = 300; Votants.renderList(); },
+  /* listes et professions de foi de la FNEC FP-FO (publications « Élections professionnelles ») */
+  docsFO() {
+    const l = typeof Pubs !== 'undefined' ? Pubs.elections() : []; if (!l.length) return '';
+    return `<details class="card noprint" style="border-left:4px solid #601080"><summary style="cursor:pointer"><b>🗳 Listes et professions de foi FNEC FP-FO</b> <span class="small mut">(${l.length} documents à partager)</span></summary>
+      ${l.map(x => `<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.35rem 0;border-top:1px solid #eee"><a href="${esc(lienSur(x.url))}" target="_blank" rel="noopener" style="flex:1 1 220px">${esc(x.titre.replace(/^Élections 2026 – /, ''))}</a><button class="btn sm sec" onclick="copyText(${JSON.stringify(x.url).replace(/"/g, '&quot;')})">Copier le lien</button></div>`).join('')}</details>`;
+  },
   page() {
     const f = Votants.f;
     const paquet = D.meta.paquet;
@@ -42,6 +48,7 @@ const Votants = {
       ${paquet ? `<button class="btn red" onclick="Votants.exporterRetour()">⇧ Renvoyer mon retour au responsable</button>` : ''}</div></div>
       ${paquet ? `<div class="alert">Paquet reçu le ${fmtDate(paquet.date)} de ${esc(paquet.de || 'la section')}. Quand tu as fait tes appels, clique sur « Renvoyer mon retour » et transmets le fichier obtenu.</div>` : ''}
       <p class="small mut noprint">Les adhérents retraités (${P.visibles().filter(p => p.statut === 'RETR').length}) ne votent pas aux élections professionnelles : ils n'apparaissent pas dans le cahier.</p>
+      ${Votants.docsFO()}
       <div class="card noprint"><div class="toolbar">
         <input type="search" placeholder="Rechercher…" value="${esc(f.q)}" oninput="Votants.f.q=this.value;Votants.renderDeb()" style="flex:1;min-width:200px">
         <select onchange="Votants.setF('cat',this.value)">${UI.opts([['ajour', 'Adhérents à jour'], ['nonajour', 'Adhérents non à jour / anciens'], ['sympathisant', 'Sympathisants'], ['contact', 'Contacts']], f.cat, 'Tout le monde')}</select>
