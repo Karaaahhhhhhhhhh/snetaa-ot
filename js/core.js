@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-01 n°48';
+const APP_VERSION = '2026-12-01 n°49';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -333,6 +333,19 @@ function migrate() {
   if (typeof Frais !== 'undefined') Frais.migrer();
   SEP.calculer();
 }
+/* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
+function majPonctuelles() {
+  const M = D.meta.majFaites = D.meta.majFaites || {};
+  if (!M.s2_41_2026 && ME && ME.role === 'admin' && !D.meta.demo) {
+    /* déc. 2026 : candidate unique à l'élection du S2 du Loir-et-Cher → secrétaire départementale dès maintenant */
+    if (!D.personnes.some(p => (p.mandats || []).some(m => m.type === 'S2' && m.dep === '41' && !m.fin))) {
+      let p = D.personnes.find(x => norm(x.nom) === 'guillerm' && /^val[eé]rie/i.test(x.prenom || ''));
+      if (!p && typeof P.nouveau === 'function') { p = P.nouveau({ civilite: 'Mme', prenom: 'Valérie', nom: 'GUILLERM', categorie: 'adherent', notes: 'Fiche créée automatiquement (S2 du Loir-et-Cher) : à compléter ou à rapprocher du fichier du national.' }); D.personnes.push(p); }
+      if (p) { p.mandats = p.mandats || []; p.mandats.push({ id: uid(), type: 'S2', dep: '41', debut: todayISO(), fin: '', par: '', precision: 'Candidate unique à l\'élection des secrétaires départementaux (déc. 2026)' }); P.touch(p); log('Mandat ajouté', 'Valérie GUILLERM : S2 Loir-et-Cher (candidate unique)'); }
+    }
+    M.s2_41_2026 = todayISO(); setTimeout(save, 500);
+  }
+}
 
 /* ---------- Sections d'enseignement professionnel (SEP) ----------
    Une SEP fait partie du lycée qui l'abrite (même équipe de direction) :
@@ -495,6 +508,7 @@ const Auth = {
     $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
     UI.renderNav(); UI.renderUser(); App.route(); Auth.armLock();
     if (typeof Demo !== 'undefined') Demo.bandeau();
+    try { majPonctuelles(); } catch (e) { console.warn(e); }
     if (typeof Sauv !== 'undefined') setTimeout(() => Sauv.verifierAuDemarrage(), 1200);
     if (typeof Alertes !== 'undefined') Alertes.demarrer();
   },
