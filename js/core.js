@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-01 n°49';
+const APP_VERSION = '2026-12-02 n°50';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -336,15 +336,22 @@ function migrate() {
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
 function majPonctuelles() {
   const M = D.meta.majFaites = D.meta.majFaites || {};
-  if (!M.s2_41_2026 && ME && ME.role === 'admin' && !D.meta.demo) {
-    /* déc. 2026 : candidate unique à l'élection du S2 du Loir-et-Cher → secrétaire départementale dès maintenant */
-    if (!D.personnes.some(p => (p.mandats || []).some(m => m.type === 'S2' && m.dep === '41' && !m.fin))) {
-      let p = D.personnes.find(x => norm(x.nom) === 'guillerm' && /^val[eé]rie/i.test(x.prenom || ''));
-      if (!p && typeof P.nouveau === 'function') { p = P.nouveau({ civilite: 'Mme', prenom: 'Valérie', nom: 'GUILLERM', categorie: 'adherent', notes: 'Fiche créée automatiquement (S2 du Loir-et-Cher) : à compléter ou à rapprocher du fichier du national.' }); D.personnes.push(p); }
-      if (p) { p.mandats = p.mandats || []; p.mandats.push({ id: uid(), type: 'S2', dep: '41', debut: todayISO(), fin: '', par: '', precision: 'Candidate unique à l\'élection des secrétaires départementaux (déc. 2026)' }); P.touch(p); log('Mandat ajouté', 'Valérie GUILLERM : S2 Loir-et-Cher (candidate unique)'); }
-    }
-    M.s2_41_2026 = todayISO(); setTimeout(save, 500);
+  if (!ME || ME.role !== 'admin' || D.meta.demo) return;
+  /* déc. 2026 : Valérie GUILLERM (déjà adhérente et trésorière), candidate unique à l'élection du S2 du Loir-et-Cher.
+     Recherche souple de SA fiche existante ; jamais de création de fiche. */
+  const auto = D.personnes.filter(x => /Fiche créée automatiquement \(S2 du Loir-et-Cher\)/.test(x.notes || ''));
+  const vraies = D.personnes.filter(x => !auto.includes(x) && norm(x.nom || '').includes('guiller') && /^val/i.test(norm(x.prenom || '')));
+  const elle = vraies.length === 1 ? vraies[0] : vraies.find(x => (x.mandats || []).some(m => /^TRES/.test(m.type) && !m.fin));
+  // réparation v49 : fiche créée à tort → on supprime ce doublon (le mandat est recréé sur la vraie fiche)
+  if (elle && auto.length) { D.personnes = D.personnes.filter(x => !auto.includes(x)); log('Doublon supprimé', 'fiche GUILLERM créée automatiquement par erreur'); M.s2_41_2026 = ''; }
+  if (M.s2_41_2026) return;
+  if (!elle) { if (!auto.length) setTimeout(() => UI.toast('Fiche de Valérie GUILLERM introuvable : ajoute-lui le mandat S2 du Loir-et-Cher depuis sa fiche (Mandats)', 'r'), 1500); M.s2_41_2026 = 'introuvable ' + todayISO(); return save(); }
+  if (!(elle.mandats || []).some(m => m.type === 'S2' && m.dep === '41' && !m.fin)) {
+    elle.mandats = elle.mandats || [];
+    elle.mandats.push({ id: uid(), type: 'S2', dep: '41', debut: todayISO(), fin: '', par: ME.id, precision: 'Candidate unique à l\'élection des secrétaires départementaux (déc. 2026)' });
+    P.touch(elle); log('Mandat ajouté', P.full(elle) + ' : S2 Loir-et-Cher (candidate unique)');
   }
+  M.s2_41_2026 = todayISO(); save();
 }
 
 /* ---------- Sections d'enseignement professionnel (SEP) ----------
