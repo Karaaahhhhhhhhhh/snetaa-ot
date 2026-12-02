@@ -34,10 +34,10 @@ const Dest = {
   garder() { try { localStorage.setItem('snetaa-dest', JSON.stringify(Dest.sel)); } catch (e) { } },
   bascule(k, v, on) { const s = new Set(Dest.sel[k] || []); on ? s.add(v) : s.delete(v); Dest.sel[k] = Array.from(s); Dest.garder(); Dest.render(); },
   toutDecocher() { Dest.sel = {}; Dest.exclus = new Set(); Dest.garder(); Dest.render(); },
-  ouvrir() {
+  ouvrir(lot) {
     if (!can('com.envoyer')) return UI.toast('Droit d\'envoi requis', 'r');
-    Dest.charger(); Dest.exclus = new Set(); Dest.ouvert = true;
-    UI.modal('Choisir les destinataires', '<div id="dest_box"></div>', [{ label: 'Fermer' }], { wide: true, nofocus: true });
+    Dest.charger(); Dest.exclus = new Set(); Dest.ouvert = true; Dest.lot = lot || null;
+    UI.modal(lot ? 'Ajouter des destinataires au lot' : 'Choisir les destinataires', '<div id="dest_box"></div>', [{ label: 'Fermer' }], { wide: true, nofocus: true });
     Dest.render();
   },
   render() {
@@ -52,7 +52,7 @@ const Dest = {
         <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><b style="font-size:1.05rem">${plural(ret.length, 'destinataire')}</b>${Dest.exclus.size ? `<span class="small mut">(${Dest.exclus.size} retiré·s à la main)</span>` : ''}
           <span class="small">✉ ${nMail} par mail personnel · 📱 ${nSms} par SMS</span>
           <span style="flex:1"></span><a href="#" class="small" onclick="Dest.toutDecocher();return false">Tout décocher</a></div>
-        <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem"><button class="btn" ${nMail ? '' : 'disabled'} onclick="Dest.envoyer('mail')">✉ Mail type (${nMail})</button><button class="btn" ${nSms ? '' : 'disabled'} onclick="Dest.envoyer('sms')">📱 SMS type (${nSms})</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem">${Dest.lot ? `<button class="btn" ${nSms ? '' : 'disabled'} onclick="SmsPrep.ajouter('${Dest.lot}', Dest.liste().filter(p=>!Dest.exclus.has(p.id)).map(p=>p.id))">➕ Ajouter au lot (${nSms} avec portable)</button>` : `<button class="btn" ${nMail ? '' : 'disabled'} onclick="Dest.envoyer('mail')">✉ Mail type (${nMail})</button><button class="btn" ${nSms ? '' : 'disabled'} onclick="Dest.envoyer('sms')">📱 SMS type (${nSms})</button>`}</div>
         <details style="margin-top:.4rem"><summary class="small" style="cursor:pointer">Voir la liste et retirer des personnes une à une</summary>
           <div style="max-height:35vh;overflow:auto;margin-top:.3rem">${l.slice().sort((a, b) => P.full(a).localeCompare(P.full(b), 'fr')).map(p => `<label class="chk" style="display:block;padding:.1rem 0"><input type="checkbox" ${Dest.exclus.has(p.id) ? '' : 'checked'} onchange="this.checked?Dest.exclus.delete('${p.id}'):Dest.exclus.add('${p.id}');Dest.render()"> ${esc(P.full(p))} <span class="small mut">${esc([P.dep(p), P.etab(p)].filter(Boolean).join(' · '))}</span></label>`).join('') || '<p class="mut small">Personne ne correspond.</p>'}</div></details></div>`;
   },
