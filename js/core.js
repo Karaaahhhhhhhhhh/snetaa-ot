@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°66';
+const APP_VERSION = '2026-12-02 n°67';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -319,6 +319,7 @@ function migrate() {
     (D.envoisPrep || []).forEach(l => l.items.forEach(i => { if (i.texte && !i.envoye) i.texte = i.texte.replace(vieux, bon); }));
   }
   if (typeof Contacts !== 'undefined' && typeof DSDEN18_2026 !== 'undefined') Contacts.integrerDSDEN18();
+  if (typeof Contacts !== 'undefined') Contacts.integrerOrgas();
   if (!D.publications) D.publications = [];
   if (!D.meta.pubSeed) { D.meta.pubSeed = 1; D.publications.push({ id: uid(), titre: 'AP n° 631 — Spécial mutations 2027', categorie: 'Publication nationale', date: '2026-11-01', url: 'https://www.snetaa.org/wp-content/uploads/2026/11/AP_N631_MUT27_WEB.pdf', epingle: false, actif: true }); }
   if (!D.treso.categories.length && (typeof Treso !== "undefined" && Treso)) D.treso.categories = Treso.defaultCategories();
@@ -340,6 +341,7 @@ function migrate() {
   if (!D.meta.baremeV && typeof Carriere !== 'undefined') { D.bareme = Carriere.BAREME_DEFAUT(); D.meta.baremeV = 1; }
   if (typeof Frais !== 'undefined') Frais.migrer();
   SEP.calculer();
+  if (typeof Contacts !== 'undefined' && Contacts.rattacherChefs) Contacts.rattacherChefs();
 }
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
 /* déc. 2026 : un SMS est parti avec une mauvaise adresse du portail des élections → on prépare le correctif pour ses destinataires */

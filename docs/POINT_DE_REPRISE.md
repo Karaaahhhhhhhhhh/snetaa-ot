@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°66** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°67** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
@@ -26,6 +26,7 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 - v58 : `D.envoisANoter` : chaque préparation d'envoi (CSV, copie cachée, un par un) garde la liste exacte des destinataires ; bloc « Envois préparés » sur la page Mails & SMS types (voir la liste, noter comme envoyé, renvoyer) ; `Comm.noterCSV()` note un envoi à partir du fichier CSV de publipostage.
 - v63 : SMS préparés modifiables : « Trier les destinataires » (critères de `Dest` appliqués aux SMS en attente → retirer / ne garder qu'eux / déplacer vers un nouveau lot avec un autre modèle), « Ajouter des destinataires » (`Dest.ouvrir(lot)`), retrait individuel. v62 : `Sauv.redirect()` sans index.html (Dropbox depuis l'appli installée).
 - v66 : `js/data-dsden18.js` (organigramme DSDEN 18 2026-2027, 126 personnes) intégré une fois dans les Contacts utiles (`Contacts.integrerDSDEN18`, flag `majFaites.dsden18_2026`) ; PDF dans `docs/`, lien dans l'onglet Personnels des DSDEN.
+- v67 : `js/data-dsden-autres.js` (`ORGAS_DSDEN_2026` : DSDEN 28, 36, 45 + SAGIPE et SAGAH académiques + 37 chefs d'établissement de l'Indre) intégré une fois par DSDEN (`Contacts.integrerOrgas`, flags `majFaites.orga_DSDENxx`) ; chefs rattachés à leur UAI par `Contacts.rattacherChefs()` en fin de migrate. Postes 11xx du 28 convertis en 02 36 15 11 xx. Lignes « ? » à vérifier (surtout 45).
 - `js/contacts.js` (v43) : « Contacts utiles » (menu Vie syndicale) — annuaire rectorat, DSDEN, inspection, chefs d'établissement, UD/UL FO, syndicats FNEC FP-FO. Données dans `D.contacts` (jamais dans le code : import CSV/VCF/Excel par l'administrateur, fichier `annuaire_academie_orleans_tours.csv`). Chaque fiche : source, **validité** (texte → date approchée `Contacts.dateDe`), état récente / à revoir / ancienne (6 et 18 mois), vérification (`verifieLe/verifiePar`), modification (`majLe/majPar`, `histo`). Un réimport ne remplace jamais une fiche modifiée ou créée dans l'application. Droits `ann.voir / ann.modifier / ann.importer` ; les modifications des membres sont des propositions (`D.contactsProp`) envoyées avec le retour et validées par l'administrateur (onglet « Propositions à valider », badge dans le menu). Courriels prénom.nom seulement en champ « présumé ».
 - `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
 - `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.

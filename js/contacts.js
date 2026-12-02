@@ -20,6 +20,42 @@ const Contacts = {
   base() { if (!D.contacts || typeof D.contacts !== 'object') D.contacts = { lignes: [], maj: null }; if (!Array.isArray(D.contacts.lignes)) D.contacts.lignes = []; return D.contacts; },
   lignes() { return Contacts.base().lignes.filter(c => c && Contacts.ID.test(c.id)); },
   /* organigramme officiel de la DSDEN du Cher 2026-2027 : ajouté une fois ; une fiche existante de la même personne dans le même service est mise à jour */
+  /* organigrammes 2026-2027 des autres DSDEN (28, 36, 45) et chefs d'établissement : même principe, un drapeau par DSDEN */
+  integrerOrgas() {
+    if (typeof ORGAS_DSDEN_2026 === 'undefined') return;
+    const M = D.meta.majFaites = D.meta.majFaites || {}, B = Contacts.base(), coupe = nc => { const t = nc.split(' '), k = t.findIndex(w => w === w.toUpperCase() && /[A-ZÀ-Ý]{2}/.test(w)); return [t.slice(0, k).join(' '), t.slice(k).join(' ')]; };
+    ORGAS_DSDEN_2026.forEach(O => {
+      const cle = 'orga_' + O.cat.replace(/\W/g, ''); if (M[cle]) return; let n = 0, m = 0;
+      const pose = (v, match) => { const ex = B.lignes.find(match); if (ex) { Object.keys(v).forEach(f => { if (v[f]) ex[f] = v[f]; }); m++; } else { B.lignes.push(Object.assign({ id: uid() }, v)); n++; } };
+      O.L.forEach(([service, fonction, nomc, tel, email, note]) => {
+        const [prenom, nom] = coupe(nomc);
+        pose({ cat: O.cat, dep: O.dep, entite: O.entite, service, fonction, prenom, nom, tel, email, std: O.std, adresse: O.adresse, source: O.source, validite: O.validite, note: note || '' },
+          c => c.cat === O.cat && norm(c.nom || '') === norm(nom) && norm(c.prenom || '') === norm(prenom) && norm(c.service || '') === norm(service));
+      });
+      (O.chefs || []).forEach(([etab, ville, fonction, nomc]) => {
+        const [prenom, nom] = coupe(nomc), e = Contacts.etabDe(etab, ville, O.dep);
+        pose({ cat: 'Établissements 2nd degré', dep: O.dep, entite: e ? e.nom : etab + ', ' + ville, uai: e ? e.uai : '', fonction, prenom, nom, source: O.source, validite: O.validite },
+          c => c.cat === 'Établissements 2nd degré' && norm(c.nom || '') === norm(nom) && norm(c.prenom || '') === norm(prenom) && (e ? c.uai === e.uai : norm(c.entite || '') === norm(etab + ', ' + ville)));
+      });
+      M[cle] = todayISO(); log('Contacts utiles', O.source + ' : ' + n + ' ajoutés, ' + m + ' mis à jour');
+    });
+  },
+  etabDe(etab, ville, dep) {
+    const mt = t => SEP.mots(t).filter(w => !['college', 'clg', 'erea', 'ecole', 'lycee', 'polyvalent'].includes(w)), mots = mt(etab), col = /coll/i.test(etab);
+    let best = null, bs = 0;
+    D.etablissements.forEach(x => {
+      if ((dep && x.dep !== dep) || x.type === 'SEP' || norm(x.ville || '') !== norm(ville) || col !== /coll|CLG/i.test((x.type || '') + ' ' + (x.nom || ''))) return;
+      const s = mt(x.nom || '').filter(w => mots.includes(w)).length; if (s > bs) { bs = s; best = x; }
+    });
+    return best;
+  },
+  /* chefs d'établissement intégrés avant le chargement des établissements : on retrouve leur UAI dès que possible */
+  rattacherChefs() {
+    Contacts.lignes().filter(c => c.cat === 'Établissements 2nd degré' && !c.uai && /^Organigramme DSDEN/.test(c.source || '') && /, /.test(c.entite || '')).forEach(c => {
+      const i = c.entite.lastIndexOf(', '), e = Contacts.etabDe(c.entite.slice(0, i), c.entite.slice(i + 2), c.dep);
+      if (e) { c.uai = e.uai; c.entite = e.nom; }
+    });
+  },
   integrerDSDEN18() {
     if (typeof DSDEN18_2026 === 'undefined' || (D.meta.majFaites || {}).dsden18_2026) return;
     const O = DSDEN18_2026, B = Contacts.base(); let n = 0, m = 0;
