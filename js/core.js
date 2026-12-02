@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°56';
+const APP_VERSION = '2026-12-02 n°57';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -588,6 +588,7 @@ const UI = {
     n.push(['emargement', 'Qui a voté ? (3-10 déc.)', '✔', 'vot.emarg', 'Élections 2026']);
     n.push(['bilan', 'Tableau de bord élections', '▦', 'vot.voir', 'Élections 2026']);
     n.push(['modeles', 'Mails & SMS types', '✎', 'com.envoyer', 'Communication']);
+    if ((D.envoisPrep || []).length) n.push(['sms-prepares', 'SMS préparés' + (typeof SmsPrep !== 'undefined' && SmsPrep.restants() ? ' (' + SmsPrep.restants() + ')' : ''), '📲', 'com.envoyer', 'Communication']);
     n.push(['journaux', 'La Lettre (journal)', '🗞', null, 'Communication']);
     n.push(['publications', 'Publications & adhésion', '📰', 'com.envoyer', 'Communication']);
     n.push(['videos', 'Vidéos & podcasts', '▶', 'com.envoyer', 'Communication']);
