@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°70** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°71** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°71** : AnneesAdh (js/suivi.js) — colonne « Dernière adhésion » (période + date de paiement, couleur selon l'ancienneté, triable) dans le fichier adhérents et le cahier de votants, + export ; bouton « 📅 Années d'adhésion » : cases par année de début de la dernière période (+ « adhérent sans cotisation »), raccourcis 1/2/3/5 dernières années ; réglage commun aux deux listes `D.meta.anneesMasquees` (sympathisants/contacts sans cotisation toujours affichés ; Dest « Choisir par catégories » non filtré).
 
 - **n°70** : import national → colonnes « Nom de famille / patronymique / naissance / JF » reconnues pour `nomNaissance` (avant, « Nom de famille » tombait sur `nom` par inclusion), « nom d'usage / marital / épouse » pour `nom` ; à la mise à jour, l'ancien nom passe dans `nomsAutres` (recherche + rapprochement des fiches à l'import par nom d'usage, de famille ou ancien nom).
 

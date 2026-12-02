@@ -281,3 +281,41 @@ const Dictee = {
 };
 document.addEventListener('DOMContentLoaded', () => Dictee.init());
 if (document.readyState !== 'loading') setTimeout(() => Dictee.init(), 0);
+
+/* ---------- Année de dernière adhésion : affichage et filtre commun (fichier adhérents + cahier de votants) ---------- */
+const AnneesAdh = {
+  /* dernière période cotisée, son année (année de début), date de paiement si connue */
+  de(p) {
+    const per = P.derniere(p); if (!per) return null;
+    const ds = (p.cotisations || []).filter(c => c.periode === per && c.date).map(c => c.date).sort();
+    return { periode: per, annee: per.slice(0, 4), date: ds[ds.length - 1] || '' };
+  },
+  cle(p) { const d = AnneesAdh.de(p); return d ? d.annee : (p.categorie === 'adherent' ? '_aucune' : null); },
+  masquees() { const m = D.meta.anneesMasquees; return Array.isArray(m) ? m : []; },
+  visible(p) { const m = AnneesAdh.masquees(); if (!m.length) return true; const k = AnneesAdh.cle(p); return k === null || !m.includes(k); },
+  /* cellule « dernière adhésion », couleur selon l'ancienneté */
+  cellule(p) {
+    const d = AnneesAdh.de(p); if (!d) return p.categorie === 'adherent' ? '<span class="mut small">inconnue</span>' : '<span class="mut small">—</span>';
+    const age = +P.periode('scolaire').slice(0, 4) - +d.annee, cls = age <= 0 ? 'ok' : age === 1 ? 'w' : age <= 3 ? '' : 'ko';
+    return `<span class="tag ${cls}" title="Dernière cotisation : ${esc(d.periode)}${d.date ? ' (payée le ' + fmtDate(d.date) + ')' : ''}">${esc(d.periode)}</span>${d.date ? `<div class="small mut">${fmtDate(d.date)}</div>` : ''}`;
+  },
+  tri(p) { const d = AnneesAdh.de(p); return d ? P.periodeFin(d.periode) + (d.date || '') : '0'; },
+  /* bouton + panneau de cases à cocher par année */
+  bouton(rafraichir) {
+    const n = AnneesAdh.masquees().length;
+    return `<button class="btn sm ${n ? '' : 'sec'}" onclick="AnneesAdh.panneau('${rafraichir}')" title="Choisir les années de dernière adhésion à afficher">📅 Années d'adhésion${n ? ' (' + n + ' masquée' + (n > 1 ? 's' : '') + ')' : ''}</button>`;
+  },
+  panneau(rafraichir) {
+    const cnt = {}; P.visibles().forEach(p => { const k = AnneesAdh.cle(p); if (k !== null) cnt[k] = (cnt[k] || 0) + 1; });
+    const ks = Object.keys(cnt).filter(k => k !== '_aucune').sort().reverse(); if (cnt._aucune) ks.push('_aucune');
+    const m = AnneesAdh.masquees(), lib = k => k === '_aucune' ? 'Adhérent sans cotisation enregistrée' : k + ' <span class="small mut">(' + k + '-' + (+k + 1) + ' ou année civile ' + k + ')</span>';
+    UI.modal('Années de dernière adhésion à afficher', `<p class="small mut">Décoche les années trop anciennes : ces collègues restent dans le fichier mais disparaissent de la liste des adhérents et du cahier de votants (et donc des envois faits depuis ces listes). Les sympathisants et contacts sans cotisation restent toujours affichés.</p>
+      <p style="display:flex;flex-wrap:wrap;gap:.35rem"><button type="button" class="btn sm sec" onclick="AnneesAdh.garder(99)">Tout cocher</button>${[1, 2, 3, 5].map(n => `<button type="button" class="btn sm sec" onclick="AnneesAdh.garder(${n})">${n === 1 ? 'Année en cours seulement' : n + ' dernières années'}</button>`).join('')}</p>
+      <div id="an_l">${ks.map(k => `<label class="chk" style="display:block;margin:.25rem 0"><input type="checkbox" class="an_c" value="${esc(k)}" ${m.includes(k) ? '' : 'checked'}> ${lib(k)} — <b>${cnt[k]}</b></label>`).join('') || '<p class="mut">Aucune cotisation enregistrée.</p>'}</div>`,
+      [{ label: 'Annuler' }, { label: 'Appliquer', onClick: md => {
+        D.meta.anneesMasquees = $$('.an_c', md).filter(c => !c.checked).map(c => c.value); save();
+        UI.sel.clear(); if (rafraichir === 'votants') Votants.page(); else Adh.page();
+      } }]);
+  },
+  garder(n) { const lim = +P.periode('scolaire').slice(0, 4) - n + 1; $$('.an_c').forEach(c => { c.checked = c.value === '_aucune' ? n === 99 : +c.value >= lim; }); }
+};

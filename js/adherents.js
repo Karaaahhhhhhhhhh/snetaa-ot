@@ -91,6 +91,7 @@ const Adh = {
   filtered() {
     const f = Adh.f, q = norm(f.q);
     let l = P.visibles().filter(p => {
+      if (!AnneesAdh.visible(p)) return false;
       if (f.cat && p.categorie !== f.cat) return false;
       if (f.cotis && P.cotis(p) !== f.cotis) return false;
       if (f.statut && p.statut !== f.statut) return false;
@@ -110,7 +111,7 @@ const Adh = {
       return true;
     });
     const s = f.sort;
-    const key = { nom: p => norm(p.nom + ' ' + p.prenom), etab: p => norm(P.etab(p)), statut: p => p.statut || '', cotis: p => P.cotis(p), dep: p => P.dep(p), maj: p => p.maj || '', fonc: p => String(Adh.rangFonction(p)).padStart(2, '0') + norm(p.nom + ' ' + p.prenom) }[s.replace('-', '')] || (p => '');
+    const key = { nom: p => norm(p.nom + ' ' + p.prenom), etab: p => norm(P.etab(p)), statut: p => p.statut || '', cotis: p => P.cotis(p), dep: p => P.dep(p), maj: p => p.maj || '', adh: p => AnneesAdh.tri(p), fonc: p => String(Adh.rangFonction(p)).padStart(2, '0') + norm(p.nom + ' ' + p.prenom) }[s.replace('-', '')] || (p => '');
     l.sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0); if (s.startsWith('-')) l.reverse();
     return l;
   },
@@ -132,6 +133,7 @@ const Adh = {
         <select onchange="Adh.setF('mil',this.value)">${UI.militantsOpts(f.mil, 'Tous militants')}<option value="_none" ${f.mil === '_none' ? 'selected' : ''}>Sans militant</option></select>
         <select onchange="Adh.setF('flag',this.value)">${UI.opts([['emailInvalide', 'Mail en erreur'], ['sansEmail', 'Sans mail'], ['sansTel', 'Sans téléphone'], ['acad', 'Changement d\'académie'], ['corps', 'Changement de corps / syndicat'], ['civil', 'Calendrier civil (ex-FO)'], ['diff', 'Modifs à signaler']], f.flag, 'Aucun signalement')}</select>
         <select id="adhfonc" onchange="Adh.setF('fonc',this.value);Adh.renderChips()">${UI.opts(Adh.FONCS, f.fonc, 'Fonction : toutes')}</select>
+        ${AnneesAdh.bouton('adherents')}
         <button class="btn ghost sm" onclick="Adh.f={q:'',cat:'',cotis:'',statut:'',disc:'',dep:'',etab:'',mil:'',flag:'',fonc:'',sort:'nom',lim:300};Adh.page()">Réinitialiser</button>
       </div>
       <div class="toolbar" id="adhchips" style="gap:.4rem;flex-wrap:wrap">${Adh.chipsFonction()}
@@ -152,13 +154,13 @@ const Adh = {
     const l = Adh.filtered(), lim = Adh.f.lim;
     $('#adhcount').textContent = plural(l.length, 'fiche') + ' affichée' + (l.length > 1 ? 's' : '');
     const th = (k, t) => `<th class="sort" onclick="Adh.sortBy('${k}')">${t}${Adh.f.sort === k ? ' ▲' : Adh.f.sort === '-' + k ? ' ▼' : ''}</th>`;
-    $('#adhlist').innerHTML = `<div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(${JSON.stringify(l.slice(0, lim).map(p => p.id)).replace(/"/g, '&quot;')},this.checked)"></th>${th('nom', 'Nom')}${th('fonc', 'Fonction')}${th('statut', 'Statut / discipline')}${th('etab', 'Établissement')}${th('dep', 'Dép.')}${th('cotis', 'Cotisation')}<th class="hide-m">Contact</th><th class="hide-m">Militant</th></tr></thead><tbody>
+    $('#adhlist').innerHTML = `<div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(${JSON.stringify(l.slice(0, lim).map(p => p.id)).replace(/"/g, '&quot;')},this.checked)"></th>${th('nom', 'Nom')}${th('fonc', 'Fonction')}${th('statut', 'Statut / discipline')}${th('etab', 'Établissement')}${th('dep', 'Dép.')}${th('cotis', 'Cotisation')}${th('adh', 'Dernière adhésion')}<th class="hide-m">Contact</th><th class="hide-m">Militant</th></tr></thead><tbody>
       ${l.slice(0, lim).map(p => `<tr class="click" onclick="if(event.target.type!=='checkbox')App.go('fiche/${p.id}')">
         <td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
         <td><b>${esc(P.full(p))}</b>${p.calendrier === 'civil' ? ' <span class="tag v" title="Calendrier civil (1er janvier - 31 décembre)">civil</span>' : ''}${p.changementAcademie ? ' <span class="tag w">→ ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''}${p.changementCorps ? ' <span class="tag w" title="Changement de corps">→ ' + esc(p.changementCorps.syndicat) + '</span>' : ''}</td>
         <td>${Mandats.tags(p)} ${Adh.badgeAcces(p)}</td>
         <td>${esc(STATUT(p.statut)[1] ? STATUT(p.statut)[0] : '')}${p.discipline ? ' · <span title="' + esc(discLabel(p.discipline)) + '">' + esc(p.discipline) + '</span>' : ''}</td>
-        <td>${esc(P.etab(p)) || (p.statut === 'RETR' ? '<span class="mut">retraité·e</span>' : '')}</td><td>${esc(P.dep(p))}</td><td>${P.cotisTag(p)}${p.situationNat ? ' <span class="tag ko">' + esc(p.situationNat.toLowerCase()) + '</span>' : ''}</td>
+        <td>${esc(P.etab(p)) || (p.statut === 'RETR' ? '<span class="mut">retraité·e</span>' : '')}</td><td>${esc(P.dep(p))}</td><td>${P.cotisTag(p)}${p.situationNat ? ' <span class="tag ko">' + esc(p.situationNat.toLowerCase()) + '</span>' : ''}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td>
         <td class="hide-m small">${p.email ? (p.emailInvalide ? '<span class="tag ko">mail ✗</span>' : '✉') : ''} ${p.telPortable ? '☎' : ''}</td>
         <td class="hide-m small">${esc(userName(p.militant))}</td></tr>`).join('')}
       </tbody></table></div>${l.length > lim ? `<p><button class="btn sec" onclick="Adh.setF('lim',${lim + 500})">Afficher plus (${l.length - lim} restantes)</button></p>` : ''}`;
@@ -175,7 +177,7 @@ const Adh = {
       'Date de naissance': fmtDate(p.dateNaissance), Courriel: p.email || '', 'Mail en erreur': p.emailInvalide ? 'oui' : '', 'Courriel académique': p.emailPro || '', Portable: p.telPortable || '', 'Téléphone fixe': p.telFixe || '',
       Adresse: p.adresse || '', CP: p.cp || '', Ville: p.ville || '', Statut: STATUT(p.statut)[1], 'Code discipline': p.discipline || '', Discipline: discLabel(p.discipline),
       'UAI': P.uais(p).join(', '), Établissement: P.etabs(p), Département: P.dep(p), Académie: p.academie || '',
-      Calendrier: p.calendrier === 'civil' ? '1er janv. - 31 déc.' : '1er sept. - 31 août', 'Première adhésion': fmtDate(p.datePremiereAdhesion), 'Classe': Carriere.classe(p.classe), 'Échelon': p.echelon || '', 'Indice majoré': p.indice || '', 'Date échelon': fmtDate(p.datePromo), 'Cotisation attendue': Carriere.montant(p) || '', 'Dernière cotisation': P.derniere(p),
+      Calendrier: p.calendrier === 'civil' ? '1er janv. - 31 déc.' : '1er sept. - 31 août', 'Première adhésion': fmtDate(p.datePremiereAdhesion), 'Dernière adhésion': (AnneesAdh.de(p) || {}).periode || '', 'Date de la dernière cotisation': fmtDate((AnneesAdh.de(p) || {}).date), 'Classe': Carriere.classe(p.classe), 'Échelon': p.echelon || '', 'Indice majoré': p.indice || '', 'Date échelon': fmtDate(p.datePromo), 'Cotisation attendue': Carriere.montant(p) || '', 'Dernière cotisation': P.derniere(p),
       'À jour': { ajour: 'oui', retard: 'non (à relancer)', ancien: 'non (ancien)', inconnu: '?', nonadh: '' }[P.cotis(p)], Militant: userName(p.militant), 'Fonctions syndicales': Mandats.de(p).map(Mandats.libelle).join(', '), 'Accès application': { actif: 'oui', invite: 'invitation envoyée', designe: 'militant sans accès' }[Adh.acces(p)] || '', 'Intention de vote': intention(p.vote.intention)[1], 'A voté': p.vote.aVote ? 'oui' : ''
     };
   },

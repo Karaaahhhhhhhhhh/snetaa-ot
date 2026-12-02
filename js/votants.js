@@ -12,6 +12,7 @@ const Votants = {
   filtered() {
     const f = Votants.f, q = norm(f.q);
     return Votants.vis().filter(p => {
+      if (!AnneesAdh.visible(p)) return false;
       if (f.cat === 'ajour' && !(p.categorie === 'adherent' && P.cotis(p) === 'ajour')) return false;
       if (f.cat === 'nonajour' && !(p.categorie === 'adherent' && P.cotis(p) !== 'ajour')) return false;
       if (['sympathisant', 'contact'].includes(f.cat) && p.categorie !== f.cat) return false;
@@ -60,6 +61,7 @@ const Votants = {
         ${can('adh.voir_tout') ? `<select onchange="Votants.setF('mil',this.value)">${UI.militantsOpts(f.mil, 'Tous militants')}<option value="_none" ${f.mil === '_none' ? 'selected' : ''}>Sans militant</option></select>` : ''}
         <select onchange="Votants.setF('contact',this.value)">${UI.opts([['oui', 'Déjà contactés'], ['non', 'Jamais contactés']], f.contact, 'Contactés ou non')}</select>
         <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté'], ['non', 'N\'a pas (encore) voté']], f.vote, 'Vote : tous')}</select>
+        ${AnneesAdh.bouton('votants')}
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.modifier') ? `<button class="btn sm sec" onclick="Votants.bulkIntention()">Intention de vote</button>` : ''}
@@ -74,12 +76,12 @@ const Votants = {
     const nContact = l.filter(p => p.vote.contacts.length).length, nVote = l.filter(p => p.vote.aVote).length, nSur = l.filter(p => ['sur', 'probable'].includes(p.vote.intention)).length;
     const ed = can('vot.modifier');
     $('#votlist').innerHTML = `<p class="small"><b>${plural(l.length, 'personne')}</b> · ${nContact} contactée(s) · ${nSur} vote FO sûr ou probable · <b>${nVote} ont voté</b></p>
-      <div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
+      <div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Dernière adhésion</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
       ${l.slice(0, lim).map(p => {
       const lc = Votants.lastContact(p), it = intention(p.vote.intention), tel = p.telPortable || p.telFixe;
       return `<tr><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
         <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a><div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tel ? ` · <a href="tel:${esc(phoneIntl(tel))}">${esc(tel)}</a>` : ''}</div></td>
-        <td class="hide-m">${P.cotisTag(p)}</td><td class="small">${esc(P.etab(p))}</td>
+        <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p))}</td>
         <td>${ed ? `<select style="border-left:6px solid ${it[2]};min-width:150px" onchange="Votants.setInt('${p.id}',this.value);this.style.borderLeftColor=intention(this.value)[2]">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : `<span class="dot" style="background:${it[2]}"></span>${esc(it[1])}`}</td>
         <td class="small hide-m">${lc ? fmtDate(lc.date) + ' · ' + esc((REF.canaux.find(c => c[0] === lc.canal) || ['', ''])[1]) : '<span class="mut">—</span>'}</td>
         <td class="small hide-m">${esc(userName(p.militant))}</td>
