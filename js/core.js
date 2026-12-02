@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°65';
+const APP_VERSION = '2026-12-02 n°66';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -318,6 +318,7 @@ function migrate() {
     (D.meta.liens || []).forEach(l => { if (l.url) l.url = l.url.replace(vieux, bon); });
     (D.envoisPrep || []).forEach(l => l.items.forEach(i => { if (i.texte && !i.envoye) i.texte = i.texte.replace(vieux, bon); }));
   }
+  if (typeof Contacts !== 'undefined' && typeof DSDEN18_2026 !== 'undefined') Contacts.integrerDSDEN18();
   if (!D.publications) D.publications = [];
   if (!D.meta.pubSeed) { D.meta.pubSeed = 1; D.publications.push({ id: uid(), titre: 'AP n° 631 — Spécial mutations 2027', categorie: 'Publication nationale', date: '2026-11-01', url: 'https://www.snetaa.org/wp-content/uploads/2026/11/AP_N631_MUT27_WEB.pdf', epingle: false, actif: true }); }
   if (!D.treso.categories.length && (typeof Treso !== "undefined" && Treso)) D.treso.categories = Treso.defaultCategories();

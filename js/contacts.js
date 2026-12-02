@@ -19,6 +19,20 @@ const Contacts = {
   /* ---------- données ---------- */
   base() { if (!D.contacts || typeof D.contacts !== 'object') D.contacts = { lignes: [], maj: null }; if (!Array.isArray(D.contacts.lignes)) D.contacts.lignes = []; return D.contacts; },
   lignes() { return Contacts.base().lignes.filter(c => c && Contacts.ID.test(c.id)); },
+  /* organigramme officiel de la DSDEN du Cher 2026-2027 : ajouté une fois ; une fiche existante de la même personne dans le même service est mise à jour */
+  integrerDSDEN18() {
+    if (typeof DSDEN18_2026 === 'undefined' || (D.meta.majFaites || {}).dsden18_2026) return;
+    const O = DSDEN18_2026, B = Contacts.base(); let n = 0, m = 0;
+    O.L.forEach(([service, fonction, nomc, tel, email]) => {
+      const t = nomc.split(' '), k = t.findIndex(w => w === w.toUpperCase() && /[A-ZÀ-Ý]{2}/.test(w));
+      const prenom = t.slice(0, k).join(' '), nom = t.slice(k).join(' ');
+      const ex = B.lignes.find(c => c.cat === 'DSDEN 18' && norm(c.nom || '') === norm(nom) && norm(c.prenom || '') === norm(prenom) && norm(c.service || '') === norm(service));
+      const v = { cat: 'DSDEN 18', dep: '18', entite: O.entite, service, fonction, prenom, nom, tel, email, std: O.std, adresse: O.adresse, source: O.source, validite: O.validite };
+      if (ex) { Object.keys(v).forEach(f => { if (v[f]) ex[f] = v[f]; }); m++; } else { B.lignes.push(Object.assign({ id: uid() }, v)); n++; }
+    });
+    (D.meta.majFaites = D.meta.majFaites || {}).dsden18_2026 = todayISO();
+    if (n || m) log('Contacts utiles', 'Organigramme DSDEN 18 2026-2027 : ' + n + ' ajoutés, ' + m + ' mis à jour');
+  },
   get(id) { return Contacts.lignes().find(c => c.id === id); },
   props() { if (!Array.isArray(D.contactsProp)) D.contactsProp = []; return D.contactsProp; },
   attente() { return Contacts.props().filter(p => p.statut === 'attente' && Contacts.ID.test(p.id)); },
