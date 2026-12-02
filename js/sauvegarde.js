@@ -129,8 +129,9 @@ const Sauv = {
 
   /* ---------- Dropbox (OAuth PKCE, application à dossier dédié) ---------- */
   dbxEtat() { let t = null; try { t = JSON.parse(localStorage.getItem('snetaa-dbx') || 'null'); } catch (e) { } return { cle: D && D.meta.dropboxCle, connecte: !!(t && t.refresh), jeton: t }; },
-  adresseEnLigne() { return /^https?:/.test(location.protocol) ? location.origin + location.pathname : 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/'; },
-  redirect() { return location.origin + location.pathname; },
+  adresseEnLigne() { return /^https?:/.test(location.protocol) ? Sauv.redirect() : 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/'; },
+  /* même adresse de retour sur ordinateur (…/snetaa-ot/) et sur l'application installée (…/snetaa-ot/index.html) */
+  redirect() { return location.origin + location.pathname.replace(/index\.html$/i, ''); },
   b64url(buf) { return Crypto.b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
   async dbxConnecter() {
     const v = Sauv.b64url(crypto.getRandomValues(new Uint8Array(48)));
