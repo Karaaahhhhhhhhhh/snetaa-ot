@@ -4,7 +4,19 @@
 'use strict';
 const Comm = {
   VARS: [['prenom', 'Prénom'], ['nom', 'Nom'], ['civilite', 'Civilité'], ['etablissement', 'Établissement'], ['discipline', 'Discipline'], ['militant', 'Militant référent'], ['militant_tel', 'Tél. du militant'], ['date_debut', 'Début du vote'], ['lien_vote', 'Lien du guide de vote FNEC FP-FO'], ['date_fin', 'Fin du vote'], ['jours_restants', 'Jours restants'], ['periode', 'Période de cotisation'], ['tel_syndicat', 'Tél. syndicat'], ['mail_contact', 'Courriel institutionnel / questions sensibles (contact@)'], ['mail_syndicat', 'Mail syndicat'], ['signature', 'Signature'], ['bloc_maj', 'Bloc « vos informations »'], ['delegue', 'Délégué S1 de l\'établissement'], ['delegue_tel', 'Tél. du délégué S1'], ['montant_cotisation', 'Montant de cotisation'], ['cout_reel', 'Coût après crédit d\'impôt'], ['bulletin_adhesion', 'Lien du bulletin d\'adhésion'], ['publications', 'Publications épinglées'], ['journal', 'Dernier numéro de La Lettre (titre + lien)']],
-  defaultModeles() {
+  /* tout message de la catégorie « elections » contient le lien du guide de vote */
+  avecLienVote(m) {
+    if (!m || m.cat !== 'elections' || /\{lien_vote\}/.test(m.corps || '')) return m;
+    if (m.canal === 'sms') m.corps = String(m.corps || '').replace(/\s*$/, '') + ' Guide pour voter : {lien_vote}';
+    else {
+      const ajout = 'Le guide pour voter FNEC FP-FO, étape par étape : {lien_vote}\n\n';
+      const c = String(m.corps || ''), i = c.search(/\n(Bien )?[Ss]yndicalement|\n\{signature\}/);
+      m.corps = i >= 0 ? c.slice(0, i).replace(/\s*$/, '') + '\n\n' + ajout + c.slice(i).replace(/^\n+/, '') : c.replace(/\s*$/, '') + '\n\n' + ajout.trim();
+    }
+    return m;
+  },
+  defaultModeles() { return Comm._defaut().map(Comm.avecLienVote); },
+  _defaut() {
     const m = (id, canal, cat, nom, objet, corps) => ({ id, canal, cat, nom, objet, corps });
     return [
       m('vote-importance', 'mail', 'elections', 'Élections : pourquoi voter FO', '[SNETAA-FO] Élections professionnelles du {date_debut} au {date_fin} : votre voix compte',
