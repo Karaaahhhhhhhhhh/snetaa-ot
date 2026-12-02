@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°68** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°69** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°69** (js/suivi.js) : nom d'usage (`nom`) / nom de famille (`nomNaissance`) ; `p.suiviAdhesion` {etat futur|encours, depuis, derniere, relances[], note} → relance à 14 j sans cotisation de la période ni relance notée (SuiviAdh, page #/adhesions-attente, alerte + tuile accueil, puce « ⏳ Adhésions en attente », modèles relance-adh-encours / sms-relance-adh), clôture auto à la cotisation (P.touch + migrate, passe en adhérent) ; interventions en plusieurs étapes `i.etapes[{date, quoi, texte, pieces[image|mail|fichier]}]`, statut en cours/clôturée (ancien « terminée » = clôturée, ancien `detail` affiché en étape), page #/interventions ; Pieces (images réduites 1600 px JPEG, coller Ctrl+V, .eml, copie de mail collée, fichiers ≤ 3 Mo) ; Dictee (Web Speech fr-FR, bouton 🎤 sur toutes les textareas et inputs .dictable, ponctuation dictée).
 
 - **n°68** : DSDEN 45 corrigée d'après le PDF officiel (docs/organigramme_DSDEN45_2026-2027.pdf, lien dans l'onglet DSDEN) — plus aucun « ? à vérifier » ; `version: 2` dans ORGAS_DSDEN_2026 → integrerOrgas supprime les lignes de l'ancienne version (même cat + source) puis réintègre (drapeau `orga_DSDEN45_v2`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.

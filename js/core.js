@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°68';
+const APP_VERSION = '2026-12-02 n°69';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -310,7 +310,7 @@ function migrate() {
   for (const k of Object.keys(def.meta)) if (D.meta[k] === undefined) D.meta[k] = def.meta[k];
   for (const k of Object.keys(def.treso)) if (D.treso[k] === undefined) D.treso[k] = def.treso[k];
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
-  if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
+  if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -342,6 +342,7 @@ function migrate() {
   if (typeof Frais !== 'undefined') Frais.migrer();
   SEP.calculer();
   if (typeof Contacts !== 'undefined' && Contacts.rattacherChefs) Contacts.rattacherChefs();
+  if (typeof SuiviAdh !== 'undefined') D.personnes.forEach(p => { if (p.suiviAdhesion) SuiviAdh.verifier(p); });
 }
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
 /* déc. 2026 : un SMS est parti avec une mauvaise adresse du portail des élections → on prépare le correctif pour ses destinataires */
@@ -491,7 +492,7 @@ const P = {
     const per = ME._per || Droits.perimetre(ME); const etabs = per.etabs || [], deps = per.deps || [];
     return D.personnes.filter(p => !p.archive && (p.militant === ME.id || P.uais(p).some(u => etabs.includes(u)) || deps.includes(P.dep(p))));
   },
-  touch(p, fields) { p.maj = nowISO(); p.majPar = ME ? ME.id : ''; (fields || []).forEach(f => p.localEdits[f] = nowISO()); save(); }
+  touch(p, fields) { if (p.suiviAdhesion && typeof SuiviAdh !== 'undefined') SuiviAdh.verifier(p); p.maj = nowISO(); p.majPar = ME ? ME.id : ''; (fields || []).forEach(f => p.localEdits[f] = nowISO()); save(); }
 };
 
 /* ---------- Session & droits ---------- */
@@ -610,6 +611,8 @@ const UI = {
     n.push(['majadh', 'Mises à jour par l\'adhérent', '✉', 'adh.modifier', 'Adhérents']);
     n.push(['doublons', 'Doublons', '⧉', 'adh.modifier', 'Adhérents', () => Doublons.detecter().length]);
     n.push(['cotisations', 'Cotisations & relances', '€', 'adh.cotis', 'Adhérents']);
+    n.push(['adhesions-attente', 'Adhésions en attente', '⏳', 'adh.voir', 'Adhérents', () => typeof SuiviAdh !== 'undefined' ? SuiviAdh.dus().length : 0]);
+    n.push(['interventions', 'Interventions en cours', '🗂', 'adh.historique', 'Adhérents', () => typeof Interv !== 'undefined' ? Interv.ouvertes().length : 0]);
     n.push(['mutations', 'Suivi des mutations', '⇆', 'adh.voir', 'Adhérents']);
     n.push(['votants', 'Cahier de votants', '☑', 'vot.voir', 'Élections 2026']);
     n.push(['repartition', 'Répartition militants', '⚑', 'vot.repartir', 'Élections 2026']);
@@ -653,7 +656,7 @@ const UI = {
   globalSearch(q) {
     const box = $('#gresults'); q = norm(q);
     if (q.length < 2) { box.classList.add('hidden'); return; }
-    const res = P.visibles().filter(p => norm(P.full(p) + ' ' + (p.email || '') + ' ' + P.etab(p)).includes(q)).slice(0, 25);
+    const res = P.visibles().filter(p => norm(P.full(p) + ' ' + (p.nomNaissance || '') + ' ' + (p.email || '') + ' ' + P.etab(p)).includes(q)).slice(0, 25);
     box.innerHTML = res.length ? res.map(p => `<div onclick="UI.goFiche('${p.id}')"><b>${esc(P.full(p))}</b> ${P.cotisTag(p)}<br><span class="small mut">${esc(STATUT(p.statut)[1])} · ${esc(P.etab(p))}</span></div>`).join('') : '<div class="mut">Aucun résultat</div>';
     box.classList.remove('hidden');
   },
@@ -722,12 +725,15 @@ App.routes[''] = function () {
   if (typeof Equipe !== 'undefined') h += Equipe.carteMembre();
   if (!ME.pid && D.personnes.length) h += `<div class="alert w"><b>Ton compte n'est pas relié à ta fiche adhérent.</b> <a href="#" onclick="Compte.ouvrir();return false">Le relier et choisir ton courriel de connexion</a></div>`;
   h += `<div class="alert"><b>Élections professionnelles :</b> ${elec}</div>`;
+  if (typeof SuiviAdh !== 'undefined') h += SuiviAdh.alerteAccueil();
   const uaiInc = Array.from(new Set(D.personnes.flatMap(P.uais))).filter(u => /^\d{7}[A-Z]$/.test(u) && !D.etablissements.some(e => e.uai === u)).length;
   if (uaiInc && can('adm.params')) h += `<div class="alert w"><b>${uaiInc} établissement(s)</b> de ton fichier (collèges, SEGPA, EREA…) ne sont pas encore identifiés. <a href="#" onclick="Etabs.annuaire();return false">Les récupérer dans l'annuaire officiel</a> (connexion internet).</div>`;
   h += `<div class="tiles">`;
   if (can('adh.voir')) h += `<div class="tile" onclick="App.go('adherents')"><div class="n">${cnt('ajour')}</div><div class="l">adhérents à jour (${P.periode('scolaire')})</div></div>
     <div class="tile o" onclick="App.go('cotisations')"><div class="n">${cnt('retard')}</div><div class="l">cotisations à relancer</div></div>
     <div class="tile b" onclick="App.go('adherents')"><div class="n">${cnt('ancien') + cnt('inconnu')}</div><div class="l">anciens adhérents / cotisation inconnue</div></div>
+    <div class="tile o" onclick="App.go('adhesions-attente')"><div class="n">${SuiviAdh.liste().length}</div><div class="l">adhésions en attente${SuiviAdh.dus().length ? ' (' + SuiviAdh.dus().length + ' à relancer)' : ''}</div></div>
+    ${can('adh.historique') ? `<div class="tile b" onclick="App.go('interventions')"><div class="n">${Interv.ouvertes().length}</div><div class="l">interventions en cours</div></div>` : ''}
     <div class="tile v" onclick="App.go('votants')"><div class="n">${vis.filter(p => p.categorie === 'sympathisant').length}</div><div class="l">sympathisants</div></div>
     <div class="tile b" onclick="Adh.filtreRapide('emailInvalide')"><div class="n">${vis.filter(p => p.emailInvalide).length}</div><div class="l">adresses mail en erreur</div></div>`;
   if (can('adh.national')) h += `<div class="tile" onclick="App.go('national')"><div class="n">${Adh.countDiffs()}</div><div class="l">fiches modifiées à signaler au national</div></div>`;

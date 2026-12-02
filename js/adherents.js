@@ -42,15 +42,15 @@ const Adh = {
       case 'TRES': return t.some(x => /^TRES/.test(x)); case 'BUR': return t.some(x => x === 'BUR' || x === 'REP');
       case '_designe': return !t.length && !!a; case '_acces': return a === 'actif'; case '_invite': return a === 'invite';
       case '_aucun': return !Adh.estMilitant(p);
-      case '_adh': return Adh.cibleAdhesion(p); case '_cahier': return p.origine === 'cahier'; default: return true;
+      case '_adh': return Adh.cibleAdhesion(p); case '_suivi': return !!SuiviAdh.de(p); case '_cahier': return p.origine === 'cahier'; default: return true;
     }
   },
   badgeAcces(p) { const a = Adh.acces(p); return a === 'actif' ? '<span class="tag ok" title="Utilise l\'application">🔑 accès</span>' : a === 'invite' ? '<span class="tag w" title="Invitation envoyée, pas encore activée">✉ invité</span>' : a === 'designe' ? '<span class="tag" title="Militant désigné, sans accès à l\'application">militant</span>' : ''; },
-  FONCS: [['_mil', 'Tous les militants'], ['S3', 'S3 – secrétariat académique'], ['S2', 'S2 – secrétaires départementaux'], ['S1', 'S1 – délégués d\'établissement'], ['TRES', 'Trésorerie'], ['BUR', 'Bureau / représentants'], ['_designe', 'Militants sans mandat'], ['_acces', 'Ayant accès à l\'application'], ['_invite', 'Invitation en attente'], ['_aucun', 'Sans fonction'], ['_adh', '🎯 À faire adhérer'], ['_cahier', 'Ajoutés depuis le cahier de votants']],
+  FONCS: [['_mil', 'Tous les militants'], ['S3', 'S3 – secrétariat académique'], ['S2', 'S2 – secrétaires départementaux'], ['S1', 'S1 – délégués d\'établissement'], ['TRES', 'Trésorerie'], ['BUR', 'Bureau / représentants'], ['_designe', 'Militants sans mandat'], ['_acces', 'Ayant accès à l\'application'], ['_invite', 'Invitation en attente'], ['_aucun', 'Sans fonction'], ['_adh', '🎯 À faire adhérer'], ['_suivi', '⏳ Futurs adhérents / adhésions en cours'], ['_cahier', 'Ajoutés depuis le cahier de votants']],
   chipsFonction() {
     const vis = P.visibles(), f = Adh.f.fonc;
     const n = k => vis.filter(p => Adh.fonctionOk(p, k)).length;
-    return [['_mil', '★ Militants'], ['S3', 'S3'], ['S2', 'S2'], ['S1', 'S1'], ['TRES', 'Trésorerie'], ['_acces', '🔑 Accès appli'], ['_invite', '✉ Invités'], ['_adh', '🎯 À faire adhérer'], ['_cahier', '🗳 Ajoutés au cahier']].map(([k, l]) => { const c = n(k); return c || f === k ? `<button class="btn sm ${f === k ? '' : 'sec'}" onclick="Adh.setF('fonc', Adh.f.fonc === '${k}' ? '' : '${k}'); Adh.renderChips()">${l} <b>${c}</b></button>` : ''; }).join(' ');
+    return [['_mil', '★ Militants'], ['S3', 'S3'], ['S2', 'S2'], ['S1', 'S1'], ['TRES', 'Trésorerie'], ['_acces', '🔑 Accès appli'], ['_invite', '✉ Invités'], ['_adh', '🎯 À faire adhérer'], ['_suivi', '⏳ Adhésions en attente'], ['_cahier', '🗳 Ajoutés au cahier']].map(([k, l]) => { const c = n(k); return c || f === k ? `<button class="btn sm ${f === k ? '' : 'sec'}" onclick="Adh.setF('fonc', Adh.f.fonc === '${k}' ? '' : '${k}'); Adh.renderChips()">${l} <b>${c}</b></button>` : ''; }).join(' ');
   },
   renderChips() { const el = $('#adhchips'); if (el) el.innerHTML = Adh.chipsFonction(); const sel = $('#adhfonc'); if (sel) sel.value = Adh.f.fonc || ''; },
   val(p, f) {
@@ -205,15 +205,15 @@ const Adh = {
     const st = STATUT(p.statut);
     const tel = p.telPortable || p.telFixe;
     let h = `<div class="pagehead noprint"><a href="#/adherents" class="btn ghost sm">← Liste</a></div>
-    <div class="card"><div class="fiche-head"><div><div class="big">${esc(p.civilite ? p.civilite + ' ' : '')}${esc(P.full(p))}</div>
+    <div class="card"><div class="fiche-head"><div><div class="big">${esc(p.civilite ? p.civilite + ' ' : '')}${esc(P.full(p))}${p.nomNaissance && norm(p.nomNaissance) !== norm(p.nom) ? ` <span class="mut" style="font-size:.95rem;font-weight:400">(nom de famille : ${esc(p.nomNaissance)})</span>` : ''}</div>
       <div class="mut">${esc(st[1])}${p.discipline ? ' — ' + esc(p.discipline + ' ' + discLabel(p.discipline)) : ''}${Carriere.resume(p) ? ' — ' + esc(Carriere.resume(p)) : ''}</div>
-      <div style="margin-top:.3rem">${Mandats.tags(p)} ${P.cotisTag(p)} ${p.calendrier === 'civil' ? '<span class="tag v">Calendrier civil (ex-FO)</span>' : ''} ${p.emailInvalide ? '<span class="tag ko">Mail en erreur</span>' : ''} ${p.changementAcademie ? '<span class="tag w">Changement d\'académie → ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''} ${p.autreAcademie ? '<span class="tag w">Encore inscrit à ' + esc(p.autreAcademie.academie) + '</span>' : ''} ${p.archive ? '<span class="tag ko">Archivée' + (p.archive === 'décès' ? ' (décès)' : '') + '</span>' : ''} ${p.situationNat ? '<span class="tag ko">National : ' + esc(p.situationNat) + '</span>' : ''} ${p.aJourNat ? '<span class="tag">À jour (national) : ' + esc(p.aJourNat) + '</span>' : ''} ${p.adresseInvalide ? '<span class="tag w">Adresse postale à vérifier</span>' : ''}</div></div>
+      <div style="margin-top:.3rem">${Mandats.tags(p)} ${P.cotisTag(p)} ${SuiviAdh.tag(p)} ${(p.interventions || []).filter(Interv.ouverte).length ? `<span class="tag w" style="cursor:pointer" onclick="Adh.tab='hist';Interv.filtre='ouv';Adh.fiche('${p.id}')">🗂 ${plural(p.interventions.filter(Interv.ouverte).length, 'intervention')} en cours</span>` : ''} ${p.calendrier === 'civil' ? '<span class="tag v">Calendrier civil (ex-FO)</span>' : ''} ${p.emailInvalide ? '<span class="tag ko">Mail en erreur</span>' : ''} ${p.changementAcademie ? '<span class="tag w">Changement d\'académie → ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''} ${p.autreAcademie ? '<span class="tag w">Encore inscrit à ' + esc(p.autreAcademie.academie) + '</span>' : ''} ${p.archive ? '<span class="tag ko">Archivée' + (p.archive === 'décès' ? ' (décès)' : '') + '</span>' : ''} ${p.situationNat ? '<span class="tag ko">National : ' + esc(p.situationNat) + '</span>' : ''} ${p.aJourNat ? '<span class="tag">À jour (national) : ' + esc(p.aJourNat) + '</span>' : ''} ${p.adresseInvalide ? '<span class="tag w">Adresse postale à vérifier</span>' : ''}</div></div>
       <div class="actions noprint" style="margin-left:auto;display:flex;flex-wrap:wrap;gap:.4rem">
         ${can('adh.modifier') ? `<button class="btn" onclick="Adh.edit('${p.id}')">Modifier</button>` : ''}
         ${p.email && can('com.envoyer') ? `<button class="btn sec" onclick="Comm.envoyerSelection(['${p.id}'],'mail')">✉ Mail</button>` : ''}
         ${tel && can('com.envoyer') ? `<button class="btn sec" onclick="Comm.envoyerSelection(['${p.id}'],'sms')">SMS</button><a class="btn sec" href="tel:${esc(phoneIntl(tel))}">☎ Appeler</a>` : ''}
         ${can('com.envoyer') && p.statut !== 'RETR' && p.categorie !== 'externe' && (p.categorie !== 'adherent' || ['ancien', 'retard'].includes(P.cotis(p))) ? `<button class="btn ok" onclick="Comm.envoyerSelection(['${p.id}'],null,'adhesion')">Proposer l'adhésion</button>` : ''}
-        ${can('adh.modifier') ? `<button class="btn sec" onclick="Adh.intervention('${p.id}')">+ Intervention</button><button class="btn sec" onclick="Adh.importMessage('${p.id}')">⇩ Archiver un message</button><button class="btn sec" onclick="Adh.menu('${p.id}')">Autres actions ▾</button>` : ''}
+        ${can('adh.modifier') ? `<button class="btn sec" onclick="Interv.nouvelle('${p.id}')">+ Intervention</button><button class="btn sec" onclick="Adh.importMessage('${p.id}')">⇩ Archiver un message</button><button class="btn sec" onclick="Adh.menu('${p.id}')">Autres actions ▾</button>` : ''}
       </div></div></div>${Valid.bandeau(p)}`;
     const tabs = [['id', 'Identité & affectation'], ['cotis', 'Adhésion & cotisations'], ['mand', `Mandats (${Mandats.de(p).length})`], ['hist', `Historique (${p.interventions.length + p.messages.length})`], ['mut', `Mutations (${(p.mutations || []).length})`], ['vote', 'Élections'], ['reu', 'Réunions'], ['nat', 'Fichier national']];
     if (!can('adh.historique')) tabs.splice(tabs.findIndex(t => t[0] === 'hist'), 1);
@@ -225,7 +225,7 @@ const Adh = {
   tab_id(p) {
     const kv = (l, v) => v ? `<div>${esc(l)}</div><div>${v}</div>` : '';
     return `<div class="grid g2"><div class="card"><h3 style="margin-top:0">Coordonnées</h3><div class="kv">
-      ${kv('Catégorie', esc(REF.categories[p.categorie]))}${kv('N° adhérent', esc(p.numAdherent))}${kv('Nom de naissance', esc(p.nomNaissance))}${kv('Date de naissance', fmtDate(p.dateNaissance))}
+      ${kv('Catégorie', esc(REF.categories[p.categorie]))}${kv('N° adhérent', esc(p.numAdherent))}${kv('Nom d\'usage', esc(p.nom))}${kv('Nom de famille', esc(p.nomNaissance))}${kv('Date de naissance', fmtDate(p.dateNaissance))}
       ${kv('Courriel', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.emailInvalide ? ` <span class="tag ko">en erreur depuis le ${fmtDate(p.emailInvalide.date)}</span>` : ''}` : '')}
       ${kv('Courriel académique', esc(p.emailPro))}${kv('Autres courriels', esc((p.emailsAutres || []).join(', ')))}${kv('Autres noms / prénoms', esc([...(p.nomsAutres || []), ...(p.prenomsAutres || [])].join(', ')))}${kv('Portable', p.telPortable ? `<a href="tel:${esc(phoneIntl(p.telPortable))}">${esc(p.telPortable)}</a>` : '')}${kv('Fixe', esc(p.telFixe))}
       ${kv('Adresse', esc([p.adresse, [p.cp, p.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')))}</div></div>
@@ -239,7 +239,7 @@ const Adh = {
   },
   tab_cotis(p) {
     const l = p.cotisations.slice().sort((a, b) => a.periode < b.periode ? 1 : -1);
-    return `<div class="card"><div class="kv">
+    return SuiviAdh.carte(p) + `<div class="card"><div class="kv">
       <div>Calendrier</div><div>${p.calendrier === 'civil' ? 'Civil : 1er janvier → 31 décembre (adhérent historique FO)' : 'Scolaire : 1er septembre → 31 août'}</div>
       <div>Période en cours</div><div>${P.periode(p.calendrier)}</div><div>Situation</div><div>${P.cotisTag(p)}</div>
       <div>Ancienneté</div><div>${esc(P.anciennete(p) || 'inconnue')}</div>
@@ -252,11 +252,10 @@ const Adh = {
   },
   tab_hist(p) {
     const items = [
-      ...p.interventions.map(i => ({ d: i.date, k: 'i', o: i })),
       ...p.messages.map(m => ({ d: m.date, k: 'm', o: m })),
       ...p.vote.contacts.map(c => ({ d: c.date, k: 'c', o: c }))
     ].sort((a, b) => (a.d || '') < (b.d || '') ? 1 : -1);
-    return `<div class="card"><div class="timeline">${items.map(it => {
+    return Interv.bloc(p) + `<div class="card"><h3 style="margin-top:0">Messages archivés et contacts</h3><div class="timeline">${items.map(it => {
       const o = it.o;
       if (it.k === 'i') return `<div class="it"><b>${fmtDate(o.date)} — ${esc(o.type || 'Intervention')}</b> <span class="tag">${esc((REF.canaux.find(c => c[0] === o.canal) || ['', o.canal || ''])[1])}</span> ${o.statut === 'en cours' ? '<span class="tag w">en cours</span>' : ''}<br>${o.objet ? '<b>' + esc(o.objet) + '</b><br>' : ''}<div class="msg">${esc(o.detail || '')}</div><span class="small mut">par ${esc(userName(o.auteur))}</span> ${can('adh.modifier') ? `<button class="btn sm ghost noprint" onclick="Adh.intervention('${p.id}','${o.id}')">Modifier</button><button class="btn sm ghost noprint" onclick="Adh.supprItem('${p.id}','interventions','${o.id}')">Supprimer</button>` : ''}</div>`;
       if (it.k === 'm') return `<div class="it ${o.canal === 'mail' ? 'mail' : o.canal === 'sms' ? 'sms' : o.canal === 'wa' ? 'wa' : ''}"><b>${fmtDT(o.date)} — ${esc({ mail: 'Mail', sms: 'SMS', wa: 'WhatsApp' }[o.canal] || o.canal)} ${o.sens === 'recu' ? 'reçu' : 'envoyé'}</b>${o.de ? ' <span class="mut small">de ' + esc(o.de) + '</span>' : ''}<br>${o.objet ? '<b>' + esc(o.objet) + '</b>' : ''}<div class="msg">${esc(o.contenu || '')}</div>${o.pj ? `<a class="small" href="${o.pj.data}" download="${esc(o.pj.nom)}">📎 ${esc(o.pj.nom)}</a>` : ''} ${can('adh.modifier') ? `<button class="btn sm ghost noprint" onclick="Adh.supprItem('${p.id}','messages','${o.id}')">Supprimer</button>` : ''}</div>`;
@@ -411,8 +410,8 @@ const Adh = {
     const html = `${etabList}<div class="frow">
       <div class="f"><label>Catégorie</label><select id="e_cat">${UI.opts(Object.entries(REF.categories), p.categorie)}</select></div>
       <div class="f"><label>Civilité</label><select id="e_civ">${UI.opts(['Mme', 'M.'], p.civilite, '—')}</select></div>
-      <div class="f"><label>Nom *</label><input id="e_nom" value="${esc(p.nom)}"></div><div class="f"><label>Prénom</label><input id="e_prenom" value="${esc(p.prenom)}"></div></div>
-      <div class="frow"><div class="f"><label>Nom de naissance</label><input id="e_nn" value="${esc(p.nomNaissance || '')}"></div><div class="f"><label>Date de naissance</label><input type="date" id="e_dn" value="${esc(p.dateNaissance || '')}"></div><div class="f"><label>N° adhérent</label><input id="e_num" value="${esc(p.numAdherent || '')}"></div></div>
+      <div class="f"><label>Nom d'usage *</label><input id="e_nom" value="${esc(p.nom)}"></div><div class="f"><label>Prénom</label><input id="e_prenom" value="${esc(p.prenom)}"></div></div>
+      <div class="frow"><div class="f"><label>Nom de famille (de naissance)</label><input id="e_nn" value="${esc(p.nomNaissance || '')}"></div><div class="f"><label>Date de naissance</label><input type="date" id="e_dn" value="${esc(p.dateNaissance || '')}"></div><div class="f"><label>N° adhérent</label><input id="e_num" value="${esc(p.numAdherent || '')}"></div></div>
       <h3>Contact</h3><div class="frow"><div class="f"><label>Courriel personnel</label><input id="e_mail" type="email" value="${esc(p.email || '')}"></div><div class="f"><label>Courriel académique</label><input id="e_mailpro" value="${esc(p.emailPro || '')}"></div><div class="f"><label>Portable</label><input id="e_tel" inputmode="tel" value="${esc(p.telPortable || '')}"></div><div class="f"><label>Fixe</label><input id="e_fixe" value="${esc(p.telFixe || '')}"></div></div>
       <div class="frow"><div class="f" style="grid-column:span 2"><label>Adresse</label><input id="e_adr" value="${esc(p.adresse || '')}"></div><div class="f"><label>Code postal</label><input id="e_cp" value="${esc(p.cp || '')}"></div><div class="f"><label>Ville</label><input id="e_ville" value="${esc(p.ville || '')}"></div></div>
       <h3>Situation</h3><div class="frow"><div class="f"><label>Statut / fonction</label><select id="e_st" onchange="document.getElementById('e_discw').style.display=(REF.statuts.find(s=>s[0]===this.value)||[0,0,1])[2]?'':'none'">${UI.opts(REF.statuts.map(s => [s[0], s[1]]), p.statut, '—')}</select></div>
@@ -467,18 +466,7 @@ const Adh = {
     if (p.affectations.length && !p.affectations.some(a => a.principal)) p.affectations[0].principal = true;
     if (p.emailInvalide && p.emailInvalide.email && p.email && p.email !== p.emailInvalide.email) p.emailInvalide = null; // adresse corrigée : n'est plus en erreur
   },
-  intervention(pid, iid) {
-    const p = P.get(pid); const it = iid ? p.interventions.find(x => x.id === iid) : { date: todayISO(), canal: 'tel', statut: 'terminée' };
-    UI.modal(iid ? 'Modifier l\'intervention' : 'Nouvelle intervention', `<div class="frow"><div class="f"><label>Date</label><input type="date" id="i_d" value="${esc(it.date)}"></div><div class="f"><label>Type</label><select id="i_t">${UI.opts(REF.typesIntervention, it.type)}</select></div><div class="f"><label>Canal</label><select id="i_c">${UI.opts(REF.canaux, it.canal)}</select></div><div class="f"><label>Suivi</label><select id="i_s">${UI.opts(['terminée', 'en cours'], it.statut)}</select></div></div>
-      <div class="f"><label>Objet</label><input id="i_o" value="${esc(it.objet || '')}"></div><div class="f"><label>Détail / suite donnée</label><textarea id="i_x" style="min-height:160px">${esc(it.detail || '')}</textarea></div>`,
-      [{ label: 'Annuler' }, {
-        label: 'Enregistrer', onClick: m => {
-          Object.assign(it, { date: m.querySelector('#i_d').value, type: m.querySelector('#i_t').value, canal: m.querySelector('#i_c').value, statut: m.querySelector('#i_s').value, objet: m.querySelector('#i_o').value, detail: m.querySelector('#i_x').value });
-          if (!iid) { it.id = uid(); it.auteur = ME.id; p.interventions.push(it); }
-          P.touch(p); log('Intervention', P.full(p) + ' — ' + it.type); Adh.tab = 'hist'; App.route();
-        }
-      }], { wide: true });
-  },
+  intervention(pid, iid) { return iid ? Interv.modifier(pid, iid) : Interv.nouvelle(pid); },
 
   /* ---------- Archivage de messages (mail, SMS, WhatsApp) ---------- */
   importMessage(pid) {
