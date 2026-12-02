@@ -137,7 +137,7 @@ const Adh = {
       <div class="toolbar" id="adhchips" style="gap:.4rem;flex-wrap:wrap">${Adh.chipsFonction()}
       </div>
       <div class="toolbar"><span id="selinfo" class="small mut"></span>
-        ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Adh.selIds())">✉ Mail / SMS type</button>` : ''}
+        ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Adh.selIds())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.repartir') ? `<button class="btn sm sec" onclick="Adh.bulkMilitant()">⚑ Attribuer un militant</button>` : ''}
         ${can('adh.modifier') ? `<button class="btn sm sec" onclick="Adh.bulkCategorie()">Changer de catégorie</button><button class="btn sm sec" onclick="Adh.bulkStatut()">Statut / classe / échelon</button>` : ''}
         ${can('adh.cotis') ? `<button class="btn sm sec" onclick="Cotis.bulkPaye(Adh.selIds())">€ Cotisation payée</button>` : ''}

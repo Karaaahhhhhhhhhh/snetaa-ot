@@ -61,7 +61,7 @@ const Votants = {
         <select onchange="Votants.setF('contact',this.value)">${UI.opts([['oui', 'Déjà contactés'], ['non', 'Jamais contactés']], f.contact, 'Contactés ou non')}</select>
         <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté'], ['non', 'N\'a pas (encore) voté']], f.vote, 'Vote : tous')}</select>
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
-        ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button>` : ''}
+        ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.modifier') ? `<button class="btn sm sec" onclick="Votants.bulkIntention()">Intention de vote</button>` : ''}
         ${can('vot.repartir') ? `<button class="btn sm sec" onclick="UI.sel.size||Votants.ids().forEach(id=>UI.sel.add(id));Adh.bulkMilitant()">⚑ Attribuer un militant</button>` : ''}
       </div></div><div id="votlist"></div>`;
