@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°67** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°68** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°68** : DSDEN 45 corrigée d'après le PDF officiel (docs/organigramme_DSDEN45_2026-2027.pdf, lien dans l'onglet DSDEN) — plus aucun « ? à vérifier » ; `version: 2` dans ORGAS_DSDEN_2026 → integrerOrgas supprime les lignes de l'ancienne version (même cat + source) puis réintègre (drapeau `orga_DSDEN45_v2`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
