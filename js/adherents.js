@@ -465,6 +465,7 @@ const Adh = {
     if (p.emailInvalide && p.emailInvalide.email !== p.email) p.emailInvalide = null;
     p.affectations = $$('.affrow', m).map(r => ({ uai: normUAI(r.querySelector('.a_uai').value), nom: r.querySelector('.a_nom').value.trim(), ville: r.querySelector('.a_ville').value.trim().toUpperCase(), quotite: r.querySelector('.a_q').value.trim(), principal: r.querySelector('.a_pr').checked })).filter(a => a.uai || a.nom);
     if (p.affectations.length && !p.affectations.some(a => a.principal)) p.affectations[0].principal = true;
+    if (p.emailInvalide && p.emailInvalide.email && p.email && p.email !== p.emailInvalide.email) p.emailInvalide = null; // adresse corrigée : n'est plus en erreur
   },
   intervention(pid, iid) {
     const p = P.get(pid); const it = iid ? p.interventions.find(x => x.id === iid) : { date: todayISO(), canal: 'tel', statut: 'terminée' };
