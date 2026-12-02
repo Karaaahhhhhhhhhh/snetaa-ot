@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°69** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°70** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°70** : import national → colonnes « Nom de famille / patronymique / naissance / JF » reconnues pour `nomNaissance` (avant, « Nom de famille » tombait sur `nom` par inclusion), « nom d'usage / marital / épouse » pour `nom` ; à la mise à jour, l'ancien nom passe dans `nomsAutres` (recherche + rapprochement des fiches à l'import par nom d'usage, de famille ou ancien nom).
 
 - **n°69** (js/suivi.js) : nom d'usage (`nom`) / nom de famille (`nomNaissance`) ; `p.suiviAdhesion` {etat futur|encours, depuis, derniere, relances[], note} → relance à 14 j sans cotisation de la période ni relance notée (SuiviAdh, page #/adhesions-attente, alerte + tuile accueil, puce « ⏳ Adhésions en attente », modèles relance-adh-encours / sms-relance-adh), clôture auto à la cotisation (P.touch + migrate, passe en adhérent) ; interventions en plusieurs étapes `i.etapes[{date, quoi, texte, pieces[image|mail|fichier]}]`, statut en cours/clôturée (ancien « terminée » = clôturée, ancien `detail` affiché en étape), page #/interventions ; Pieces (images réduites 1600 px JPEG, coller Ctrl+V, .eml, copie de mail collée, fichiers ≤ 3 Mo) ; Dictee (Web Speech fr-FR, bouton 🎤 sur toutes les textareas et inputs .dictable, ponctuation dictée).
 

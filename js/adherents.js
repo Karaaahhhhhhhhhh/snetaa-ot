@@ -12,7 +12,7 @@ function openLink(url) { url = lienSur(url); if (url === '#') return UI.toast('L
 const Adh = {
   /* Champs transmis au national (comparaison avec le fichier importé) */
   FIELDS: [
-    ['numAdherent', 'N° adhérent'], ['civilite', 'Civilité'], ['nom', 'Nom'], ['prenom', 'Prénom'], ['nomNaissance', 'Nom de naissance'], ['dateNaissance', 'Date de naissance'],
+    ['numAdherent', 'N° adhérent'], ['civilite', 'Civilité'], ['nom', 'Nom d\'usage'], ['prenom', 'Prénom'], ['nomNaissance', 'Nom de famille'], ['dateNaissance', 'Date de naissance'],
     ['email', 'Courriel'], ['emailPro', 'Courriel académique'], ['telPortable', 'Téléphone portable'], ['telFixe', 'Téléphone fixe'],
     ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['statut', 'Statut / corps'], ['discipline', 'Code discipline'], ['classe', 'Classe / grade'], ['echelon', 'Échelon'], ['indice', 'Indice majoré'], ['datePromo', 'Date d\'accès à l\'échelon'],
     ['etabUAI', 'UAI établissement'], ['etabNom', 'Établissement'], ['academie', 'Académie'], ['datePremiereAdhesion', 'Date de première adhésion'], ['calendrier', 'Calendrier d\'adhésion']
@@ -106,7 +106,7 @@ const Adh = {
       if (f.flag === 'corps' && !p.changementCorps) return false;
       if (f.flag === 'civil' && p.calendrier !== 'civil') return false;
       if (f.flag === 'diff' && !Adh.aSignaler(p)) return false;
-      if (q && !norm([p.nom, p.prenom, p.nomNaissance, p.email, p.telPortable, p.ville, P.etabs(p), p.discipline, discLabel(p.discipline), p.numAdherent].join(' ')).includes(q)) return false;
+      if (q && !norm([p.nom, p.prenom, p.nomNaissance, (p.nomsAutres || []).join(' '), p.email, p.telPortable, p.ville, P.etabs(p), p.discipline, discLabel(p.discipline), p.numAdherent].join(' ')).includes(q)) return false;
       return true;
     });
     const s = f.sort;
@@ -652,7 +652,7 @@ App.routes.national = () => National.page();
 
 /* ---------- Demande de mise à jour par l'adhérent ---------- */
 const MajAdh = {
-  CHAMPS: [['classe', 'Classe (normale, hors classe, exceptionnelle)'], ['echelon', 'Échelon'], ['indice', 'Indice majoré (bulletin de salaire)'], ['nom', 'Nom'], ['prenom', 'Prénom'], ['nomNaissance', 'Nom de naissance'], ['dateNaissance', 'Date de naissance'], ['email', 'Courriel personnel'], ['telPortable', 'Téléphone portable'], ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['statut', 'Statut'], ['discipline', 'Discipline'], ['etab', 'Établissement d\'affectation'], ['etab2', 'Autre établissement (si service partagé)']],
+  CHAMPS: [['classe', 'Classe (normale, hors classe, exceptionnelle)'], ['echelon', 'Échelon'], ['indice', 'Indice majoré (bulletin de salaire)'], ['nom', 'Nom d\'usage'], ['prenom', 'Prénom'], ['nomNaissance', 'Nom de famille'], ['dateNaissance', 'Date de naissance'], ['email', 'Courriel personnel'], ['telPortable', 'Téléphone portable'], ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['statut', 'Statut'], ['discipline', 'Discipline'], ['etab', 'Établissement d\'affectation'], ['etab2', 'Autre établissement (si service partagé)']],
   valeur(p, f) {
     if (f === 'dateNaissance') return fmtDate(p.dateNaissance);
     if (f === 'statut') return STATUT(p.statut)[1];

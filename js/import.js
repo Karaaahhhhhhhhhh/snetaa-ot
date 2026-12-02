@@ -90,9 +90,9 @@ const Import = {
   FIELDS: [
     ['numAdherent', 'N° adhérent', ['num', 'n adherent', 'numero adherent', 'num adherent', 'no adherent', 'n° adherent', 'matricule', 'code adherent', 'id adherent', 'identifiant']],
     ['civilite', 'Civilité', ['civil', 'civilite', 'titre', 'sexe', 'genre']],
-    ['nom', 'Nom (d\'usage)', ['nom', 'nom usage', 'nom d usage', 'nom usuel', 'nom marital']],
+    ['nom', 'Nom d\'usage', ['nom', 'nom usage', 'nomusage', 'nom d usage', 'nom usuel', 'nom marital', 'nom d epouse', 'nom epouse']],
     ['prenom', 'Prénom', ['prenom', 'prenoms']],
-    ['nomNaissance', 'Nom de naissance', ['nom jeune fille', 'nom de naissance', 'nom naissance', 'nom patronymique', 'nom de jeune fille']],
+    ['nomNaissance', 'Nom de famille (de naissance)', ['nom de famille', 'nom famille', 'nomfamille', 'nom jeune fille', 'nom de naissance', 'nom naissance', 'nomnaissance', 'nom patronymique', 'nompatronymique', 'patronyme', 'nom de jeune fille', 'nomjf', 'nom jf']],
     ['dateNaissance', 'Date de naissance', ['date de naissance', 'date naissance', 'ne le', 'nee le', 'naissance', 'ddn', 'date naiss']],
     ['email', 'Courriel personnel', ['email', 'e mail', 'mail', 'courriel', 'adresse mail', 'adresse electronique', 'mail perso', 'courriel personnel', 'adresse email']],
     ['emailPro', 'Courriel académique', ['mail academique', 'courriel academique', 'mail pro', 'email pro', 'adresse academique', 'courriel professionnel']],
@@ -228,7 +228,7 @@ const Import = {
     D.personnes.forEach(p => {
       if (p.numAdherent) byNum[String(p.numAdherent).trim()] = p;
       byKey[P.key(p)] = p; const k = P.keyLoose(p); (byLoose[k] = byLoose[k] || []).push(p);
-      if (p.nomNaissance) { const k2 = norm(p.nomNaissance) + '|' + norm(p.prenom); (byLoose[k2] = byLoose[k2] || []).push(p); }
+      [p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean).forEach(n => { const k2 = norm(n) + '|' + norm(p.prenom); if (!(byLoose[k2] || []).includes(p)) (byLoose[k2] = byLoose[k2] || []).push(p); });
     });
     return o => {
       if (o.numAdherent && byNum[o.numAdherent]) return [byNum[o.numAdherent], 'n° adhérent'];
@@ -323,6 +323,7 @@ const Import = {
     // fiches existantes
     [...r.maj, ...r.conflits].forEach(c => {
       const p = P.get(c.pid); if (!c.on) return;
+      if ((c.f === 'nom' || c.f === 'nomNaissance') && c.local && !Adh.same(c.local, c.imp)) p.nomsAutres = Array.from(new Set([...(p.nomsAutres || []), String(c.local).toUpperCase()])); // l'ancien nom reste trouvable
       Import.setVal(p, c.f, c.imp); delete p.localEdits[c.f]; delete p.signale[c.f];
       if (c.f === 'email' && p.emailInvalide && p.emailInvalide.email !== c.imp) p.emailInvalide = null;
     });

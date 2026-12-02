@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°69';
+const APP_VERSION = '2026-12-02 n°70';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -656,7 +656,7 @@ const UI = {
   globalSearch(q) {
     const box = $('#gresults'); q = norm(q);
     if (q.length < 2) { box.classList.add('hidden'); return; }
-    const res = P.visibles().filter(p => norm(P.full(p) + ' ' + (p.nomNaissance || '') + ' ' + (p.email || '') + ' ' + P.etab(p)).includes(q)).slice(0, 25);
+    const res = P.visibles().filter(p => norm(P.full(p) + ' ' + (p.nomNaissance || '') + ' ' + (p.nomsAutres || []).join(' ') + ' ' + (p.email || '') + ' ' + P.etab(p)).includes(q)).slice(0, 25);
     box.innerHTML = res.length ? res.map(p => `<div onclick="UI.goFiche('${p.id}')"><b>${esc(P.full(p))}</b> ${P.cotisTag(p)}<br><span class="small mut">${esc(STATUT(p.statut)[1])} · ${esc(P.etab(p))}</span></div>`).join('') : '<div class="mut">Aucun résultat</div>';
     box.classList.remove('hidden');
   },
