@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°51** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°52** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 Ce fichier sert à reprendre le travail dans une nouvelle conversation sans relire l'historique.
 
 ## Architecture
@@ -20,6 +20,7 @@ Ce fichier sert à reprendre le travail dans une nouvelle conversation sans reli
 - v48 : catégorie de publications « Défends tes droits » ; fiches livrées avec l'application dans `droits/` et déclarées dans `Pubs.INTEGREES` (ajoutées d'office sur chaque appareil). Fiche n° 1 : PFMP (01/12/2026).
 - v49-v50 : `majPonctuelles()` (core.js, à la connexion de l'administrateur, une fois par appareil via `D.meta.majFaites`) : mandat S2 du 41 ajouté à la fiche EXISTANTE de Valérie GUILLERM (déjà adhérente et trésorière ; recherche souple, jamais de création ; v50 supprime le doublon éventuellement créé par la v49). Fiche DTD n° 1 définitive.
 - v51 : catégorie « Élections professionnelles » ; listes et professions de foi FNEC FP-FO 2026 (CSA académique, CAPA des professeurs) dans `elections/`, déclarées dans `Pubs.INTEGREES`, et rappelées en tête du cahier de votants (`Votants.docsFO`).
+- v52 : `Mails` (core.js) : adresses académiques (@ac-…fr) vs personnelles ; filtre du cahier de votants ; envoi de mails limité par défaut aux adresses personnelles (`Comm.adr`). Modèles `sms-v26-*` / `mail-v26-guide` (ajoutés d'office), variable {lien_vote} = `LIEN_GUIDE_VOTE` → page publique `voter.html` (guide de vote FNEC FP-FO) + PDF `elections/Guide_vote_FNEC_FP-FO_2026.pdf`.
 - `js/contacts.js` (v43) : « Contacts utiles » (menu Vie syndicale) — annuaire rectorat, DSDEN, inspection, chefs d'établissement, UD/UL FO, syndicats FNEC FP-FO. Données dans `D.contacts` (jamais dans le code : import CSV/VCF/Excel par l'administrateur, fichier `annuaire_academie_orleans_tours.csv`). Chaque fiche : source, **validité** (texte → date approchée `Contacts.dateDe`), état récente / à revoir / ancienne (6 et 18 mois), vérification (`verifieLe/verifiePar`), modification (`majLe/majPar`, `histo`). Un réimport ne remplace jamais une fiche modifiée ou créée dans l'application. Droits `ann.voir / ann.modifier / ann.importer` ; les modifications des membres sont des propositions (`D.contactsProp`) envoyées avec le retour et validées par l'administrateur (onglet « Propositions à valider », badge dans le menu). Courriels prénom.nom seulement en champ « présumé ».
 - `js/videos.js` + `js/data-medias.js` : vidéos FNEC FP-FO, SNETAA-FO, podcasts « La Revue de presse des PLP ».
 - `docs/Mode_emploi_frais_convocations.pdf` : mode d'emploi infographique pour les collègues.

@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°51';
+const APP_VERSION = '2026-12-02 n°52';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -310,7 +310,7 @@ function migrate() {
   for (const k of Object.keys(def.meta)) if (D.meta[k] === undefined) D.meta[k] = def.meta[k];
   for (const k of Object.keys(def.treso)) if (D.treso[k] === undefined) D.treso[k] = def.treso[k];
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
-  if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if (['adhesion', 'sms-adhesion'].includes(m.id) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
+  if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   if (!D.publications) D.publications = [];
   if (!D.meta.pubSeed) { D.meta.pubSeed = 1; D.publications.push({ id: uid(), titre: 'AP n° 631 — Spécial mutations 2027', categorie: 'Publication nationale', date: '2026-11-01', url: 'https://www.snetaa.org/wp-content/uploads/2026/11/AP_N631_MUT27_WEB.pdf', epingle: false, actif: true }); }
   if (!D.treso.categories.length && (typeof Treso !== "undefined" && Treso)) D.treso.categories = Treso.defaultCategories();
@@ -353,6 +353,16 @@ function majPonctuelles() {
   }
   M.s2_41_2026 = todayISO(); save();
 }
+
+/* ---------- Adresses électroniques : académiques / personnelles ----------
+   Pendant les élections, la propagande syndicale ne peut pas être envoyée sur l'adresse professionnelle (ac-xxx.fr). */
+const Mails = {
+  acad(m) { return /@(ac-[a-z0-9-]+\.fr|education\.gouv\.fr|ac-[a-z0-9-]+\.education\.fr)\s*$/i.test(String(m || '').trim()); },
+  toutes(p) { return Array.from(new Set([p.email, p.emailPro, ...String(p.emailsAutres || '').split(/[;,\s]+/)].join(' ').split(/[;,\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x)))); },
+  perso(p) { return Mails.toutes(p).find(m => !Mails.acad(m)) || ''; },
+  type(p) { const l = Mails.toutes(p); return !l.length ? 'aucun' : l.some(m => !Mails.acad(m)) ? 'perso' : 'acad'; }
+};
+const LIEN_GUIDE_VOTE = 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/voter.html';
 
 /* ---------- Sections d'enseignement professionnel (SEP) ----------
    Une SEP fait partie du lycée qui l'abrite (même équipe de direction) :

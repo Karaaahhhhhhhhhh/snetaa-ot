@@ -19,6 +19,7 @@ const Votants = {
       if (f.mil === '_none' ? p.militant : (f.mil && p.militant !== f.mil)) return false;
       if (f.etab && !P.uais(p).includes(f.etab) && P.etab(p) !== f.etab) return false;
       if (f.dep && P.dep(p) !== f.dep) return false;
+      if (f.mail && Mails.type(p) !== f.mail) return false;
       if (f.contact === 'oui' && !p.vote.contacts.length) return false;
       if (f.contact === 'non' && p.vote.contacts.length) return false;
       if (f.vote === 'oui' && !p.vote.aVote) return false;
@@ -52,6 +53,7 @@ const Votants = {
       <div class="card noprint"><div class="toolbar">
         <input type="search" placeholder="Rechercher…" value="${esc(f.q)}" oninput="Votants.f.q=this.value;Votants.renderDeb()" style="flex:1;min-width:200px">
         <select onchange="Votants.setF('cat',this.value)">${UI.opts([['ajour', 'Adhérents à jour'], ['nonajour', 'Adhérents non à jour / anciens'], ['sympathisant', 'Sympathisants'], ['contact', 'Contacts']], f.cat, 'Tout le monde')}</select>
+        <select onchange="Votants.setF('mail',this.value)" title="Pendant les élections, pas d'envoi sur l'adresse académique">${UI.opts([['perso', 'Avec adresse mail personnelle'], ['acad', 'Adresse académique seulement'], ['aucun', 'Sans adresse mail']], f.mail || '', 'Toutes adresses mail')}</select>
         <select onchange="Votants.setF('int',this.value)">${UI.opts(REF.intentions.filter(i => i[0]).map(i => [i[0], i[1]]), f.int, 'Toutes intentions')}<option value="_vide" ${f.int === '_vide' ? 'selected' : ''}>Non renseignée</option></select>
         <select onchange="Votants.setF('etab',this.value)" style="max-width:240px">${UI.opts(Votants.etabOptions(), f.etab, 'Tous établissements')}</select>
         <select onchange="Votants.setF('dep',this.value)">${UI.opts(Object.entries(REF.departements).map(([k, v]) => [k, k + ' ' + v]), f.dep, 'Tous dép.')}</select>
