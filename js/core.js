@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°64';
+const APP_VERSION = '2026-12-02 n°65';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -341,7 +341,25 @@ function migrate() {
   SEP.calculer();
 }
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
+/* déc. 2026 : un SMS est parti avec une mauvaise adresse du portail des élections → on prépare le correctif pour ses destinataires */
+function majCorrectifPortail() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.correctifPortail) return;
+  const vieux = /education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|portail\/identification-portail-electeur/;
+  const sms = new Set(), mail = new Set();
+  D.personnes.forEach(p => (p.messages || []).forEach(m => { if (m.sens === 'envoye' && (vieux.test(m.contenu || '') || /un service \(tutoiement\)/.test(m.objet || ''))) (m.canal === 'sms' ? sms : mail).add(p.id); }));
+  (D.envoisPrep || []).forEach(l => { if (l.modele === 'sms-v26-service') l.items.forEach(i => { if (i.envoye) sms.add(i.pid); }); });
+  (D.envoisANoter || []).forEach(e => { if (e.modele === 'sms-v26-service') e.ids.forEach(id => (e.canal === 'sms' ? sms : mail).add(id)); });
+  M.correctifPortail = todayISO();
+  const ps = Array.from(sms).map(P.get).filter(p => p && (p.telPortable || isMobile(p.telFixe))), pm = Array.from(mail).map(P.get).filter(Boolean);
+  const mo = D.modeles.find(m => m.id === 'sms-v26-correctif');
+  if (ps.length && mo && typeof SmsPrep !== 'undefined') SmsPrep.lots().unshift({ id: uid(), nom: 'CORRECTIF lien du portail – ' + fmtDate(todayISO()), modele: mo.id, cat: 'elections', cree: nowISO(), par: ME.id, items: ps.map(p => SmsPrep.item(p, mo)) });
+  if (pm.length) (D.envoisANoter = D.envoisANoter || []).unshift({ id: uid(), cle: '', date: nowISO(), canal: 'mail', modele: 'mail-v26-correctif', nom: 'CORRECTIF lien du portail (mail à envoyer)', ids: pm.map(p => p.id), pubs: [], mode: 'à envoyer : « Voir la liste » puis « Renvoyer à cette liste »', note: '' });
+  save(); UI.renderNav();
+  if (ps.length || pm.length) UI.toast('Correctif du lien préparé : ' + (ps.length ? ps.length + ' SMS (Communication → SMS préparés)' : '') + (ps.length && pm.length ? ' et ' : '') + (pm.length ? pm.length + ' mail(s) (Mails & SMS types → Envois préparés)' : ''), 'g');
+  else UI.toast('Correctif du lien : aucun destinataire de l\'ancien lien trouvé sur cet appareil.', 'r');
+}
 function majPonctuelles() {
+  if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
   const M = D.meta.majFaites = D.meta.majFaites || {};
   if (!ME || ME.role !== 'admin' || D.meta.demo) return;
   /* déc. 2026 : Valérie GUILLERM (déjà adhérente et trésorière), candidate unique à l'élection du S2 du Loir-et-Cher.
