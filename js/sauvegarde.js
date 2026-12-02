@@ -26,7 +26,11 @@ const Sauv = {
   async modifsLocales() { const s = Sauv.sync(); return s ? (await Sauv.empreinte()) !== s.h : null; },
   async verifierAuDemarrage() {
     try {
-      if (!Sauv.dbxEtat().connecte || !can('adm.sauvegarde')) return;
+      if (!can('adm.sauvegarde')) return;
+      if (!Sauv.dbxEtat().connecte) { // appareil jamais relié à Dropbox alors que des sauvegardes y sont faites : on le signale
+        if ((D.meta.backups || []).some(b => /dropbox/i.test(b.dest || ''))) UI.toast('Cet appareil n\'est pas connecté à Dropbox : menu Sauvegarde → « Connecter mon Dropbox » pour récupérer les sauvegardes faites ailleurs.', 'r');
+        return;
+      }
       const d = await Sauv.derniereDistante(); if (!Sauv.plusRecente(d)) return;
       const loc = await Sauv.modifsLocales(), app = Sauv.appareilDe(d.name);
       const r = await UI.modal('Sauvegarde plus récente sur Dropbox', `<p>Une sauvegarde plus récente que les données de cet appareil existe sur Dropbox :</p>
