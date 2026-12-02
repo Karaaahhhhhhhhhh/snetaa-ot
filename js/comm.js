@@ -130,7 +130,8 @@ const Comm = {
     const ed = can('com.modeles'), f = Comm.f, cats = Comm.cats();
     const nb = c => D.modeles.filter(m => (m.cat || 'general') === c && (!f.canal || m.canal === f.canal)).length;
     $('#main').innerHTML = `<div class="pagehead"><div><h1>Mails & SMS types</h1><div class="mut small">${plural(D.modeles.length, 'modèle')} · pour envoyer : sélectionne des personnes dans le <a href="#/votants">cahier de votants</a>, le <a href="#/adherents">fichier adhérents</a> ou <a href="#/emargement">Qui a voté ?</a>, puis « Mail / SMS type ».</div></div>
-      <div class="actions">${can('com.envoyer') ? `<button class="btn" onclick="Dest.ouvrir()">👥 Choisir les destinataires</button> ` : ''}${ed ? `<button class="btn sec" onclick="Comm.edit()">+ Nouveau modèle</button> <button class="btn sec" onclick="Comm.importer()">⇪ Importer</button> <button class="btn sec" onclick="Comm.exporter(Comm.filtres().map(m=>m.id))" title="Exporte les modèles affichés">⇩ Exporter</button>` : ''}</div></div>
+      <div class="actions">${can('com.envoyer') ? `<button class="btn" onclick="Dest.ouvrir()">👥 Choisir les destinataires</button> <button class="btn sec" onclick="Comm.noterCSV()" title="À partir du fichier CSV utilisé pour le publipostage">✓ Noter un envoi (fichier CSV)</button> ` : ''}${ed ? `<button class="btn sec" onclick="Comm.edit()">+ Nouveau modèle</button> <button class="btn sec" onclick="Comm.importer()">⇪ Importer</button> <button class="btn sec" onclick="Comm.exporter(Comm.filtres().map(m=>m.id))" title="Exporte les modèles affichés">⇩ Exporter</button>` : ''}</div></div>
+      ${can('com.envoyer') ? Comm.blocANoter() : ''}
       <div class="card mo-bar">
         <div class="f" style="margin:0"><label>Rubrique</label><select id="mo_fcat" onchange="Comm.setF('cat',this.value)"><option value="">Toutes les rubriques</option>${Object.entries(cats).map(([c, l]) => `<option value="${c}" ${f.cat === c ? 'selected' : ''}>${esc(l)} (${nb(c)})</option>`).join('')}</select></div>
         <div class="f" style="margin:0"><label>Type</label><div class="pill-select" id="mo_fcanal">${[['', 'Tous'], ['mail', '✉ Mails'], ['sms', '📱 SMS']].map(([v, l]) => `<button type="button" class="${(f.canal || '') === v ? 'on' : ''}" onclick="Comm.setF('canal','${v}');$$('#mo_fcanal button').forEach(b=>b.classList.toggle('on',b===this));Comm.majCompteurs()">${l}</button>`).join('')}</div></div>
@@ -267,18 +268,74 @@ Bonjour {prenom},
     return mailto(Comm.adr(p), Comm.remplir(mo.objet, p), Comm.corps(p));
   },
   unParUn() {
+    Comm.memoriser('un par un');
     const l = Comm.st.cible;
     UI.modal('Envoi un par un', `<div class="tablewrap" style="max-height:60vh"><table><tbody>${l.map((p, i) => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(Comm.st.canal === 'sms' ? (p.telPortable || p.telFixe) : Comm.adr(p))}</div></td><td class="right"><a class="btn sm" href="${esc(Comm.lien(p))}" target="_blank" rel="noopener" onclick="Comm.noter(['${p.id}']);this.textContent='✓ envoyé';this.classList.add('ok')">${Comm.st.canal === 'sms' ? 'SMS' : 'Mail'}</a></td></tr>`).join('')}</tbody></table></div>`, [{ label: 'Fermer' }], { wide: true });
   },
   csv() {
+    Comm.memoriser('publipostage CSV');
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {};
     exportCSV((Comm.st.canal === 'sms' ? 'sms_' : 'publipostage_') + todayISO() + '.csv', Comm.st.cible.map(p => Comm.st.canal === 'sms' ? { Telephone: phoneIntl(p.telPortable || p.telFixe), Prenom: p.prenom, Nom: p.nom, Texte: Comm.corps(p) } : { Email: Comm.adr(p), Prenom: p.prenom, Nom: p.nom, Objet: Comm.remplir(mo.objet, p), Texte: Comm.corps(p) }), ',');
   },
   cci() {
+    Comm.memoriser('copie cachée');
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {}; const l = Comm.st.cible.map(p => Comm.adr(p));
     const neutre = t => Comm.remplir(t, null).replace(/Bonjour\s*,/g, 'Bonjour,').replace(/\{\w+\}/g, '');
     const lots = []; for (let i = 0; i < l.length; i += 50) lots.push(l.slice(i, i + 50));
     UI.modal('Envoi groupé (copie cachée)', `<p class="small">Le mail est adressé à toi-même (${esc(D.meta.syndicat.mail)}) avec les destinataires en copie cachée.</p>${lots.map((lot, i) => `<p><a class="btn sm" target="_blank" rel="noopener" href="${esc(mailto(D.meta.syndicat.mail, neutre(mo.objet), neutre(Comm.corps(null)), '', lot.join(',')))}">Lot ${i + 1} (${lot.length} adresses)</a> <button class="btn sm sec" onclick="copyText(${JSON.stringify(lot.join(', ')).replace(/"/g, '&quot;')})">Copier les adresses</button></p>`).join('')}`, [{ label: 'Fermer' }]);
+  },
+  /* ---------- envois préparés à confirmer : on retrouve la liste exacte des destinataires ---------- */
+  aNoter() { return (D.envoisANoter = D.envoisANoter || []); },
+  memoriser(mode) {
+    const st = Comm.st, mo = D.modeles.find(m => m.id === st.mo) || {}, ids = (st.cible || []).map(p => p.id); if (!ids.length) return;
+    const l = Comm.aNoter(), cle = st.canal + '|' + (mo.id || '') + '|' + ids.slice().sort().join(',');
+    const ex = l.find(e => !e.note && e.cle === cle);
+    if (ex) { ex.date = nowISO(); ex.mode = mode; } else l.unshift({ id: uid(), cle, date: nowISO(), canal: st.canal, modele: mo.id || '', nom: mo.nom || '', ids, pubs: (st.pubs || []).slice(), mode, note: '' });
+    if (l.length > 40) l.length = 40; save();
+  },
+  noterLot(id) {
+    const e = Comm.aNoter().find(x => x.id === id); if (!e) return;
+    const ids = e.ids.filter(i => P.get(i));
+    Comm.st = { ps: [], canal: e.canal, mo: e.modele, pubs: e.pubs || [], exclAcad: true };
+    Comm.noter(ids); e.note = nowISO(); save();
+    UI.toast('Envoi noté dans ' + plural(ids.length, 'fiche'), 'g'); App.route();
+  },
+  retirerLot(id) { D.envoisANoter = Comm.aNoter().filter(e => e.id !== id); save(); App.route(); },
+  voirLot(id) {
+    const e = Comm.aNoter().find(x => x.id === id); if (!e) return; const ps = e.ids.map(P.get).filter(Boolean);
+    UI.modal(e.nom || 'Envoi', `<p class="small">${e.canal === 'sms' ? 'SMS' : 'Mail'} préparé le ${fmtDT(e.date)} (${esc(e.mode)}) pour ${plural(ps.length, 'personne')} :</p><div style="max-height:55vh;overflow:auto">${ps.map(p => `<div class="small" style="padding:.15rem 0;border-bottom:1px solid #eee"><b>${esc(P.full(p))}</b> <span class="mut">${esc(e.canal === 'sms' ? (p.telPortable || p.telFixe || '') : Mails.perso(p) || p.email || '')}</span></div>`).join('')}</div>`,
+      [{ label: 'Fermer' }, ...(e.note ? [] : [{ label: '✓ Noter comme envoyé', onClick: () => { Comm.noterLot(id); } }]), { label: 'Renvoyer à cette liste', onClick: () => { setTimeout(() => Comm.envoyerSelection(ps.map(p => p.id), e.canal, e.modele), 50); } }]);
+  },
+  blocANoter() {
+    const l = Comm.aNoter().filter(e => !e.note), faits = Comm.aNoter().filter(e => e.note).slice(0, 5);
+    if (!l.length && !faits.length) return '';
+    return `<div class="card" style="border-left:4px solid #E86800"><h3 style="margin-top:0">📋 Envois préparés ${l.length ? `<span class="tag w">${l.length} à confirmer</span>` : ''}</h3>
+      ${l.length ? '<p class="small mut" style="margin-top:-.3rem">La liste exacte des destinataires est gardée. Une fois les mails ou SMS réellement partis, clique « Noter comme envoyé ».</p>' : ''}
+      ${[...l, ...faits].map(e => `<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;padding:.35rem 0;border-top:1px solid #eee"><div style="flex:1 1 220px;min-width:0"><b>${e.canal === 'sms' ? '📱' : '✉'} ${esc(e.nom || 'Message libre')}</b><div class="small mut">${fmtDT(e.date)} · ${plural(e.ids.length, 'personne')} · ${esc(e.mode)}${e.note ? ' · ✓ noté le ' + fmtDT(e.note) : ''}</div></div>
+        <button class="btn sm ghost" onclick="Comm.voirLot('${e.id}')">Voir la liste</button>${e.note ? '' : ` <button class="btn sm" onclick="Comm.noterLot('${e.id}')">✓ Noter comme envoyé</button> <button class="btn sm ghost" title="Retirer sans noter" onclick="Comm.retirerLot('${e.id}')">✕</button>`}</div>`).join('')}</div>`;
+  },
+  /* noter un envoi à partir du fichier CSV de publipostage déjà utilisé */
+  async noterCSV() {
+    const f = await pickFile('.csv,.txt'); if (!f) return;
+    let rows; try { const sh = await readSheetFile(f); rows = sh[Object.keys(sh)[0]] || []; } catch (e) { return UI.toast('Fichier illisible', 'r'); }
+    const h = (rows[0] || []).map(x => norm(String(x))), ie = h.indexOf('email'), it = h.indexOf('telephone'), io = h.indexOf('objet');
+    if (ie < 0 && it < 0) return UI.toast('Colonne « Email » ou « Telephone » introuvable', 'r');
+    const canal = ie >= 0 ? 'mail' : 'sms', vis = P.visibles(), ok = new Set(), ko = [];
+    const tel = v => String(v || '').replace(/\D/g, '').replace(/^33/, '0').slice(-9);
+    rows.slice(1).forEach(r => {
+      const v = String(r[canal === 'mail' ? ie : it] || '').trim(); if (!v) return;
+      const p = canal === 'mail' ? vis.find(x => Mails.toutes(x).some(m => m.toLowerCase() === v.toLowerCase())) : vis.find(x => [x.telPortable, x.telFixe].some(t => t && tel(t) === tel(v)));
+      p ? ok.add(p.id) : ko.push(v);
+    });
+    const obj = io >= 0 ? String((rows[1] || [])[io] || '') : '';
+    const cands = D.modeles.filter(m => m.canal === canal), devine = cands.find(m => m.objet && obj && norm(obj).startsWith(norm(Comm.remplir(m.objet, null)).replace(/\{\w+\}/g, '').slice(0, 25))) || {};
+    UI.modal('Noter un envoi depuis le fichier', `<p><b>${plural(ok.size, 'personne')}</b> reconnue(s) dans le fichier ${esc(f.name)}.${ko.length ? `<br><span class="small mut">${ko.length} non trouvée(s) : ${esc(ko.slice(0, 10).join(', '))}${ko.length > 10 ? '…' : ''}</span>` : ''}</p>
+      <div class="f"><label>Modèle utilisé</label><select id="nc_m">${UI.opts(cands.map(m => [m.id, m.nom]), devine.id || '', '— Message libre —')}</select></div>`,
+      [{ label: 'Annuler' }, { label: '✓ Noter comme envoyé', onClick: m => {
+        const mo = D.modeles.find(x => x.id === m.querySelector('#nc_m').value) || {};
+        const e = { id: uid(), cle: '', date: nowISO(), canal, modele: mo.id || '', nom: mo.nom || 'Message libre', ids: Array.from(ok), pubs: [], mode: 'fichier ' + f.name, note: '' };
+        Comm.aNoter().unshift(e); Comm.noterLot(e.id);
+      } }]);
   },
   noter(ids) {
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {}; const l = ids ? ids.map(P.get) : Comm.st.cible;
