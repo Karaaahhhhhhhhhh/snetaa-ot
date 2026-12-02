@@ -15,7 +15,7 @@ const Pubs = {
     { id: 'el26pfcapa', titre: 'Élections 2026 – CAPA des professeurs (collège, lycée, EPS, PLP, CPE, PsyEN) : profession de foi FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CAPA_enseignants_profession_de_foi.pdf', description: 'Commission administrative paritaire académique commune aux certifiés, agrégés, PEPS, PLP, CPE et PsyEN, scrutin du 3 au 10 décembre 2026.', sommaire: [] },
     { id: 'el26lccapa', titre: 'Élections 2026 – CAPA des professeurs : liste FNEC FP-FO', categorie: 'Élections professionnelles', date: '2026-12-03', url: 'elections/FO_2026_CAPA_enseignants_liste.pdf', description: '19 titulaires, 19 suppléants. Tête de liste : Laurent THEBAUT (lycée Pothier, Orléans).', sommaire: [] }
 ,
-    { id: 'el26guide', titre: 'Élections 2026 – Guide : comment voter FNEC FP-FO (pas à pas)', categorie: 'Élections professionnelles', date: '2026-12-02', url: 'elections/Guide_vote_FNEC_FP-FO_2026.pdf', description: 'Espace électeur, code de vote ENSAP ou FranceConnect, vote FNEC FP-FO à chaque scrutin. Version en ligne à envoyer par SMS : ' + LIEN_GUIDE_VOTE, sommaire: [] }
+    { id: 'el26guide', titre: 'Élections 2026 – Guide : comment voter FNEC FP-FO (pas à pas)', categorie: 'Élections professionnelles', date: '2026-12-02', url: 'elections/Guide_vote_FNEC_FP-FO_2026.pdf', description: 'Espace électeur, code de vote ENSAP ou FranceConnect, vote FNEC FP-FO à chaque scrutin. La version en ligne s\'envoie avec la variable {lien_vote} des modèles.', sommaire: [] }
   ],
   elections() { return Pubs.liste().filter(x => x.categorie === 'Élections professionnelles'); },
   liste() {

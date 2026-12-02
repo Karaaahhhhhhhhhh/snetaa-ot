@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°59';
+const APP_VERSION = '2026-12-02 n°60';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -364,6 +364,8 @@ const Mails = {
   type(p) { const l = Mails.toutes(p); return !l.length ? 'aucun' : l.some(m => !Mails.acad(m)) ? 'perso' : 'acad'; }
 };
 const LIEN_GUIDE_VOTE = 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/voter.html';
+/* lien affiché dans les messages : un lien court ou masqué peut le remplacer (Paramètres → Élections) */
+function lienGuideVote() { const l = D && D.meta && String(D.meta.lienGuideVote || '').trim(); return /^https:\/\/[^\s"'<>]+$/i.test(l || '') ? l : LIEN_GUIDE_VOTE; }
 
 /* ---------- Sections d'enseignement professionnel (SEP) ----------
    Une SEP fait partie du lycée qui l'abrite (même équipe de direction) :
