@@ -69,6 +69,44 @@ const Comm = {
     return String(t || '').replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m).replace(/Bonjour ,/g, 'Bonjour,').replace(/^ , /gm, '');
   },
   /* corps du message avec les publications choisies au moment de l'envoi */
+  /* ---------- Visuel : le mail ou le SMS tel que le destinataire le reçoit (styles en ligne pour l'export en image) ---------- */
+  _liens(t) { return esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)»])/g, '<span style="color:#0b57d0;text-decoration:underline;word-break:break-all">$1</span>').replace(/((?:\+33\s?|0)[1-9](?:[\s.]?\d{2}){4})/g, '<span style="white-space:nowrap">$1</span>'); },
+  visuel(canal, objet, texte, dest) {
+    const s = D.meta.syndicat || {}, moi = (ME && ((ME.prenom || '') + ' ' + (ME.nom || '')).trim()) || s.nom || 'SNETAA-FO';
+    const h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (canal === 'sms') return `<div class="visuel" style="width:320px;max-width:100%;margin:0 auto;background:#111;border-radius:34px;padding:12px;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif">
+      <div style="background:#fff;border-radius:24px;overflow:hidden">
+        <div style="background:#f2f2f7;padding:10px 12px 8px;text-align:center;border-bottom:1px solid #ddd"><div style="width:40px;height:40px;border-radius:50%;background:#601080;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700">${esc((moi[0] || 'S').toUpperCase())}</div><div style="font-size:13px;font-weight:600;color:#111;margin-top:3px">${esc(moi)}</div><div style="font-size:11px;color:#777;white-space:nowrap">${esc(s.tel || '')}</div></div>
+        <div style="padding:12px 10px 16px;min-height:220px;background:#fff"><div style="text-align:center;font-size:11px;color:#888;margin-bottom:8px">Aujourd'hui ${h}</div>
+          <div style="max-width:86%;background:#e9e9eb;color:#111;border-radius:18px 18px 18px 4px;padding:9px 12px;font-size:14px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere">${Comm._liens(texte)}</div>
+          <div style="font-size:10px;color:#999;margin:6px 4px 0">${texte.length} caractères · ${Math.ceil(texte.length / (/[^\x00-\x7F€£¥èéùìòÇØøÅåÄÖÑÜßÉ]/.test(texte) ? 67 : 153)) || 1} SMS facturé(s) environ</div></div>
+      </div></div>`;
+    return `<div class="visuel" style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #d0d4dc;border-radius:10px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1f1f1f">
+      <div style="background:#f3f4f8;padding:6px 12px;font-size:12px;color:#555;border-bottom:1px solid #e1e4ea">📥 Boîte de réception</div>
+      <div style="padding:14px 16px 6px"><div style="font-size:18px;font-weight:600;margin-bottom:10px">${esc(objet || '(sans objet)')}</div>
+        <div style="display:flex;gap:10px;align-items:center"><div style="width:38px;height:38px;flex:none;border-radius:50%;background:#601080;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">${esc((moi[0] || 'S').toUpperCase())}</div>
+          <div style="min-width:0;font-size:13px"><div><b>${esc(moi)}</b> <span style="color:#666">&lt;${esc(s.mail || '')}&gt;</span></div><div style="color:#666">À : ${esc(dest || 'destinataire')}</div></div><div style="margin-left:auto;font-size:12px;color:#777;white-space:nowrap">${h}</div></div></div>
+      <div style="padding:12px 16px 18px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #eee;margin-top:8px">${Comm._liens(texte)}</div></div>`;
+  },
+  /* personne fictive pour l'aperçu d'un modèle */
+  exemple() { return { id: '', prenom: 'Camille', nom: 'MARTIN', civilite: 'Mme', email: 'camille.martin@exemple.fr', telPortable: '06 39 98 00 01', affectations: [], mandats: [], militant: ME && ME.id, vote: { contacts: [] } }; },
+  voir(id) {
+    const m = D.modeles.find(x => x.id === id); if (!m) return; const ex = Comm.exemple();
+    const html = Comm.visuel(m.canal, Comm.remplir(m.objet || '', ex), Comm.remplir(m.corps || '', ex), m.canal === 'sms' ? ex.telPortable : ex.email);
+    UI.modal((m.canal === 'sms' ? 'SMS' : 'Mail') + ' reçu : ' + m.nom, `<p class="small mut">Exemple pour une personne fictive (Camille MARTIN), tel que le destinataire le voit.</p><div id="vis_box" style="background:#eef0f5;padding:14px;border-radius:10px">${html}</div>`,
+      [{ label: 'Fermer' }, { label: '⬇ Image (PNG)', onClick: () => { Comm.png('#vis_box .visuel', 'apercu_' + m.id); return false; } }], { wide: m.canal !== 'sms' });
+  },
+  async png(sel, nom) {
+    const el = document.querySelector(sel); if (!el) return;
+    try {
+      const w = Math.ceil(el.getBoundingClientRect().width), hgt = Math.ceil(el.getBoundingClientRect().height), k = 2;
+      const cl = el.cloneNode(true); cl.style.margin = '0'; cl.style.width = w + 'px'; cl.style.maxWidth = 'none'; cl.style.boxSizing = 'border-box'; const xml = new XMLSerializer().serializeToString(cl);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hgt}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">${xml}</div></foreignObject></svg>`;
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+      const c = document.createElement('canvas'); c.width = w * k; c.height = hgt * k; const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, w, hgt); g.drawImage(img, 0, 0);
+      const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = nom + '.png'; a.click(); UI.toast('Image téléchargée', 'g');
+    } catch (e) { console.warn(e); UI.toast('Image impossible sur cet appareil : fais une capture d\'écran', 'r'); }
+  },
   corps(p) {
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {};
     let t = Comm.remplir(mo.corps, p);
@@ -113,7 +151,7 @@ const Comm = {
       <div class="mo-list">${ms.map(m => { const sms = m.canal === 'sms', n = sms ? Comm.remplir(m.corps, null).length : 0, apercu = String(m.corps || '').replace(/^Bonjour \{prenom\},?\s*/i, '').replace(/\s+/g, ' ').slice(0, 140);
         return `<details class="mo-item ${sms ? 'sms' : 'mail'}"><summary><span class="tag ${sms ? 'w' : 'v'}">${sms ? '📱 SMS' : '✉ Mail'}</span><span class="mo-t"><b>${esc(m.nom)}</b><span class="small mut">${sms ? `${n} car. · ${Math.ceil(n / 160) || 1} SMS — ` : (m.objet ? esc(m.objet) + ' — ' : '')}${esc(apercu)}…</span></span><span class="mo-ouvrir small">voir ▾</span></summary>
         <div class="mo-body">${m.objet ? `<div class="small"><b>Objet :</b> ${Comm.surligne(m.objet)}</div>` : ''}<div class="msg" style="max-height:none">${Comm.surligne(m.corps)}</div>
-        <div class="actions" style="margin-top:.5rem"><button class="btn sm sec" onclick="Comm.copier('${m.id}')">Copier le texte</button>${ed ? ` <button class="btn sm ghost" onclick="Comm.edit('${m.id}')">Modifier</button> <button class="btn sm ghost" onclick="Comm.dupliquer('${m.id}')">Dupliquer</button> <button class="btn sm ghost" onclick="Comm.suppr('${m.id}')">Supprimer</button>` : ''}</div></div></details>`; }).join('')}</div>`).join('');
+        <div class="actions" style="margin-top:.5rem"><button class="btn sm" onclick="Comm.voir('${m.id}')">👁 Voir ${sms ? 'le SMS' : 'le mail'} reçu</button> <button class="btn sm sec" onclick="Comm.copier('${m.id}')">Copier le texte</button>${ed ? ` <button class="btn sm ghost" onclick="Comm.edit('${m.id}')">Modifier</button> <button class="btn sm ghost" onclick="Comm.dupliquer('${m.id}')">Dupliquer</button> <button class="btn sm ghost" onclick="Comm.suppr('${m.id}')">Supprimer</button>` : ''}</div></div></details>`; }).join('')}</div>`).join('');
   },
   edit(id) {
     const m = id ? D.modeles.find(x => x.id === id) : { canal: 'mail', cat: 'elections', nom: '', objet: '[SNETAA-FO] ', corps: 'Bonjour {prenom},\n\n\n\nBien syndicalement,\n\n{signature}' };
@@ -209,7 +247,8 @@ Bonjour {prenom},
       <p class="small">${plural(ps.length, 'personne')} sélectionnée(s), <b>${cible.length}</b> joignable(s) par ${st.canal === 'sms' ? 'SMS (portable connu)' : 'mail (adresse valide)'}.${ps.length - cible.length ? ` <span class="mut">${ps.length - cible.length} sans ${st.canal === 'sms' ? 'portable' : 'mail valide'}.</span>` : ''}</p>
       ${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').length ? `<details ${(st.pubs || []).length ? 'open' : ''}><summary><b>Ajouter des liens vers des publications</b> (${(st.pubs || []).length} choisie(s))</summary><div style="max-height:160px;overflow:auto;margin:.4rem 0">${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || ((a.date || '') < (b.date || '') ? 1 : -1)).map(x => `<label class="chk"><input type="checkbox" ${(st.pubs || []).includes(x.id) ? 'checked' : ''} onchange="Comm.st.pubs=Comm.st.pubs||[];this.checked?Comm.st.pubs.push('${x.id}'):Comm.st.pubs.splice(Comm.st.pubs.indexOf('${x.id}'),1);Comm.renderEnvoi()"> ${x.epingle ? '📌 ' : ''}${esc(x.titre)} <span class="small mut">${fmtDate(x.date)}</span></label>`).join('')}</div></details>` : ''}
       ${st.canal === 'mail' ? `<label class="chk" style="display:block;margin:.3rem 0"><input type="checkbox" ${st.exclAcad ? 'checked' : ''} onchange="Comm.st.exclAcad=this.checked;Comm.renderEnvoi()"> <b>N'utiliser que les adresses personnelles</b> (jamais d'adresse académique @ac-…fr : interdit pendant les élections)${nAcad ? ` — <span class="mut">${plural(nAcad, 'personne')} écartée(s) : adresse académique seulement</span>` : ''}</label>` : ''}
-      <h3>Aperçu pour ${esc(ex ? P.full(ex) : '')}</h3>${mo.objet && st.canal === 'mail' ? `<div class="small"><b>Objet :</b> ${esc(Comm.remplir(mo.objet, ex))}</div>` : ''}<div class="msg">${esc(Comm.corps(ex))}</div>
+      <h3>Ce que recevra ${esc(ex ? P.full(ex) : '')}</h3><div id="env_vis" style="background:#eef0f5;padding:12px;border-radius:10px">${Comm.visuel(st.canal, st.canal === 'mail' ? Comm.remplir(mo.objet || '', ex) : '', Comm.corps(ex), ex ? (st.canal === 'sms' ? (ex.telPortable || ex.telFixe || '') : Comm.adr(ex)) : '')}</div>
+      <div class="small" style="margin:.3rem 0 0;text-align:right"><a href="#" onclick="Comm.png('#env_vis .visuel','apercu_${st.canal}');return false">⬇ Enregistrer cet aperçu en image</a></div>
       <h3>Envoyer</h3>
       ${st.canal === 'mail' ? `<div class="grid g2"><div><b>Un par un (personnalisé)</b><p class="small mut">Ouvre chaque mail prérempli dans ta messagerie.</p><button class="btn sm" onclick="Comm.unParUn()">Voir la liste</button></div>
         <div><b>Publipostage personnalisé</b><p class="small mut">Fichier CSV pour Thunderbird (extension Mail Merge) : destinataire {{Email}}, objet {{Objet}}, corps {{Texte}}.</p><button class="btn sm" onclick="Comm.csv()">Télécharger le CSV</button></div>
