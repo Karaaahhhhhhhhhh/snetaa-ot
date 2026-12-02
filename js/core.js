@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°63';
+const APP_VERSION = '2026-12-02 n°64';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -312,6 +312,12 @@ function migrate() {
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
+  { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
+    const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
+    (D.modeles || []).forEach(m => { ['corps', 'objet'].forEach(k => { if (m[k]) m[k] = m[k].replace(vieux, bon); }); });
+    (D.meta.liens || []).forEach(l => { if (l.url) l.url = l.url.replace(vieux, bon); });
+    (D.envoisPrep || []).forEach(l => l.items.forEach(i => { if (i.texte && !i.envoye) i.texte = i.texte.replace(vieux, bon); }));
+  }
   if (!D.publications) D.publications = [];
   if (!D.meta.pubSeed) { D.meta.pubSeed = 1; D.publications.push({ id: uid(), titre: 'AP n° 631 — Spécial mutations 2027', categorie: 'Publication nationale', date: '2026-11-01', url: 'https://www.snetaa.org/wp-content/uploads/2026/11/AP_N631_MUT27_WEB.pdf', epingle: false, actif: true }); }
   if (!D.treso.categories.length && (typeof Treso !== "undefined" && Treso)) D.treso.categories = Treso.defaultCategories();
@@ -729,7 +735,7 @@ const Liens = {
   DEFAUT: [
     { id: 'annuaire-rectorat', nom: 'Annuaire des personnels du rectorat (Orléans-Tours)', url: 'https://bv.ac-orleans-tours.fr/annuaire/Login.jsp', note: 'Accès avec l\'identifiant académique' },
     { id: 'snetaa', nom: 'Site du SNETAA-FO national', url: 'https://www.snetaa.org/', note: '' },
-    { id: 'elections', nom: 'Portail des élections professionnelles 2026', url: 'https://www.education-superieur-recherche-jeunesse-sports.gouv.fr/electionspro2026', note: 'Espace électeur et vote' },
+    { id: 'elections', nom: 'Portail des élections professionnelles 2026', url: 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', note: 'Espace électeur et vote' },
     { id: 'ensap', nom: 'ENSAP (bulletins de paie, code de vote)', url: 'https://ensap.gouv.fr/', note: '' }
   ],
   liste() { if (!D.meta.liens) D.meta.liens = JSON.parse(JSON.stringify(Liens.DEFAUT)); return D.meta.liens; },
