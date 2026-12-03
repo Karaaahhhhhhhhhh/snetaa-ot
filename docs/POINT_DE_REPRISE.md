@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°72** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°73** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°73** : Paramètres → lien du guide de vote : le gestionnaire inline plantait (apostrophe non échappée « d'origine ») donc rien n'était enregistré → Params.lienVote() + bouton « 💾 Enregistrer » (et Entrée), ajoute https:// si absent, affiche le lien réellement utilisé, et remplace l'ancien lien dans les SMS préparés non envoyés.
 
 - **n°72** : SMS correctif revus (« notre SMS du 2 décembre » au lieu de « tout à l'heure », + « On compte vraiment sur toi pour voter et faire voter ») ; majCorrectifV2() (drapeau `correctifV2`, appelée dans migrate) met à jour les 2 modèles et régénère les SMS préparés non envoyés de ces lots.
 

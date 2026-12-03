@@ -339,6 +339,15 @@ App.routes.users = () => Users.page();
 
 /* ---------- Paramètres ---------- */
 const Params = {
+  lienVote() {
+    let v = ($('#p_lv').value || '').trim().replace(/\s+/g, '');
+    if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v; // « tinyurl.com/… » collé sans https://
+    v = v.replace(/^http:\/\//i, 'https://');
+    if (v && !/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(v)) return UI.toast('Ce lien ne semble pas valide', 'r');
+    const avant = [lienGuideVote(), LIEN_GUIDE_VOTE]; D.meta.lienGuideVote = v; const apres = lienGuideVote(); let n = 0;
+    (D.envoisPrep || []).forEach(l => (l.items || []).forEach(i => { if (i.envoye || !i.texte) return; const t = avant.reduce((x, a) => a !== apres ? x.split(a).join(apres) : x, i.texte); if (t !== i.texte) { i.texte = t; n++; } })); // SMS préparés pas encore partis
+    save(); if (n) setTimeout(() => UI.toast(plural(n, 'SMS préparé') + ' mis à jour avec ce lien', 'g'), 400); UI.toast(v ? 'Lien enregistré : il sera utilisé dans tous les prochains envois' : 'Lien d\'origine rétabli', 'g'); Params.page();
+  },
   page() {
     const M = D.meta, s = M.syndicat;
     $('#main').innerHTML = `<div class="pagehead"><div><h1>Paramètres</h1></div></div>
@@ -347,7 +356,8 @@ const Params = {
         <div class="frow"><div class="f"><label>Courriel adhérents (questions courantes)</label><input value="${esc(s.mail)}" onchange="D.meta.syndicat.mail=this.value;save()"></div><div class="f"><label>Courriel institutionnel (national, rectorat, questions sensibles)</label><input value="${esc(s.mailContact || '')}" onchange="D.meta.syndicat.mailContact=this.value;save()"></div><div class="f"><label>Téléphone</label><input value="${esc(s.tel)}" onchange="D.meta.syndicat.tel=this.value;save()"></div></div>
         <div class="f"><label>Signature des mails</label><textarea onchange="D.meta.syndicat.signature=this.value;save()">${esc(s.signature)}</textarea></div></div>
       <div class="card"><h3 style="margin-top:0">Élections professionnelles</h3><div class="frow"><div class="f"><label>Ouverture du vote</label><input type="date" value="${esc(M.elections.debut)}" onchange="D.meta.elections.debut=this.value;save()"></div><div class="f"><label>Clôture</label><input type="date" value="${esc(M.elections.fin)}" onchange="D.meta.elections.fin=this.value;save()"></div></div>
-        <div class="f"><label>Lien du guide de vote envoyé dans les messages ({lien_vote})</label><input type="url" inputmode="url" placeholder="${esc(LIEN_GUIDE_VOTE)}" value="${esc(M.lienGuideVote || '')}" onchange="const v=this.value.trim();if(v&&!/^https:\/\/[^\s&quot;'<>]+$/i.test(v)){UI.toast('Le lien doit commencer par https://','r');return}D.meta.lienGuideVote=v;save();UI.toast(v?'Lien enregistré':'Lien d\'origine rétabli','g')"><div class="small mut">Vide = lien d'origine. Colle ici un lien court (ex. tinyurl.com/…) ou l'adresse du guide sur un autre site.</div></div>
+        <div class="f"><label>Lien du guide de vote envoyé dans les messages ({lien_vote})</label><div style="display:flex;gap:.4rem;flex-wrap:wrap"><input id="p_lv" inputmode="url" style="flex:1;min-width:220px" placeholder="ex. tinyurl.com/snetaa-vote" value="${esc(M.lienGuideVote || '')}" onkeydown="if(event.key==='Enter')Params.lienVote()"><button class="btn sm" onclick="Params.lienVote()">💾 Enregistrer</button>${M.lienGuideVote ? `<button class="btn sm ghost" onclick="$('#p_lv').value='';Params.lienVote()">Revenir au lien d'origine</button>` : ''}</div>
+        <div class="small mut" id="p_lv_i">Lien utilisé actuellement dans les envois : <b>${esc(lienGuideVote())}</b>${M.lienGuideVote ? '' : ' (lien d\'origine)'}</div><div class="small mut">Colle ici un lien court (ex. tinyurl.com/…) ou l'adresse du guide sur un autre site, puis clique « Enregistrer ».</div></div>
         <h3>Frais et trésorerie</h3><div class="frow"><div class="f"><label>Barème des frais</label><div class="small mut">Réglé dans <a href="#/frais" onclick="setTimeout(()=>document.querySelector('[data-tab=commun]')&&document.querySelector('[data-tab=commun]').click(),300)">Frais de déplacement → Réglages communs</a> (historique des barèmes par date d'effet).</div></div><div class="f"><label>Début d'exercice comptable</label><select onchange="D.meta.exerciceDebutMois=+this.value;save()">${UI.opts([[9, 'Septembre'], [1, 'Janvier']], M.exerciceDebutMois)}</select></div></div>
         <h3>Sécurité</h3><div class="f"><label>Verrouillage après inactivité (minutes, 0 = jamais)</label><input type="number" min="0" value="${M.lockMinutes}" onchange="D.meta.lockMinutes=+this.value;save()"></div></div></div>
       <div class="card"><h3 style="margin-top:0">Adresses pour les signalements</h3><div class="frow"><div class="f"><label>Courriel du national (mises à jour du fichier)</label><input value="${esc(M.mailNational)}" onchange="D.meta.mailNational=this.value.trim();save()" placeholder="à renseigner"></div><div class="f"><label>Copie systématique</label><input value="${esc(M.ccNational)}" onchange="D.meta.ccNational=this.value.trim();save()"></div></div>
