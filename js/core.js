@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°71';
+const APP_VERSION = '2026-12-02 n°72';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -311,6 +311,7 @@ function migrate() {
   for (const k of Object.keys(def.treso)) if (D.treso[k] === undefined) D.treso[k] = def.treso[k];
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
+  majCorrectifV2();
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -361,6 +362,14 @@ function majCorrectifPortail() {
   save(); UI.renderNav();
   if (ps.length || pm.length) UI.toast('Correctif du lien préparé : ' + (ps.length ? ps.length + ' SMS (Communication → SMS préparés)' : '') + (ps.length && pm.length ? ' et ' : '') + (pm.length ? pm.length + ' mail(s) (Mails & SMS types → Envois préparés)' : ''), 'g');
   else UI.toast('Correctif du lien : aucun destinataire de l\'ancien lien trouvé sur cet appareil.', 'r');
+}
+/* 3 déc. 2026 : texte du correctif revu (« SMS du 2 décembre » au lieu de « tout à l'heure », + appel à voter et faire voter) → modèles et SMS préparés non encore envoyés mis à jour */
+function majCorrectifV2() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.correctifV2 || typeof Comm === 'undefined') return;
+  const ids = ['sms-v26-correctif', 'sms-v26-correctif-vous'], def = Comm.defaultModeles();
+  ids.forEach(id => { const n = def.find(m => m.id === id), o = D.modeles.find(m => m.id === id); if (n && o) { o.corps = n.corps; o.nom = n.nom; } });
+  (D.envoisPrep || []).forEach(l => { if (!ids.includes(l.modele)) return; const mo = D.modeles.find(m => m.id === l.modele); l.items.forEach(i => { const p = P.get(i.pid); if (!i.envoye && p && mo) i.texte = Comm.remplir(mo.corps || '', p); }); });
+  M.correctifV2 = todayISO();
 }
 function majPonctuelles() {
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);

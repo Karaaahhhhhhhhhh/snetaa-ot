@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°71** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°72** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°72** : SMS correctif revus (« notre SMS du 2 décembre » au lieu de « tout à l'heure », + « On compte vraiment sur toi pour voter et faire voter ») ; majCorrectifV2() (drapeau `correctifV2`, appelée dans migrate) met à jour les 2 modèles et régénère les SMS préparés non envoyés de ces lots.
 
 - **n°71** : AnneesAdh (js/suivi.js) — colonne « Dernière adhésion » (période + date de paiement, couleur selon l'ancienneté, triable) dans le fichier adhérents et le cahier de votants, + export ; bouton « 📅 Années d'adhésion » : cases par année de début de la dernière période (+ « adhérent sans cotisation »), raccourcis 1/2/3/5 dernières années ; réglage commun aux deux listes `D.meta.anneesMasquees` (sympathisants/contacts sans cotisation toujours affichés ; Dest « Choisir par catégories » non filtré).
 
