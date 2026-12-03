@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°73** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°74** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°74** (js/participation.js, menu Élections « 📊 Participation (rectorat) », route #/participation) : import des fichiers d'émargement du rectorat `Emargements_BCVE_Academie_d_Orleans_Tours_135_AAAA-MM-JJ_HHhMM.zip|csv` (CSV UTF-8 BOM « ; » : Statut, Corps, Etablissement d'exercice, Code postal, Nom du scrutin, Date et heure de l'émargement — ANONYME, 1 ligne = 1 électeur × 1 scrutin, ~82 600 lignes, 19 scrutins, pas de CSA ministériel). Lecteur zip maison (DecompressionStream). Stocke `D.participation` = dernier fichier agrégé {E:[nom,cp,uai], C, S, T, R:[e,c,s,t,inscrits,votants], H:{S<idx>|D<dep>|PLP: {'AAAA-MM-JJ HH': n}}} (~430 Ko) + `imports[]` (totaux CSA/PLP par fichier). Rapprochement établissements par mots du nom + département (SEP/SGT exclues, SEP regroupée avec son lycée). Page : tuiles CSA/PLP, courbes cumulées horaires (ensemble/PLP, par département), « À relancer en priorité » (nos adh./contacts × PLP sous la moyenne → clic = cahier filtré), table établissements triable, scrutins, corps, export Excel. Prévu après le 10/12 : module élections « en veille » (non fait).
 
 - **n°73** : Paramètres → lien du guide de vote : le gestionnaire inline plantait (apostrophe non échappée « d'origine ») donc rien n'était enregistré → Params.lienVote() + bouton « 💾 Enregistrer » (et Entrée), ajoute https:// si absent, affiche le lien réellement utilisé, et remplace l'ancien lien dans les SMS préparés non envoyés.
 

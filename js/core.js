@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°73';
+const APP_VERSION = '2026-12-02 n°74';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -626,6 +626,7 @@ const UI = {
     n.push(['votants', 'Cahier de votants', '☑', 'vot.voir', 'Élections 2026']);
     n.push(['repartition', 'Répartition militants', '⚑', 'vot.repartir', 'Élections 2026']);
     n.push(['relais', 'Relais de vote', '🤝', 'vot.voir', 'Élections 2026']);
+    n.push(['participation', 'Participation (rectorat)', '📊', 'vot.voir', 'Élections 2026']);
     n.push(['emargement', 'Qui a voté ? (3-10 déc.)', '✔', 'vot.emarg', 'Élections 2026']);
     n.push(['bilan', 'Tableau de bord élections', '▦', 'vot.voir', 'Élections 2026']);
     n.push(['modeles', 'Mails & SMS types', '✎', 'com.envoyer', 'Communication']);
