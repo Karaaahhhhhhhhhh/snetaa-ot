@@ -35,9 +35,9 @@ const Sauv = {
       const loc = await Sauv.modifsLocales(), app = Sauv.appareilDe(d.name);
       const r = await UI.modal('Sauvegarde plus récente sur Dropbox', `<p>Une sauvegarde plus récente que les données de cet appareil existe sur Dropbox :</p>
         <p style="text-align:center"><b>${fmtDT(d.server_modified)}</b>${app ? ' · faite depuis un <b>' + app + '</b>' : ''}<br><span class="small mut">${esc(d.name)}</span></p>
-        ${loc ? '<div class="alert w small"><b>Attention :</b> cet appareil contient des modifications qui ne sont pas sur Dropbox. Les reprendre les remplacerait. Si elles comptent, choisis « Plus tard », note-les, puis reprends la sauvegarde.</div>' : loc === false ? '<p class="small">Cet appareil n\'a pas été modifié depuis sa dernière synchronisation : tu peux la reprendre sans rien perdre.</p>' : ''}
+        ${loc ? '<div class="alert w small">Cet appareil contient aussi des modifications qui ne sont pas sur Dropbox : choisis <b>« Fusionner »</b> à l\'étape suivante, les deux seront réunies (rien n\'est perdu).</div>' : loc === false ? '<p class="small">Cet appareil n\'a pas été modifié depuis sa dernière synchronisation : tu peux la reprendre sans rien perdre.</p>' : ''}
         <p class="small">Conseil : reprends-la avant de travailler, pour partir des données les plus à jour.</p>`,
-        [{ label: 'Plus tard', value: false }, { label: 'Reprendre cette sauvegarde', value: true }]);
+        [{ label: 'Plus tard', value: false }, { label: 'Reprendre (fusionner)', value: true }]);
       if (r) Sauv._restaurerDbx(d.path_lower, d);
     } catch (e) { /* hors ligne ou Dropbox indisponible : rien à faire */ }
   },
@@ -95,7 +95,7 @@ const Sauv = {
         <li>Onglet <b>Paramètres</b> <span class="mut">(« Settings »)</span>, rubrique <b>OAuth 2</b> :<br>– dans <b>URI de redirection</b> <span class="mut">(« Redirect URIs »)</span>, colle exactement <code>${esc(Sauv.adresseEnLigne())}</code> puis clique sur <b>Ajouter</b> <span class="mut">(« Add »)</span> ;<br>– vérifie que <b>Autoriser les clients publics</b> <span class="mut">(« Allow public clients (Implicit Grant &amp; PKCE) »)</span> est sur <b>Autoriser</b> <span class="mut">(« Allow »)</span>.</li>
         <li>Toujours dans <b>Paramètres</b>, copie la <b>Clé de l'application</b> <span class="mut">(« App key »)</span> — pas le « secret » — colle-la ci-dessus, puis clique sur « Connecter mon Dropbox ».</li></ol>
         ${location.protocol === 'file:' ? `<div class="alert small"><b>Important :</b> Dropbox refuse les adresses du type <code>file:///C:/…</code>. La connexion à Dropbox doit se faire depuis la <b>version en ligne</b> de l'application : <a href="${esc(Sauv.adresseEnLigne())}" target="_blank" rel="noopener">${esc(Sauv.adresseEnLigne())}</a>. Les données de la version locale et de la version en ligne sont séparées : fais d'abord une sauvegarde ici, puis « Restaurer une sauvegarde » dans la version en ligne, et utilise désormais celle-ci (installable avec son icône).</div>` : ''}
-        <div class="f"><label>Nom donné à l'application Dropbox (pour l'affichage)</label><input value="${esc(D.meta.dropboxApp || '')}" onchange="D.meta.dropboxApp=this.value.trim();save()"></div></details>${Equipe.carteAdmin()}`;
+        <div class="f"><label>Nom donné à l'application Dropbox (pour l'affichage)</label><input value="${esc(D.meta.dropboxApp || '')}" onchange="D.meta.dropboxApp=this.value.trim();save()"></div></details>${Equipe.carteAdmin()}${Fusion.carte()}`;
     Sauv.majDossier();
   },
 

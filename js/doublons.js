@@ -98,7 +98,7 @@ const Doublons = {
     D.users.forEach(u => { if (u.pid === b.id) { if (D.users.some(v => v.pid === a.id)) u.pid = null; else u.pid = a.id; } });
     if (D.lastSnapshot) { if (!D.lastSnapshot.records[a.id] && D.lastSnapshot.records[b.id]) D.lastSnapshot.records[a.id] = D.lastSnapshot.records[b.id]; delete D.lastSnapshot.records[b.id]; }
     if (b.numAdherent && String(b.numAdherent) !== String(a.numAdherent || '')) { a.fusions = a.fusions || []; a.fusions.push({ num: b.numAdherent, nom: P.full(b), date: todayISO(), signale: null }); }
-    D.personnes = D.personnes.filter(p => p.id !== b.id);
+    (D.meta.supprimes = D.meta.supprimes || {})[b.id] = nowISO(); D.personnes = D.personnes.filter(p => p.id !== b.id);
     P.touch(a); log('Fusion de fiches', P.full(a) + ' ← ' + P.full(b));
     UI.toast('Fiches fusionnées', 'g'); setTimeout(() => App.go('fiche/' + a.id), 30);
   }

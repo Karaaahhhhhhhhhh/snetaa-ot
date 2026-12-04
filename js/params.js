@@ -392,13 +392,23 @@ const Params = {
     if (o && o.snetaaEnc) { const pass = await UI.prompt('Sauvegarde chiffrée', 'Mot de passe de la sauvegarde :', '', 'password'); if (pass == null) return; try { o = await Crypto.decrypt(txt, pass); } catch (e) { return UI.toast('Mot de passe incorrect', 'r'); } }
     return Params._appliquer(o);
   },
-  async restaurer() {
+  async restaurer(fusion) {
+    Params._fusion = !!fusion;
     const f = await pickFile('.snetaa,.json'); if (!f) return;
     return Params.restaurerTexte(await readFile(f, 'text'));
   },
   async _appliquer(o) {
     if (!o || !o.meta || !Array.isArray(o.personnes) || !Array.isArray(o.users)) return UI.toast('Ce fichier n\'est pas une sauvegarde de l\'application', 'r');
-    if (D.users.length && !await UI.confirm(`Remplacer toutes les données actuelles par la sauvegarde du ${fmtDT(o.meta.lastBackup)} (${o.personnes.length} fiches) ?`, 'Restaurer')) return;
+    if (D.users.length && ME) {
+      const ch = Params._fusion ? 'fusion' : await UI.modal('Reprendre la sauvegarde', `<p>Sauvegarde du <b>${fmtDT(o.meta.lastBackup)}</b> (${o.personnes.length} fiches).</p>
+        <p><b>Fusionner (recommandé)</b> : réunit cette sauvegarde et les données de cet appareil. Les contacts, votes, envois, messages, interventions et cotisations des deux côtés sont tous gardés ; pour une même fiche, les informations les plus récentes l'emportent.</p>
+        <p class="small mut"><b>Remplacer</b> : efface les données de cet appareil et met la sauvegarde à la place (ce qui a été fait ici depuis est perdu).</p>`,
+        [{ label: 'Annuler', value: null }, { label: 'Remplacer tout', value: 'remplacer', cls: 'red' }, { label: 'Fusionner (recommandé)', value: 'fusion' }]);
+      Params._fusion = false;
+      if (!ch) return;
+      if (ch === 'fusion') { const ok = await Fusion.appliquer(o, 'sauvegarde du ' + fmtDT(o.meta.lastBackup)); if (ok && ME) ME = D.users.find(u => u.id === ME.id) || ME; return ok; }
+      if (!await UI.confirm(`Vraiment REMPLACER toutes les données de cet appareil par la sauvegarde du ${fmtDT(o.meta.lastBackup)} ?`, 'Remplacer')) return;
+    }
     D = o; migrate(); await _saveNow(); sessionStorage.removeItem('snetaa-session'); UI.toast('Sauvegarde restaurée : reconnecte-toi', 'g'); ME = null; Auth.render(); return true;
   },
   exportExcel() {

@@ -305,7 +305,7 @@ const Adh = {
   archiver(id, on) { const p = P.get(id); p.archive = on ? todayISO() : null; P.touch(p); log(on ? 'Fiche archivée' : 'Fiche désarchivée', P.full(p)); App.route(); },
   async supprimer(id) {
     const p = P.get(id); if (!await UI.confirm(`Supprimer définitivement la fiche de <b>${esc(P.full(p))}</b> et tout son historique ?`, 'Supprimer')) return;
-    D.personnes = D.personnes.filter(x => x.id !== id); log('Fiche supprimée', P.full(p)); save(); App.go('adherents');
+    (D.meta.supprimes = D.meta.supprimes || {})[id] = nowISO(); D.personnes = D.personnes.filter(x => x.id !== id); log('Fiche supprimée', P.full(p)); save(); App.go('adherents');
   },
   supprItem(id, coll, itemId) { const p = P.get(id); p[coll] = p[coll].filter(x => x.id !== itemId); P.touch(p); App.route(); },
   natMailBody(p, extra) {
