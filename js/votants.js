@@ -358,7 +358,7 @@ const Votants = {
       <ol class="small" style="margin:.3rem 0 .6rem 1.1rem;padding:0;line-height:1.6">
         <li><b>Une seule fois</b> : affiche la barre des favoris (Ctrl + Maj + B) puis <b>glisse ce bouton dans la barre des favoris</b> : <a id="bm_emarg" class="btn sm" href="${Votants._bm || '#'}" onclick="event.preventDefault();UI.toast('Glisse ce bouton dans ta barre de favoris, ne clique pas dessus ici','r')" draggable="true">📥 Récupérer la liste</a></li>
         <li>Sur le portail du bureau de vote, laisse le nom vide, coche seulement <b>« Emargé »</b>, clique « Rechercher » et attends que le tableau s'affiche.</li>
-        <li>Clique le favori <b>📥 Récupérer la liste</b> : il lit chaque page et clique lui-même sur la flèche « page suivante », à un rythme raisonnable. Tu peux l'arrêter à tout moment.</li>
+        <li>Clique le favori <b>📥 Récupérer la liste</b> : il lit chaque page et clique lui-même sur la flèche « page suivante », en attendant 3 à 7 secondes (variable) entre deux pages, et s'arrête si le portail demande une vérification. Tu peux l'arrêter à tout moment.</li>
         <li>À la fin, un fichier <b>emargement_….csv</b> est téléchargé : importe-le ici avec <b>« ⇪ Importer la liste des votants du jour »</b>.</li></ol>
       <p class="small mut" style="margin:0">Le favori ne fait que lire la page affichée dans ton navigateur : rien n'est envoyé ailleurs. Si le portail bloque le favori, appuie sur F12, onglet « Console », et colle le contenu du fichier <a href="outils/recup-emargement.js" target="_blank" rel="noopener">recup-emargement.js</a>. Ne garde pas le fichier CSV après l'import (il contient les noms de toute l'académie).</p></div>`;
   },

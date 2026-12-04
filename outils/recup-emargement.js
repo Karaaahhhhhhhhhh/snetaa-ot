@@ -37,7 +37,10 @@
     n.click();
     let ok = false; for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); const ap = tt ? lignes(tt).filter(r => !r.querySelector('th')).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
     if (!ok) break;           // la page ne change plus : c'était la dernière
-    await pause(700);         // rythme d'un humain, pour ne pas surcharger le serveur
+    if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
+    const att = 3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0); // 3 à 7 s, et une pause plus longue de temps en temps
+    for (let w = att; w > 0 && !stop; w -= 250) { info(`Page ${page} lue · ${vues.size} personnes · suivante dans ${Math.ceil(w / 1000)} s`); await pause(250); }
+    if (stop) break;
     if (page > 3000) break;
   }
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
