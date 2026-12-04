@@ -72,6 +72,7 @@ const Secu = {
     const parAppel = !(p && p.dateNaissance), verif = parAppel ? Secu.code(6) : '';
     let fichier = await Crypto.encrypt(charge, parAppel ? code + '|' + verif : code);
     if (parAppel) { const o = JSON.parse(fichier); o.verif = 'appel'; fichier = JSON.stringify(o); }
+    if (u.invitation && u.invitation.secret) u.anciensSecrets = Array.from(new Set([...(u.anciensSecrets || []), u.invitation.secret])).slice(-5); // les retours chiffrés avec l'ancienne clé restent lisibles
     u.invitation = { id, secret, cree: nowISO(), expire, statut: 'envoyée', mail, tel, verifie: null, mode: parAppel ? 'appel' : 'ddn' };
     u.actif = true; u.bloque = null; save(); log('Invitation créée', u.prenom + ' ' + u.nom + ' (' + charge.personnes.length + ' fiches)');
     const nomF = `invitation_SNETAA-FO_${norm(u.prenom + '_' + u.nom).replace(/ /g, '_')}.snetaa`;

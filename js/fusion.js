@@ -49,6 +49,11 @@ const Fusion = {
     R.personnes = Fusion.parId(R.personnes, dist.personnes, Fusion.personne).filter(p => !(supp[p.id] && (p.maj || '') <= supp[p.id]));
     if (retires.size) R.personnes.forEach(p => { if (p.vote && p.vote.contacts) p.vote.contacts = p.vote.contacts.filter(c => !retires.has(c.id)); });
     bilan.nouvellesFiches = R.personnes.filter(p => !ids0.has(p.id)).length; bilan.contacts = nbC(R.personnes) - c0; bilan.votes = nbV(R.personnes) - v0;
+    // comptes : l'invitation la plus récente (envoyée depuis l'un ou l'autre appareil) et toutes les anciennes clés sont gardées
+    R.users = Fusion.parId(R.users, dist.users, (a, b) => { const r = Fusion.clone(a);
+      if (b.invitation && (!r.invitation || (b.invitation.cree || '') > (r.invitation.cree || ''))) r.invitation = Fusion.clone(b.invitation);
+      r.anciensSecrets = Array.from(new Set([...(a.anciensSecrets || []), ...(b.anciensSecrets || []), ...[a.invitation, b.invitation].filter(i => i && i.secret && i.secret !== (r.invitation || {}).secret).map(i => i.secret)])).slice(-8);
+      if (!r.anciensSecrets.length) delete r.anciensSecrets; return r; });
     R.envoisPrep = Fusion.parId(R.envoisPrep, dist.envoisPrep, Fusion.lotSMS);
     R.envoisANoter = Fusion.parId(R.envoisANoter, dist.envoisANoter, (a, b) => (b.note && !a.note) ? b : a).sort((x, y) => (x.date || '') < (y.date || '') ? 1 : -1);
     R.journal = Fusion.parId(R.journal, dist.journal).sort((x, y) => (x.d || '') < (y.d || '') ? 1 : -1).slice(0, 20000);

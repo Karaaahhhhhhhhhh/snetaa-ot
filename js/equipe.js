@@ -133,9 +133,7 @@ const Equipe = {
       for (const f of l) {
         try {
           const o = jsonSur(await Equipe.canal.lire(f.path_display));
-          const u = o.type === 'retour-equipe' && D.users.find(x => x.id === o.userId);
-          if (!u || !u.invitation || !u.invitation.secret || u.actif === false || u.invitation.statut === 'révoquée') throw new Error('expéditeur inconnu ou révoqué');
-          const r = await Crypto.decrypt(o.data, u.invitation.secret);
+          const { u, r } = await Equipe.ouvrirRetour(o);
           if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
           const st = Votants.appliquerRetour(r, u);
           await Equipe.canal.deplacer(f.path_display, Equipe.DOSSIER_RETOURS + '/traites/' + f.name);
@@ -203,8 +201,18 @@ const Equipe = {
   /* ancien format de retour militant déposé par mail : l'admin l'intègre via « Intégrer un retour » */
   async integrerFichier(txt) {
     const o = jsonSur(txt); if (o.type !== 'retour-equipe') return false;
-    const u = D.users.find(x => x.id === o.userId); if (!u || !u.invitation || !u.invitation.secret || u.actif === false || u.invitation.statut === 'révoquée') throw new Error('expéditeur inconnu ou révoqué');
-    const r = await Crypto.decrypt(o.data, u.invitation.secret); if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
+    const { u, r } = await Equipe.ouvrirRetour(o); if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
     return Votants.appliquerRetour(r, u);
+  },
+  /* identifie l'expéditeur et déchiffre (clé de l'invitation actuelle, ou d'une invitation précédente) ; messages d'erreur explicites */
+  async ouvrirRetour(o) {
+    if (!o || o.type !== 'retour-equipe') throw new Error('ce fichier n\'est pas un retour de membre');
+    const u = D.users.find(x => x.id === o.userId);
+    if (!u) throw new Error('membre inconnu sur cet appareil : intègre ce retour depuis l\'appareil qui a envoyé l\'invitation, ou fusionne d\'abord sa sauvegarde');
+    if (u.actif === false || (u.invitation && u.invitation.statut === 'révoquée')) throw new Error('accès de ' + u.prenom + ' ' + u.nom + ' révoqué');
+    const cles = [u.invitation && u.invitation.secret, ...(u.anciensSecrets || [])].filter(Boolean);
+    if (!cles.length) throw new Error('l\'invitation de ' + u.prenom + ' ' + u.nom + ' n\'est pas connue de cet appareil (elle a été envoyée depuis un autre appareil) : intègre le retour depuis cet autre appareil, ou fusionne d\'abord sa sauvegarde ici');
+    for (const c of cles) { try { const r = await Crypto.decrypt(o.data, c); return { u, r }; } catch (e) { } }
+    throw new Error('clé de ' + u.prenom + ' ' + u.nom + ' différente : invitation renouvelée depuis un autre appareil ? Fusionne la sauvegarde de cet appareil, puis réessaie');
   }
 };
