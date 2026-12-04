@@ -7,8 +7,12 @@
   window.__recupEmarg = 1;
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const txt = c => (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
-  const table = () => [...document.querySelectorAll('table, [role=table], [role=grid]')].filter(t => /\bNom\b/i.test(t.innerText) && /Pr[ée]nom/i.test(t.innerText) && !t.querySelector('table')).sort((x, y) => y.querySelectorAll('tr').length - x.querySelectorAll('tr').length)[0];
-  const lignes = t => [...t.querySelectorAll('tr, [role=row]')].filter(r => !r.querySelector('input, select, textarea'));
+  /* lignes et cellules DIRECTES de chaque tableau (la pagination est parfois un petit tableau imbriqué) */
+  const rangs = t => [...(t.rows || [])].filter(r => !r.querySelector('input, select, textarea'));
+  const cel = r => [...(r.cells || [])].map(txt);
+  const donnees = t => rangs(t).filter(r => r.cells.length >= 5 && !cel(r).some(x => /^Pr[ée]nom$/i.test(x)));
+  const table = () => [...document.querySelectorAll('table')].map(t => [t, donnees(t).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
+  const enTete = () => { for (const t of document.querySelectorAll('table')) for (const r of (t.rows || [])) { const c = cel(r); if (c.length >= 5 && c.some(x => /^Nom$/i.test(x)) && c.some(x => /^Pr[ée]nom$/i.test(x))) return c; } return null; };
   const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const inactif = e => e.disabled || e.getAttribute('aria-disabled') === 'true' || /(^|[\s_-])(disabled|inactive)([\s_-]|$)/i.test(e.className || '') || (e.parentElement && /(^|[\s_-])disabled([\s_-]|$)/i.test(e.parentElement.className || ''));
   const suivant = () => {
@@ -22,20 +26,28 @@
   let stop = false; box.innerHTML = '<b>Récupération de la liste…</b><div id="__re_i">Lecture de la page 1</div><button id="__re_s" style="margin-top:8px;padding:4px 10px;border:0;border-radius:6px;cursor:pointer">Arrêter et télécharger</button>';
   document.body.appendChild(box); box.querySelector('#__re_s').onclick = () => { stop = true; };
   const info = t => { box.querySelector('#__re_i').textContent = t; };
+  // revenir à la page 1 si on est plus loin (liste « Pages : [n] de N »)
+  const selPage = [...document.querySelectorAll('select')].find(x => x.options.length > 1 && [...x.options].every(o => /^\d+$/.test(o.text.trim())) && (() => { let e = x; for (let i = 0; i < 4 && e; i++, e = e.parentElement) if (/Pages?\s*:/i.test(e.innerText || '')) return true; return false; })());
+  if (selPage && selPage.selectedIndex > 0) {
+    info('Retour à la page 1…');
+    const av = (table() ? donnees(table()).map(txt).join('|') : ''); selPage.selectedIndex = 0; selPage.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); if (tt && donnees(tt).map(txt).join('|') !== av) break; }
+  }
   const t0 = table(); if (!t0) { box.remove(); window.__recupEmarg = 0; alert('Aucun tableau « Nom / Prénom » trouvé. Lance d\'abord la recherche (case « Emargé » cochée), attends l\'affichage du tableau, puis reclique sur le favori.'); return; }
   let entetes = null; const vues = new Map(); let page = 0;
   while (true) {
     page++;
     const t = table(); if (!t) break;
-    const ls = lignes(t);
-    if (!entetes) { const h = ls.find(r => r.querySelector('th')) || ls[0]; entetes = [...h.querySelectorAll('th, td, [role=columnheader]')].map(txt); }
-    ls.forEach(r => { if (r.querySelector('th')) return; const v = [...r.querySelectorAll('td, [role=cell], [role=gridcell]')].map(txt); if (v.filter(Boolean).length >= 2) vues.set(v.join('\u0001'), v); });
+    const ls = donnees(t);
+    if (!entetes) entetes = enTete() || cel(ls[0]).map((x, i) => 'Colonne ' + (i + 1));
+    ls.forEach(r => { const v = cel(r); if (v.filter(Boolean).length >= 2) vues.set(v.join('\u0001'), v); });
+    if (page === 1 && !vues.size) { info('Aucune ligne lue : envoie une capture à Claude.'); break; }
     info(`Page ${page} lue · ${vues.size} personnes`);
     if (stop) break;
     const n = suivant(); if (!n || inactif(n)) break;
-    const avant = ls.filter(r => !r.querySelector('th')).map(txt).join('|');
+    const avant = ls.map(txt).join('|');
     n.click();
-    let ok = false; for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); const ap = tt ? lignes(tt).filter(r => !r.querySelector('th')).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
+    let ok = false; for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
     if (!ok) break;           // la page ne change plus : c'était la dernière
     if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
     const att = 3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0); // 3 à 7 s, et une pause plus longue de temps en temps
