@@ -47,11 +47,12 @@
     const n = suivant(); if (!n || inactif(n)) break;
     const avant = ls.map(txt).join('|');
     n.click();
-    let ok = false; for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
+    let ok = false; for (let i = 0; i < 50; i++) { await pause(120 + Math.random() * 160); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
     if (!ok) break;           // la page ne change plus : c'était la dernière
     if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
-    const att = 3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0); // 3 à 7 s, et une pause plus longue de temps en temps
-    for (let w = att; w > 0 && !stop; w -= 250) { info(`Page ${page} lue · ${vues.size} personnes · suivante dans ${Math.ceil(w / 1000)} s`); await pause(250); }
+    const att = Math.round(3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0)); // en millisecondes // 3 à 7 s, et une pause plus longue de temps en temps
+    const fin = performance.now() + att; // durée au millième près (ex. 3,256 s), sans arrondi
+    for (let r = att; r > 0 && !stop; r = fin - performance.now()) { info(`Page ${page} lue · ${vues.size} personnes · suivante dans ${(r / 1000).toFixed(1).replace('.', ',')} s`); await pause(Math.min(200 + Math.random() * 100, r)); }
     if (stop) break;
     if (page > 3000) break;
   }

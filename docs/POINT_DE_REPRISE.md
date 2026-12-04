@@ -1,8 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°79** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°80** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 
-- **n°79** : favori — 1er essai réel : « 0 personne sur 1 page » (le tableau de données contient la pagination en tableau imbriqué → écarté). Désormais : tableau = celui qui a le plus de lignes DIRECTES (t.rows / r.cells) d'au moins 5 cellules sans champ de saisie ; en-têtes cherchés dans n'importe quelle ligne Nom/Prénom ; retour automatique à la page 1 via la liste « Pages : [n] » ; arrêt avec message si 0 ligne lue.
+- **n°79** : favori — 1er essai réel : « 0 personne sur 1 page » (le tableau de données contient la pagination en tableau imbriqué → écarté). Désormais : tableau = celui qui a le plus de lignes DIRECTES (t.rows / r.cells) d'au moins 5 cellules sans champ de saisie ; en-têtes cherchés dans n'importe quelle ligne Nom/Prénom ; retour automatique à la page 1 via la liste « Pages : [n] » ; arrêt avec message si 0 ligne lue. n°80 : pause au millième près (performance.now, plus de pas de 250 ms), sondage du changement de page à intervalle aléatoire 120-280 ms.
 
 - **n°78** : délégués académiques = pas d'accès à l'émargement national → `Scrutins.verifiable()` exclut csamen et capn (et tout scrutin « ministériel/nationale ») du calcul : « a voté à tout » = tous ses scrutins académiques (titulaire : CSA-A + CAPA/CAPD ; contractuel : CSA-A + CCP). Recalcul de p.vote.aVote au démarrage (migrate).
 
