@@ -49,7 +49,7 @@ const Votants = {
       <div class="actions">${can('vot.modifier') ? `<button class="btn" onclick="Votants.saisieRapide()">+ Saisie rapide d'un sympathisant</button>` : ''}
       <button class="btn sec" onclick="Votants.imprimer()">🖨 Imprimer le cahier</button>
       ${can('adh.exporter') ? `<button class="btn sec" onclick="Votants.exporter()">Exporter</button>` : ''}
-      ${paquet ? `<button class="btn red" onclick="Votants.exporterRetour()">⇧ Renvoyer mon retour au responsable</button>` : ''}</div></div>
+      ${paquet ? `<button class="btn red" onclick="${D.meta.invitation && D.meta.invitation.cle ? 'Equipe.envoyerRetour()' : 'Votants.exporterRetour()'}">⇧ Renvoyer mon retour au responsable</button>` : ''}</div></div>
       ${paquet ? `<div class="alert">Paquet reçu le ${fmtDate(paquet.date)} de ${esc(paquet.de || 'la section')}. Quand tu as fait tes appels, clique sur « Renvoyer mon retour » et transmets le fichier obtenu.</div>` : ''}
       <p class="small mut noprint">Les adhérents retraités (${P.visibles().filter(p => p.statut === 'RETR').length}) ne votent pas aux élections professionnelles : ils n'apparaissent pas dans le cahier.</p>
       ${Votants.docsFO()}

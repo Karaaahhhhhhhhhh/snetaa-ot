@@ -133,7 +133,7 @@ const Equipe = {
       for (const f of l) {
         try {
           const o = jsonSur(await Equipe.canal.lire(f.path_display));
-          const { u, r } = await Equipe.ouvrirRetour(o);
+          const { u, r } = o && o.snetaaEnc ? await Equipe.ouvrirRetourMdp(o, f.name) : await Equipe.ouvrirRetour(o);
           if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
           const st = Votants.appliquerRetour(r, u);
           await Equipe.canal.deplacer(f.path_display, Equipe.DOSSIER_RETOURS + '/traites/' + f.name);
@@ -203,6 +203,20 @@ const Equipe = {
     const o = jsonSur(txt); if (o.type !== 'retour-equipe') return false;
     const { u, r } = await Equipe.ouvrirRetour(o); if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
     return Votants.appliquerRetour(r, u);
+  },
+  /* retour « militant » protégé par un mot de passe choisi par l'expéditeur (bouton du cahier de votants) */
+  async ouvrirRetourMdp(o, nom) {
+    for (let essai = 0; essai < 3; essai++) {
+      const mdp = await UI.prompt('Retour protégé par un mot de passe', `${nom} — ce retour a été protégé par un mot de passe choisi par le militant (il te l'a normalement envoyé par SMS). Mot de passe :`, '', 'text');
+      if (mdp == null) throw new Error('mot de passe non saisi : fichier laissé dans le dépôt');
+      let r; try { r = await Crypto.decrypt(JSON.stringify(o), mdp.trim()); } catch (e) { UI.toast('Mot de passe incorrect', 'r'); continue; }
+      if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
+      const u = r.militant && D.users.find(x => x.id === r.militant.id);
+      if (!u) throw new Error('militant inconnu sur cet appareil');
+      if (u.actif === false) throw new Error('accès de ' + u.prenom + ' ' + u.nom + ' révoqué');
+      return { u, r };
+    }
+    throw new Error('mot de passe incorrect : fichier laissé dans le dépôt');
   },
   /* identifie l'expéditeur et déchiffre (clé de l'invitation actuelle, ou d'une invitation précédente) ; messages d'erreur explicites */
   async ouvrirRetour(o) {
