@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°81';
+const APP_VERSION = '2026-12-02 n°82';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -681,7 +681,7 @@ const UI = {
   },
   /* sélection multiple */
   selToggle(id, on) { on ? UI.sel.add(id) : UI.sel.delete(id); UI.selInfo(); },
-  selAll(ids, on) { ids.forEach(id => on ? UI.sel.add(id) : UI.sel.delete(id)); $$('input.rowsel').forEach(c => c.checked = on); UI.selInfo(); },
+  selAll(ids, on) { const vis = typeof TX !== 'undefined' && TX.visibles(); if (vis) ids = ids.filter(id => vis.has(id)); ids.forEach(id => on ? UI.sel.add(id) : UI.sel.delete(id)); $$('input.rowsel').forEach(c => { const r = c.closest('tr'); if (!r || r.style.display !== 'none') c.checked = on; }); UI.selInfo(); },
   selInfo() { const e = $('#selinfo'); if (e) e.textContent = UI.sel.size ? UI.sel.size + ' sélectionné(s)' : ''; }
 };
 document.addEventListener('click', e => { if (!e.target.closest('#gresults') && !e.target.closest('#globalSearch')) { const g = $('#gresults'); if (g) g.classList.add('hidden'); } });

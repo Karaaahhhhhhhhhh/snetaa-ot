@@ -7,7 +7,7 @@ const Votants = {
   /* Les retraités ne votent pas aux élections professionnelles : ils sont exclus du cahier de votants */
   ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe'; },
   vis() { return P.visibles().filter(Votants.ep); },
-  f: { q: '', cat: '', int: '', mil: '', etab: '', dep: '', contact: '', vote: '', lim: 300 },
+  f: { q: '', cat: '', int: '', mil: '', etab: '', dep: '', contact: '', vote: '', lim: 100000 },
   lastContact(p) { const c = p.vote.contacts; return c.length ? c.reduce((a, b) => (a.date || '') > (b.date || '') ? a : b) : null; },
   filtered() {
     const f = Votants.f, q = norm(f.q);
@@ -35,7 +35,7 @@ const Votants = {
     const m = new Map(); P.visibles().forEach(p => p.affectations.forEach(a => { if (a.uai && SEP.m.has(a.uai)) { const r = SEP.etab(a.uai); if (r) a = { uai: r.uai, nom: r.nom, ville: r.ville }; } const k = a.uai || a.nom; if (k && !m.has(k)) m.set(k, (a.nom || a.uai) + (a.ville ? ' (' + a.ville + ')' : '')); }));
     return Array.from(m.entries()).sort((a, b) => a[1] < b[1] ? -1 : 1);
   },
-  setF(k, v) { Votants.f[k] = v; Votants.f.lim = 300; Votants.renderList(); },
+  setF(k, v) { Votants.f[k] = v; Votants.f.lim = 100000; Votants.renderList(); },
   /* listes et professions de foi de la FNEC FP-FO (publications « Élections professionnelles ») */
   docsFO() {
     const l = typeof Pubs !== 'undefined' ? Pubs.elections() : []; if (!l.length) return '';
@@ -64,6 +64,7 @@ const Votants = {
         <select onchange="Votants.setF('contact',this.value)">${UI.opts([['oui', 'Déjà contactés'], ['non', 'Jamais contactés']], f.contact, 'Contactés ou non')}</select>
         <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté à tout'], ['partiel', 'A voté en partie (scrutin manquant)'], ['non', 'N\'a pas (encore) tout voté'], ['rien', 'N\'a voté à aucun scrutin']], f.vote, 'Vote : tous')}</select>
         ${AnneesAdh.bouton('votants')}
+        <button class="btn sm sec" onclick="Rapport.ouvrir()">📄 État des lieux (PDF)</button>
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.modifier') ? `<button class="btn sm sec" onclick="Votants.bulkIntention()">Intention de vote</button>` : ''}
@@ -71,17 +72,17 @@ const Votants = {
       </div></div><div id="votlist"></div>`;
     Votants.renderList();
   },
-  ids() { return UI.sel.size ? Array.from(UI.sel) : Votants.filtered().map(p => p.id); },
+  ids() { return UI.sel.size ? Array.from(UI.sel) : TX.garder('votants', Votants.filtered().map(p => p.id)); },
   renderDeb: debounce(() => Votants.renderList(), 200),
   renderList() {
     const l = Votants.filtered(), lim = Votants.f.lim;
     const nContact = l.filter(p => p.vote.contacts.length).length, nVote = l.filter(p => p.vote.aVote).length, nSur = l.filter(p => ['sur', 'probable'].includes(p.vote.intention)).length;
     const ed = can('vot.modifier');
     $('#votlist').innerHTML = `<p class="small"><b>${plural(l.length, 'personne')}</b> · ${nContact} contactée(s) · ${nSur} vote FO sûr ou probable · <b>${nVote} ont voté</b></p>
-      <div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Dernière adhésion</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
+      <div class="tablewrap"><table data-tx="votants"><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Dernière adhésion</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
       ${l.slice(0, lim).map(p => {
       const lc = Votants.lastContact(p), it = intention(p.vote.intention), tel = p.telPortable || p.telFixe;
-      return `<tr><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
+      return `<tr data-pid="${p.id}"><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
         <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a><div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tel ? ` · <a href="tel:${esc(phoneIntl(tel))}">${esc(tel)}</a>` : ''}</div></td>
         <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p))}</td>
         <td>${ed ? `<select style="border-left:6px solid ${it[2]};min-width:150px" onchange="Votants.setInt('${p.id}',this.value);this.style.borderLeftColor=intention(this.value)[2]">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : `<span class="dot" style="background:${it[2]}"></span>${esc(it[1])}`}</td>
@@ -155,7 +156,7 @@ const Votants = {
     App.route();
   },
   exporter() {
-    exportXLSX('cahier_votants_' + todayISO() + '.xlsx', { 'Cahier de votants': Votants.filtered().map(p => { const lc = Votants.lastContact(p); return Object.assign(Adh.row(p), { 'Dernier contact': lc ? fmtDate(lc.date) + ' ' + (lc.resultat || '') : '', 'Nb contacts': p.vote.contacts.length, 'Date du vote': fmtDate(p.vote.dateVote) }); }) });
+    exportXLSX('cahier_votants_' + todayISO() + '.xlsx', { 'Cahier de votants': TX.garder('votants', Votants.filtered().map(p => p.id)).map(P.get).map(p => { const lc = Votants.lastContact(p); return Object.assign(Adh.row(p), { 'Dernier contact': lc ? fmtDate(lc.date) + ' ' + (lc.resultat || '') : '', 'Nb contacts': p.vote.contacts.length, 'Date du vote': fmtDate(p.vote.dateVote) }); }) });
   },
   imprimer() {
     const l = Votants.filtered(); const groups = {};
@@ -465,7 +466,7 @@ const Votants = {
     const etabs = {}; tous.forEach(p => { const k = P.etab(p) || '?'; etabs[k] = etabs[k] || [0, 0, 0]; etabs[k][0]++; if (p.vote.aVote) etabs[k][1]++; if (['sur', 'probable'].includes(p.vote.intention)) etabs[k][2]++; });
     const jours = D.emargements.filter(e => e.type === 'votants').sort((a, b) => a.dateListe < b.dateListe ? -1 : 1);
     let cum = 0; const evol = jours.map(e => { cum += e.nouveaux; return [fmtDate(e.dateListe), cum]; });
-    $('#main').innerHTML = `<div class="pagehead"><div><h1>Tableau de bord élections</h1><div class="mut small">${fmtDate(D.meta.elections.debut)} → ${fmtDate(D.meta.elections.fin)}</div></div><div class="actions"><button class="btn sec" onclick="window.print()">🖨 Imprimer</button></div></div>
+    $('#main').innerHTML = `<div class="pagehead"><div><h1>Tableau de bord élections</h1><div class="mut small">${fmtDate(D.meta.elections.debut)} → ${fmtDate(D.meta.elections.fin)}</div></div><div class="actions"><button class="btn" onclick="Rapport.ouvrir()">📄 État des lieux (PDF)</button><button class="btn sec" onclick="window.print()">🖨 Imprimer</button></div></div>
       <div class="tiles"><div class="tile"><div class="n">${adhAJ.length}</div><div class="l">adhérents à jour</div></div><div class="tile g"><div class="n">${pct(voted(adhAJ), adhAJ.length)}</div><div class="l">des adhérents à jour ont voté (${voted(adhAJ)})</div></div>
       <div class="tile v"><div class="n">${symp.length}</div><div class="l">sympathisants</div></div><div class="tile g"><div class="n">${pct(voted(symp), symp.length)}</div><div class="l">des sympathisants ont voté (${voted(symp)})</div></div>
       <div class="tile o"><div class="n">${pct(tous.filter(p => p.vote.contacts.length).length, tous.length)}</div><div class="l">de nos contacts déjà joints</div></div></div>

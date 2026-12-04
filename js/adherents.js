@@ -17,7 +17,7 @@ const Adh = {
     ['adresse', 'Adresse'], ['cp', 'Code postal'], ['ville', 'Ville'], ['statut', 'Statut / corps'], ['discipline', 'Code discipline'], ['classe', 'Classe / grade'], ['echelon', 'Échelon'], ['indice', 'Indice majoré'], ['datePromo', 'Date d\'accès à l\'échelon'],
     ['etabUAI', 'UAI établissement'], ['etabNom', 'Établissement'], ['academie', 'Académie'], ['datePremiereAdhesion', 'Date de première adhésion'], ['calendrier', 'Calendrier d\'adhésion']
   ],
-  f: { q: '', cat: '', cotis: '', statut: '', disc: '', dep: '', etab: '', mil: '', flag: '', fonc: '', sort: 'nom', lim: 300 },
+  f: { q: '', cat: '', cotis: '', statut: '', disc: '', dep: '', etab: '', mil: '', flag: '', fonc: '', sort: 'nom', lim: 100000 },
   /* ---------- Fonctions syndicales et accès ---------- */
   RANG: { S3: 1, S3A: 2, TRES: 3, TRESA: 4, S2: 5, S2A: 6, S1: 7, S1A: 8, BUR: 9, REP: 10 },
   acces(p) {
@@ -134,7 +134,7 @@ const Adh = {
         <select onchange="Adh.setF('flag',this.value)">${UI.opts([['emailInvalide', 'Mail en erreur'], ['sansEmail', 'Sans mail'], ['sansTel', 'Sans téléphone'], ['acad', 'Changement d\'académie'], ['corps', 'Changement de corps / syndicat'], ['civil', 'Calendrier civil (ex-FO)'], ['diff', 'Modifs à signaler']], f.flag, 'Aucun signalement')}</select>
         <select id="adhfonc" onchange="Adh.setF('fonc',this.value);Adh.renderChips()">${UI.opts(Adh.FONCS, f.fonc, 'Fonction : toutes')}</select>
         ${AnneesAdh.bouton('adherents')}
-        <button class="btn ghost sm" onclick="Adh.f={q:'',cat:'',cotis:'',statut:'',disc:'',dep:'',etab:'',mil:'',flag:'',fonc:'',sort:'nom',lim:300};Adh.page()">Réinitialiser</button>
+        <button class="btn ghost sm" onclick="Adh.f={q:'',cat:'',cotis:'',statut:'',disc:'',dep:'',etab:'',mil:'',flag:'',fonc:'',sort:'nom',lim:100000};Adh.page()">Réinitialiser</button>
       </div>
       <div class="toolbar" id="adhchips" style="gap:.4rem;flex-wrap:wrap">${Adh.chipsFonction()}
       </div>
@@ -147,15 +147,15 @@ const Adh = {
       </div></div><div id="adhlist"></div>`;
     Adh.renderList();
   },
-  selIds() { return UI.sel.size ? Array.from(UI.sel) : Adh.filtered().map(p => p.id); },
+  selIds() { return UI.sel.size ? Array.from(UI.sel) : TX.garder('adherents', Adh.filtered().map(p => p.id)); },
   renderListDeb: debounce(() => Adh.renderList(), 200),
   sortBy(k) { Adh.f.sort = Adh.f.sort === k ? '-' + k : k; Adh.renderList(); },
   renderList() {
     const l = Adh.filtered(), lim = Adh.f.lim;
     $('#adhcount').textContent = plural(l.length, 'fiche') + ' affichée' + (l.length > 1 ? 's' : '');
     const th = (k, t) => `<th class="sort" onclick="Adh.sortBy('${k}')">${t}${Adh.f.sort === k ? ' ▲' : Adh.f.sort === '-' + k ? ' ▼' : ''}</th>`;
-    $('#adhlist').innerHTML = `<div class="tablewrap"><table><thead><tr><th><input type="checkbox" onclick="UI.selAll(${JSON.stringify(l.slice(0, lim).map(p => p.id)).replace(/"/g, '&quot;')},this.checked)"></th>${th('nom', 'Nom')}${th('fonc', 'Fonction')}${th('statut', 'Statut / discipline')}${th('etab', 'Établissement')}${th('dep', 'Dép.')}${th('cotis', 'Cotisation')}${th('adh', 'Dernière adhésion')}<th class="hide-m">Contact</th><th class="hide-m">Militant</th></tr></thead><tbody>
-      ${l.slice(0, lim).map(p => `<tr class="click" onclick="if(event.target.type!=='checkbox')App.go('fiche/${p.id}')">
+    $('#adhlist').innerHTML = `<div class="tablewrap"><table data-tx="adherents"><thead><tr><th><input type="checkbox" onclick="UI.selAll(${JSON.stringify(l.slice(0, lim).map(p => p.id)).replace(/"/g, '&quot;')},this.checked)"></th>${th('nom', 'Nom')}${th('fonc', 'Fonction')}${th('statut', 'Statut / discipline')}${th('etab', 'Établissement')}${th('dep', 'Dép.')}${th('cotis', 'Cotisation')}${th('adh', 'Dernière adhésion')}<th class="hide-m">Contact</th><th class="hide-m">Militant</th></tr></thead><tbody>
+      ${l.slice(0, lim).map(p => `<tr data-pid="${p.id}" class="click" onclick="if(event.target.type!=='checkbox')App.go('fiche/${p.id}')">
         <td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
         <td><b>${esc(P.full(p))}</b>${p.calendrier === 'civil' ? ' <span class="tag v" title="Calendrier civil (1er janvier - 31 décembre)">civil</span>' : ''}${p.changementAcademie ? ' <span class="tag w">→ ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''}${p.changementCorps ? ' <span class="tag w" title="Changement de corps">→ ' + esc(p.changementCorps.syndicat) + '</span>' : ''}</td>
         <td>${Mandats.tags(p)} ${Adh.badgeAcces(p)}</td>

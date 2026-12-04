@@ -8,7 +8,7 @@
 'use strict';
 const Partic = {
   DEPS: { '18': 'Cher', '28': 'Eure-et-Loir', '36': 'Indre', '37': 'Indre-et-Loire', '41': 'Loir-et-Cher', '45': 'Loiret' },
-  f: { q: '', dep: '', type: 'lp', nous: '', tri: 'plp', sens: -1, lim: 150 },
+  f: { q: '', dep: '', type: 'lp', nous: '', tri: 'plp', sens: -1, lim: 100000 },
   d() { return D.participation; },
 
   /* ---------- lecture des fichiers ---------- */
@@ -124,6 +124,9 @@ const Partic = {
     const v = Partic.pct(a), c = ref == null ? '#601080' : v >= ref ? '#2e7d32' : v >= ref * .7 ? '#E86800' : '#C80030';
     return `<span style="display:inline-block;width:70px;height:8px;background:#eee;border-radius:4px;vertical-align:middle;margin-right:.3rem"><span style="display:block;height:100%;width:${Math.min(100, v * 2)}%;background:${c};border-radius:4px"></span></span>${Partic.fp(a)}`;
   },
+  derListe() { return (D.emargements || []).filter(e => e.type === 'votants').sort((a, b) => a.date < b.date ? -1 : 1).pop(); },
+  /* nos collègues du cahier de votants et leur situation : tout / partiel / rien */
+  nosVotes() { const l = typeof Votants !== 'undefined' ? Votants.vis() : P.visibles(); return l.filter(p => p.vote && (typeof AnneesAdh === 'undefined' || AnneesAdh.visible(p))).map(p => [p, p.vote.aVote ? 'tout' : Scrutins.etat(p).aucun ? 'rien' : 'partiel']); },
   csaIdx() { return Partic.d().S.findIndex(Partic.estCSA); },
   estPLP(ci) { return /lyc[ée]e professionnel/i.test(Partic.d().C[ci]); },
   courbe(groupes, inscrits) {
@@ -142,9 +145,9 @@ const Partic = {
 
   /* ---------- page ---------- */
   page() {
-    const p = Partic.d(), imp = can('vot.modifier') ? `<button class="btn" onclick="Partic.importer()">⇧ Importer un fichier d'émargement</button>` : '';
+    const p = Partic.d(), imp = (can('vot.modifier') ? `<button class="btn" onclick="Partic.importer()">⇧ Importer le fichier statistique du rectorat</button>` : '') + `<button class="btn sec" onclick="Rapport.ouvrir()">📄 État des lieux (PDF)</button>`;
     const tete = `<div class="pagehead"><div><h1>Participation (fichiers du rectorat)</h1><div class="mut">${p ? `Dernier fichier : extraction du <b>${fmtDT(p.extrait)}</b> · ${plural(p.imports.length, 'fichier')} reçu(s)` : 'Aucun fichier importé.'}</div></div><div class="toolbar">${imp}${p ? '<button class="btn sec" onclick="Partic.exporter()">Exporter (Excel)</button>' : ''}</div></div>
-      <div class="alert"><b>Fichiers anonymes :</b> le rectorat ne donne ni nom ni prénom, seulement le statut, le corps, l'établissement, le scrutin et l'heure de vote. On ne peut donc pas savoir <i>qui</i> a voté, seulement <i>où</i> et <i>quels personnels</i> votent ; le « A voté » du cahier de votants reste à renseigner avec les militants. Importe simplement chaque nouveau fichier (zip ou csv) : le plus récent remplace le détail, l'évolution est gardée.</div>`;
+      <div class="alert small"><b>Deux sources se complètent :</b> le <b>fichier statistique du rectorat</b> (zip importé ici : tous les électeurs, votants ou non → taux de participation par établissement, corps, département) et la <b>liste d'émargement nominative</b> récupérée sur le portail du bureau de vote (importée dans <a href="#/emargement">Qui a voté ?</a>${Partic.derListe() ? ', dernière liste importée le ' + fmtDT(Partic.derListe().date) : ''} → qui, parmi nos collègues, a voté et à quels scrutins). Les colonnes « Nos collègues » croisent les deux.</div>`;
     if (!p) { $('#main').innerHTML = tete; return; }
     const csa = Partic.csaIdx(), C = p.C, E = p.E;
     const tCSA = Partic.agr(x => x[2] === csa, () => 't').t || [0, 0], tPLP = Partic.agr(x => x[2] === csa && Partic.estPLP(x[1]), () => 't').t || [0, 0], tous = Partic.agr(null, () => 't').t;
@@ -169,17 +172,18 @@ const Partic = {
   lignesEtabs() {
     const p = Partic.d(), csa = Partic.csaIdx(), m = {}, nous = Etabs.compte ? Etabs.compte() : {};
     const parRac = {}; Object.entries(nous).forEach(([u, c]) => { const r = (typeof SEP !== 'undefined' && SEP.racine) ? SEP.racine(u) : u; const a = parRac[r] = parRac[r] || { adh: 0, aj: 0, symp: 0 }; a.adh += c.adh; a.aj += c.aj; a.symp += c.symp; });
+    Partic.nosVotes().forEach(([p, st]) => { const u = P.uais(p)[0]; if (!u) return; const r = (typeof SEP !== 'undefined' && SEP.racine) ? SEP.racine(u) : u; const a = parRac[r] = parRac[r] || { adh: 0, aj: 0, symp: 0 }; a.suivis = (a.suivis || 0) + 1; if (st === 'tout') a.ont = (a.ont || 0) + 1; else a.relancer = (a.relancer || 0) + 1; });
     // une ligne par établissement : la SEP d'un lycée polyvalent est regroupée avec son lycée
     p.R.forEach(x => { if (x[2] !== csa) return; const [nom, cp, uai] = p.E[x[0]], k = uai || 'i' + x[0];
       const e = m[k] = m[k] || { nom, cp, uai, t: [0, 0], plp: [0, 0] }; if (/^Section d/i.test(e.nom) && !/^Section d/i.test(nom)) { e.nom = nom; e.cp = cp; }
       e.t[0] += x[4]; e.t[1] += x[5]; if (Partic.estPLP(x[1])) { e.plp[0] += x[4]; e.plp[1] += x[5]; } });
-    return Object.values(m).map(e => Object.assign(e, { nous: (e.uai && parRac[e.uai]) || { adh: 0, aj: 0, symp: 0 } }));
+    return Object.values(m).map(e => Object.assign(e, { nous: Object.assign({ adh: 0, aj: 0, symp: 0, suivis: 0, ont: 0, relancer: 0 }, (e.uai && parRac[e.uai]) || {}) }));
   },
   priorites(refPLP) {
-    const l = Partic.lignesEtabs().filter(e => e.plp[0] >= 3 && (e.nous.adh + e.nous.symp) > 0 && Partic.pct(e.plp) < refPLP).sort((a, b) => (b.nous.adh + b.nous.symp) * (refPLP - Partic.pct(b.plp)) - (a.nous.adh + a.nous.symp) * (refPLP - Partic.pct(a.plp)));
+    const l = Partic.lignesEtabs().filter(e => e.plp[0] >= 3 && e.nous.relancer > 0 && Partic.pct(e.plp) < refPLP).sort((a, b) => b.nous.relancer * (refPLP - Partic.pct(b.plp) + 1) - a.nous.relancer * (refPLP - Partic.pct(a.plp) + 1));
     if (!l.length) return '';
-    return `<div class="card" style="border-left:4px solid #C80030"><h3 style="margin-top:0">🎯 À relancer en priorité</h3><p class="small mut" style="margin-top:-.3rem">Établissements où nous avons des adhérents ou des contacts et où les PLP votent moins que la moyenne académique des PLP (${refPLP.toFixed(1).replace('.', ',')} %). Clic : ouvre le cahier de votants filtré sur l'établissement.</p>
-      <div class="tablewrap"><table><thead><tr><th>Établissement</th><th>PLP : participation</th><th>Nos adhérents</th><th>Nos contacts</th></tr></thead><tbody>${l.slice(0, 25).map(e => `<tr class="click" onclick="Partic.versCahier('${e.uai}')"><td><b>${esc(e.nom.split(' - ')[0])}</b> <span class="small mut">${esc(e.cp)}</span></td><td class="nowrap">${Partic.barre(e.plp, refPLP)} <span class="small mut">${e.plp[1]}/${e.plp[0]}</span></td><td>${e.nous.adh}</td><td>${e.nous.symp}</td></tr>`).join('')}</tbody></table></div></div>`;
+    return `<div class="card" style="border-left:4px solid #C80030"><h3 style="margin-top:0">🎯 À relancer en priorité</h3><p class="small mut" style="margin-top:-.3rem">Établissements où des collègues de notre cahier n'ont pas encore (tout) voté et où les PLP votent moins que la moyenne académique des PLP (${refPLP.toFixed(1).replace('.', ',')} %). Clic : ouvre le cahier de votants filtré sur l'établissement.</p>
+      <div class="tablewrap"><table><thead><tr><th>Établissement</th><th>PLP : participation</th><th>Nos collègues à relancer</th><th>Nos collègues qui ont voté</th></tr></thead><tbody>${l.slice(0, 25).map(e => `<tr class="click" onclick="Partic.versCahier('${e.uai}')"><td><b>${esc(e.nom.split(' - ')[0])}</b> <span class="small mut">${esc(e.cp)}</span></td><td class="nowrap">${Partic.barre(e.plp, refPLP)} <span class="small mut">${e.plp[1]}/${e.plp[0]}</span></td><td><b style="color:#C80030">${e.nous.relancer}</b></td><td>${e.nous.ont}</td></tr>`).join('')}</tbody></table></div></div>`;
   },
   versCahier(uai) { if (!uai) return; Votants.f = Object.assign({}, Votants.f, { etab: uai, q: '' }); App.go('votants'); },
   tableEtabs(refPLP, refAll) {
@@ -194,8 +198,8 @@ const Partic = {
       <select onchange="Partic.f.type=this.value;Partic.page()">${UI.opts([['lp', 'Établissements avec des PLP'], ['', 'Tous les établissements']], f.type)}</select>
       <label class="chk"><input type="checkbox" ${f.nous ? 'checked' : ''} onchange="Partic.f.nous=this.checked?'1':'';Partic.page()"> Seulement là où nous avons des adhérents / contacts</label></div>
       <div class="small mut">${plural(l.length, 'établissement')}</div>
-      <div class="tablewrap"><table><thead><tr>${th('nom', 'Établissement')}${th('ins', 'Électeurs')}${th('pct', 'Participation')}${th('plp', 'PLP')}${th('plpPct', 'Participation PLP')}${th('nous', 'Nos adh. / contacts')}</tr></thead><tbody>
-      ${l.slice(0, f.lim).map(e => `<tr ${e.uai ? `class="click" onclick="Partic.versCahier('${e.uai}')"` : ''}><td>${esc(e.nom.split(' - ')[0])} <span class="small mut">${esc(e.cp)}</span></td><td>${e.t[0]}</td><td class="nowrap">${Partic.barre(e.t, refAll)}</td><td>${e.plp[0] || ''}</td><td class="nowrap">${e.plp[0] ? Partic.barre(e.plp, refPLP) + ` <span class="small mut">${e.plp[1]}/${e.plp[0]}</span>` : ''}</td><td>${e.nous.adh || e.nous.symp ? e.nous.adh + ' / ' + e.nous.symp : ''}</td></tr>`).join('')}</tbody></table></div>
+      <div class="tablewrap"><table><thead><tr>${th('nom', 'Établissement')}${th('ins', 'Électeurs')}${th('pct', 'Participation')}${th('plp', 'PLP')}${th('plpPct', 'Participation PLP')}${th('nous', 'Nos adh. / contacts')}<th>Nos collègues : ont voté</th><th>Nos collègues : à relancer</th></tr></thead><tbody>
+      ${l.slice(0, f.lim).map(e => `<tr ${e.uai ? `class="click" onclick="Partic.versCahier('${e.uai}')"` : ''}><td>${esc(e.nom.split(' - ')[0])} <span class="small mut">${esc(e.cp)}</span></td><td>${e.t[0]}</td><td class="nowrap">${Partic.barre(e.t, refAll)}</td><td>${e.plp[0] || ''}</td><td class="nowrap">${e.plp[0] ? Partic.barre(e.plp, refPLP) + ` <span class="small mut">${e.plp[1]}/${e.plp[0]}</span>` : ''}</td><td>${e.nous.adh || e.nous.symp ? e.nous.adh + ' / ' + e.nous.symp : ''}</td><td>${e.nous.ont || ''}</td><td>${e.nous.relancer ? '<b style="color:#C80030">' + e.nous.relancer + '</b>' : ''}</td></tr>`).join('')}</tbody></table></div>
       ${l.length > f.lim ? `<p><button class="btn sec sm" onclick="Partic.f.lim+=300;Partic.page()">Afficher plus</button></p>` : ''}`;
   },
   exporter() {
