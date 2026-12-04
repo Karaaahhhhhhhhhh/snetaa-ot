@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°83';
+const APP_VERSION = '2026-12-02 n°84';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -312,6 +312,7 @@ function migrate() {
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   majCorrectifV2();
+  majModelesV3();
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -371,6 +372,20 @@ function majCorrectifV2() {
   ids.forEach(id => { const n = def.find(m => m.id === id), o = D.modeles.find(m => m.id === id); if (n && o) { o.corps = n.corps; o.nom = n.nom; } });
   (D.envoisPrep || []).forEach(l => { if (!ids.includes(l.modele)) return; const mo = D.modeles.find(m => m.id === l.modele); l.items.forEach(i => { const p = P.get(i.pid); if (!i.envoye && p && mo) i.texte = Comm.remplir(mo.corps || '', p); }); });
   M.correctifV2 = todayISO();
+}
+/* 4 déc. 2026 : modèles revus (vote en cours, variantes tu / vous, anciens adhérents). Un modèle par défaut jamais modifié
+   par l'utilisateur (texte identique à l'ancien modèle par défaut) est remplacé ; un modèle personnalisé est gardé tel quel. */
+function majModelesV3() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.modelesV3 || typeof Comm === 'undefined' || !D.modeles.length) return;
+  const ANCIENS = {"vote-importance": "mos939", "vote-aide": "1uqh9bs", "vote-ouvert": "165uem9", "relance-vote": "bbichy", "sms-vote": "pgk9o7", "sms-ouvert": "nqlpgg", "sms-relance": "1qhgup4", "sms-v26-guide": "oqfnzg", "sms-v26-etapes": "1o57xt2", "sms-v26-scrutins": "1fr3p2r", "sms-v26-aide": "yne63u", "sms-v26-manque": "nz060v", "sms-v26-dernier": "pj8qak", "mail-v26-guide": "rx5crp", "mail-v26-retr": "xm2b84", "sms-v26-service": "gp064y", "sms-v26-correctif": "1b1kimx", "sms-v26-correctif-vous": "1rygz3b", "mail-v26-correctif": "28v12q", "sms-v26-retr": "1b0vjeo", "sms-v26-retr-relance": "1jvg3r2", "sms-v26-retr-transfert": "1ay0z22", "adhesion": "bnktoj", "sms-adhesion": "6oyrad", "relance-cotis": "4iwr2d", "relance-adh-encours": "1x2hwly", "sms-relance-adh": "1pcay08", "sms-cotis": "18hxcdm", "maj-infos": "1qqgeok"};
+  const h = s => { let x = 5381; for (const c of s) x = ((x * 33) ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+  let maj = 0, aj = 0;
+  Comm.defaultModeles().forEach(n => {
+    const o = D.modeles.find(x => x.id === n.id);
+    if (!o) { D.modeles.push(n); aj++; return; }
+    if (!o.perso && ANCIENS[o.id] && h(o.corps || '') === ANCIENS[o.id]) { Object.assign(o, { nom: n.nom, objet: n.objet, corps: n.corps, cat: n.cat }); maj++; }
+  });
+  M.modelesV3 = todayISO() + ' : ' + maj + ' mis à jour, ' + aj + ' ajoutés';
 }
 function majPonctuelles() {
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
