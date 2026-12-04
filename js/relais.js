@@ -22,9 +22,12 @@ const Scrutins = {
   },
   /* les délégués académiques ne voient pas l'émargement des scrutins nationaux (CSA ministériel, CAPN) */
   NATIONAUX: ['csamen', 'capn'],
+  court(sc) { return ({ csaa: 'le CSA académique', capa: 'ta CAP', ccp: 'ta CCP', csamen: 'le CSA ministériel', capn: 'la CAP nationale' })[sc.k] || sc.nom; },
+  heure(p, k) { const h = (p.vote.heures || {})[k]; return h ? fmtDate(h.slice(0, 10)) + ' à ' + h.slice(11, 16).replace(':', 'h') : (p.vote.scrutins[k] ? fmtDate(p.vote.scrutins[k]) : ''); },
   verifiable(s) { return !Scrutins.NATIONAUX.includes(s.k) && !/minist[ée]riel|nationale/i.test(s.nom); },
-  contractuel(p) { return ['CONTR', 'AED', 'AESH'].includes(p.statut); },
-  pour(p) { const c = Scrutins.contractuel(p); return Scrutins.liste().filter(s => s.pour === 'tous' || (s.pour === 'contractuels') === c); },
+  contractuel(p) { const e = ((p.vote && p.vote.elec) || {}).statut || ''; if (/contractuel/i.test(e)) return true; if (/titulaire|stagiaire/i.test(e)) return false; return ['CONTR', 'AED', 'AESH'].includes(p.statut); }, // le statut de la liste d'émargement prime
+  pour(p) { if (p.vote && p.vote.prive) return Scrutins.liste().filter(s => s.k === 'ccp'); // maîtres du privé : commission consultative mixte (CCMA/CCMI)
+    const c = Scrutins.contractuel(p); return Scrutins.liste().filter(s => s.pour === 'tous' || (s.pour === 'contractuels') === c); },
   etat(p) {
     if (p.vote.aVote && !Object.keys(p.vote.scrutins || {}).length) { p.vote.scrutins = {}; Scrutins.pour(p).forEach(s => { p.vote.scrutins[s.k] = p.vote.dateVote || todayISO(); }); }
     const l = Scrutins.pour(p).filter(Scrutins.verifiable), sc = p.vote.scrutins || {}; // scrutins nationaux non consultables : a voté à tout = a voté à tous ses scrutins académiques

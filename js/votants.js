@@ -25,6 +25,8 @@ const Votants = {
       if (f.contact === 'non' && p.vote.contacts.length) return false;
       if (f.vote === 'oui' && !p.vote.aVote) return false;
       if (f.vote === 'non' && p.vote.aVote) return false;
+      if (f.vote === 'partiel' && (p.vote.aVote || Scrutins.etat(p).aucun)) return false;
+      if (f.vote === 'rien' && !Scrutins.etat(p).aucun) return false;
       if (q && !norm([p.nom, p.prenom, P.etabs(p), p.discipline, p.email, p.telPortable].join(' ')).includes(q)) return false;
       return true;
     }).sort((a, b) => norm(P.etab(a) + P.full(a)) < norm(P.etab(b) + P.full(b)) ? -1 : 1);
@@ -60,7 +62,7 @@ const Votants = {
         <select onchange="Votants.setF('dep',this.value)">${UI.opts(Object.entries(REF.departements).map(([k, v]) => [k, k + ' ' + v]), f.dep, 'Tous dép.')}</select>
         ${can('adh.voir_tout') ? `<select onchange="Votants.setF('mil',this.value)">${UI.militantsOpts(f.mil, 'Tous militants')}<option value="_none" ${f.mil === '_none' ? 'selected' : ''}>Sans militant</option></select>` : ''}
         <select onchange="Votants.setF('contact',this.value)">${UI.opts([['oui', 'Déjà contactés'], ['non', 'Jamais contactés']], f.contact, 'Contactés ou non')}</select>
-        <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté'], ['non', 'N\'a pas (encore) voté']], f.vote, 'Vote : tous')}</select>
+        <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté à tout'], ['partiel', 'A voté en partie (scrutin manquant)'], ['non', 'N\'a pas (encore) tout voté'], ['rien', 'N\'a voté à aucun scrutin']], f.vote, 'Vote : tous')}</select>
         ${AnneesAdh.bouton('votants')}
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
@@ -109,12 +111,18 @@ const Votants = {
         }
       }]);
   },
+  etabDiff(p) {
+    const e = p.vote.elec; if (!e || !e.etab || typeof Partic === 'undefined' || !P.uais(p).length) return false;
+    const u = Partic.uaiDe(e.etab, e.cp); if (!u) return false; const r = x => (typeof SEP !== 'undefined' && SEP.racine) ? SEP.racine(x) : x;
+    return !P.uais(p).some(x => x === u || r(x) === r(u));
+  },
   ficheVote(p) {
     const ed = can('vot.modifier');
     return `<div class="card"><div class="kv"><div>Intention de vote</div><div>${ed ? `<select style="max-width:260px" onchange="Votants.setInt('${p.id}',this.value)">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : esc(intention(p.vote.intention)[1])}</div>
       <div>Militant référent</div><div>${can('vot.repartir') ? `<select style="max-width:260px" onchange="P.get('${p.id}').militant=this.value;P.touch(P.get('${p.id}'))">${UI.militantsOpts(p.militant, '—')}</select>` : esc(userName(p.militant))}</div>
       <div>Inscrit sur la liste électorale</div><div>${p.vote.electeur ? 'oui (' + fmtDate(p.vote.electeur) + ')' : '<span class="mut">non vérifié</span>'}</div>
-      <div>A voté</div><div>${Scrutins.pour(p).map(s => `<button class="btn sm ${p.vote.scrutins[s.k] ? 'ok' : 'ghost'}" style="margin:0 .2rem .2rem 0" ${ed ? `onclick="Scrutins.basculer('${p.id}','${s.k}')"` : 'disabled'} title="${p.vote.scrutins[s.k] ? 'voté le ' + fmtDate(p.vote.scrutins[s.k]) : 'pas encore'}">${p.vote.scrutins[s.k] ? '✔' : '○'} ${esc(s.nom)}</button>`).join('')} ${ed ? `<button class="btn sm ghost" onclick="Votants.toggleVote('${p.id}')">${p.vote.aVote ? 'tout annuler' : 'a voté pour tout'}</button>` : ''}<div class="small mut">${p.vote.sourceVote ? 'source : ' + esc(p.vote.sourceVote) : ''}</div></div>
+      <div>A voté</div><div>${Scrutins.pour(p).map(s => `<button class="btn sm ${p.vote.scrutins[s.k] ? 'ok' : 'ghost'}" style="margin:0 .2rem .2rem 0" ${ed ? `onclick="Scrutins.basculer('${p.id}','${s.k}')"` : 'disabled'} title="${p.vote.scrutins[s.k] ? 'voté le ' + Scrutins.heure(p, s.k) : 'pas encore'}${Scrutins.verifiable(s) ? '' : ' (scrutin national : non consultable, non pris en compte)'}">${p.vote.scrutins[s.k] ? '✔' : '○'} ${esc(s.nom)}</button>`).join('')} ${ed ? `<button class="btn sm ghost" onclick="Votants.toggleVote('${p.id}')">${p.vote.aVote ? 'tout annuler' : 'a voté pour tout'}</button>` : ''}<div class="small mut">${p.vote.sourceVote ? 'source : ' + esc(p.vote.sourceVote) : ''}</div></div>
+      ${p.vote.elec ? `<div>Selon la liste d'émargement</div><div class="small">${esc([p.vote.elec.statut, p.vote.elec.corps].filter(Boolean).join(' · '))}${p.vote.elec.etab ? '<br>' + esc(p.vote.elec.etab) + ' ' + esc(p.vote.elec.cp) : ''}${Votants.etabDiff(p) ? ' <span class="tag w" title="L\'établissement de la liste ne correspond pas à celui de la fiche">⚠ établissement différent</span>' : ''}${p.vote.elec.statut && (/contractuel/i.test(p.vote.elec.statut) !== ['CONTR', 'AED', 'AESH'].includes(p.statut)) ? ' <span class="tag w" title="Le statut de la liste d\'émargement (titulaire / contractuel) diffère de celui de la fiche : c\'est celui de la liste qui est utilisé pour les scrutins">⚠ statut différent</span>' : ''}<br><span class="mut">${Object.keys(p.vote.heures || {}).map(k => esc((Scrutins.liste().find(s => s.k === k) || { nom: 'vote' }).nom) + ' : ' + Scrutins.heure(p, k)).join(' · ')}</span></div>` : ''}
       <div>Relais</div><div>${Relais.relaisDe(p) ? `<a href="#/fiche/${Relais.relaisDe(p).id}">${esc(P.full(Relais.relaisDe(p)))}</a>` : '<span class="mut">aucun</span>'} ${can('vot.repartir') ? `<button class="btn sm ghost" onclick="Relais.definir('${p.id}')">${Relais.relaisDe(p) ? 'changer' : 'désigner un relais'}</button>` : ''}${Relais.suivis(p.id).length ? `<div class="small">Relais pour : ${Relais.suivis(p.id).map(x => esc(P.full(x))).join(', ')} · <a href="#/relais">voir</a></div>` : ''}</div></div>
       ${ed ? `<p><button class="btn" onclick="Votants.contact('${p.id}')">+ Noter un contact</button></p>` : ''}
       <h3>Contacts de campagne</h3>${p.vote.contacts.slice().reverse().map(c => `<div class="small" style="margin:.3rem 0"><b>${fmtDate(c.date)}</b> · ${esc((REF.canaux.find(x => x[0] === c.canal) || ['', c.canal])[1])} · ${esc(userName(c.par))} — ${esc(c.resultat || '')}</div>`).join('') || '<p class="mut">Aucun contact</p>'}</div>`;
@@ -378,7 +386,7 @@ const Votants = {
     Mapper.open({
       titre: type === 'electeurs' ? 'Liste électorale — colonnes' : 'Liste des votants — colonnes', profil: 'emarg-' + type,
       intro: type === 'votants' ? 'Si le fichier contient une colonne « a voté » (oui/non), associe-la ; sinon toutes les lignes seront considérées comme ayant voté.' : '',
-      fields: [['nom', 'Nom', ['nom', 'nom usage', 'nom d usage']], ['prenom', 'Prénom', ['prenom']], ['nomNaissance', 'Nom de naissance', ['nom de naissance', 'nom patronymique']], ['dateNaissance', 'Date de naissance', ['date de naissance', 'date naissance', 'naissance']], ['etab', 'Établissement ou UAI', ['etablissement', 'uai', 'rne', 'affectation']], ['aVote', 'A voté (oui/non)', ['a vote', 'vote', 'votant', 'emarge', 'emargement', 'statut vote']], ['dateVote', 'Date du vote', ['date vote', 'date du vote', 'date emargement', 'date d emargement', 'date et heure de l emargement', 'emarge le', 'horodatage']], ['scrutin', 'Scrutin (facultatif)', ['scrutin', 'election', 'instance', 'cap', 'csa']]],
+      fields: [['nom', 'Nom', ['nom', 'nom usage', 'nom d usage']], ['prenom', 'Prénom', ['prenom']], ['nomNaissance', 'Nom de naissance', ['nom de naissance', 'nom patronymique']], ['dateNaissance', 'Date de naissance', ['date de naissance', 'date naissance', 'naissance']], ['etab', 'Établissement ou UAI', ['etablissement', 'uai', 'rne', 'affectation']], ['cp', 'Code postal', ['code postal', 'cp']], ['corps', 'Corps', ['corps']], ['statutElec', 'Statut (titulaire, contractuel…)', ['statut']], ['aVote', 'A voté (oui/non)', ['a vote', 'vote', 'votant', 'emarge', 'emargement', 'statut vote']], ['dateVote', 'Date du vote', ['date vote', 'date du vote', 'date emargement', 'date d emargement', 'date et heure de l emargement', 'emarge le', 'horodatage']], ['scrutin', 'Scrutin (facultatif)', ['scrutin', 'election', 'instance', 'cap', 'csa']]],
       onDone: (rows, info) => Votants.croiser(rows, info, type)
     });
   },
@@ -394,7 +402,7 @@ const Votants = {
     const kDe = r => scr !== '_col' ? scr : Scrutins.deLibelle(r.scrutin); let inconnus = 0;
     const byKey = {}, byLoose = {};
     D.personnes.forEach(p => { if (p.dateNaissance) byKey[P.key(p)] = p; [P.keyLoose(p), p.nomNaissance ? norm(p.nomNaissance) + '|' + norm(p.prenom) : null].filter(Boolean).forEach(k => (byLoose[k] = byLoose[k] || []).push(p)); });
-    let rec = 0, nouv = 0; const nonTrouves = [];
+    let rec = 0, nouv = 0; const nonTrouves = [], vus = new Map();
     rows.forEach(r => {
       const o = { nom: String(r.nom || '').toUpperCase(), prenom: String(r.prenom || ''), dateNaissance: parseDate(r.dateNaissance) };
       if (!o.nom) return;
@@ -403,18 +411,45 @@ const Votants = {
       if (!p) {
         let l = (byLoose[P.keyLoose(o)] || []).concat(r.nomNaissance ? (byLoose[norm(r.nomNaissance) + '|' + norm(o.prenom)] || []) : []);
         l = Array.from(new Set(l)).filter(x => !o.dateNaissance || !x.dateNaissance || x.dateNaissance === o.dateNaissance);
-        if (l.length > 1 && r.etab) { const e = norm(r.etab); l = l.filter(x => P.uais(x).some(u => norm(u) === e) || norm(P.etab(x)).includes(e) || e.includes(norm(P.etab(x)))); }
+        if (l.length > 1 && r.etab) { const e = norm(r.etab), u0 = typeof Partic !== 'undefined' ? Partic.uaiDe(r.etab, String(r.cp || '')) : ''; const l2 = l.filter(x => P.uais(x).some(u => norm(u) === e || (u0 && (u === u0 || (typeof SEP !== 'undefined' && SEP.racine && SEP.racine(u) === SEP.racine(u0))))) || norm(P.etab(x)).includes(e) || e.includes(norm(P.etab(x)))); if (l2.length) l = l2; }
         if (l.length === 1) p = l[0];
       }
       if (!p) { nonTrouves.push(o); return; }
-      rec++;
+      rec++; if (!vus.has(p.id)) vus.set(p.id, { complet: !!p.vote.aVote });
+      if (type === 'votants' && /enseignement priv/i.test(String(r.scrutin || ''))) p.vote.prive = true;
+      if (type === 'votants' && (r.corps || r.statutElec || r.etab)) p.vote.elec = { corps: String(r.corps || ''), statut: String(r.statutElec || ''), etab: String(r.etab || ''), cp: String(r.cp || ''), vu: dl };
       if (type === 'electeurs') { p.vote.electeur = dl; }
-      else { const k = kDe(r); if (k === null) { inconnus++; return; } const avant = Scrutins.etat(p).faits.length; Scrutins.marquer(p, k, parseDate(r.dateVote) || dl, 'liste du ' + fmtDate(dl)); if (Scrutins.etat(p).faits.length > avant) nouv++; }
+      else { const k = kDe(r); if (k === null) { inconnus++; return; } const avant = Scrutins.etat(p).faits.length; Scrutins.marquer(p, k, parseDate(r.dateVote) || dl, 'liste du ' + fmtDate(dl)); if (Scrutins.etat(p).faits.length > avant) nouv++;
+        const hm = /(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(r.dateVote || '')); if (hm) { const h = `${hm[3]}-${hm[2]}-${hm[1]}T${hm[4]}:${hm[5]}:${hm[6] || '00'}`, kk = k || '_'; p.vote.heures = p.vote.heures || {}; if (!p.vote.heures[kk] || h < p.vote.heures[kk]) p.vote.heures[kk] = h; } }
     });
-    D.emargements.push({ id: uid(), date: nowISO(), dateListe: dl, type, fichier: info.fichier, lignes: rows.length, reconnus: rec, nouveaux: nouv, par: ME.id });
+    const pers = [...vus.keys()].map(P.get).filter(Boolean), complets = pers.filter(p => p.vote.aVote), nouvComplets = complets.filter(p => !vus.get(p.id).complet), partiels = pers.filter(p => !p.vote.aVote && !Scrutins.etat(p).aucun);
+    pers.forEach(p => P.touch(p));
+    D.emargements.push({ id: uid(), date: nowISO(), dateListe: dl, type, fichier: info.fichier, lignes: rows.length, reconnus: rec, nouveaux: nouv, personnes: pers.length, complets: complets.length, partiels: partiels.length, par: ME.id });
     log(type === 'electeurs' ? 'Liste électorale importée' : 'Liste des votants importée', `${info.fichier} : ${rec} reconnus, ${nouv} nouveaux votants`);
     save(); App.route();
-    UI.modal('Croisement terminé', `${inconnus ? `<p class="alert w">${inconnus} ligne(s) avec un scrutin non reconnu n'ont pas été cochées (vérifie la liste des scrutins dans Paramètres).</p>` : ''}<p><b>${rec}</b> personnes de la liste figurent dans notre fichier${type === 'votants' ? `, dont <b>${nouv}</b> nouveaux votants depuis la dernière liste` : ''}.</p><p class="small mut">${nonTrouves.length} lignes ne correspondent à personne de notre fichier (collègues non adhérents ni sympathisants : normal).</p>`, [{ label: 'OK' }]);
+    UI.modal('Croisement terminé', `${inconnus ? `<p class="alert w">${inconnus} ligne(s) avec un scrutin non reconnu n'ont pas été cochées (vérifie la liste des scrutins dans Paramètres).</p>` : ''}${type === 'votants' && pers.length ? `<p><b>${plural(pers.length, 'personne')}</b> de notre fichier figurent dans la liste (${rec} lignes).</p><ul><li><b>${complets.length}</b> ${complets.length > 1 ? 'ont' : 'a'} voté à tous ses scrutins académiques${nouvComplets.length ? ` (dont <b>${nouvComplets.length}</b> depuis le dernier import)` : ''}</li><li><b>${partiels.length}</b> ${partiels.length > 1 ? 'n\'ont' : 'n\'a'} voté qu'en partie : <a href="#/votants" onclick="Votants.f.vote='partiel';UI.close()">les voir</a> (modèle de SMS « il te reste un scrutin »)</li></ul>` : `<p><b>${rec}</b> personnes de la liste figurent dans notre fichier${type === 'votants' ? `, dont <b>${nouv}</b> nouveaux votes de scrutin depuis la dernière liste` : ''}.</p>`}<p class="small mut">${nonTrouves.length} lignes ne correspondent à personne de notre fichier (collègues non adhérents ni sympathisants : normal).</p>`, [{ label: 'OK' }]);
+  },
+
+  /* ---------- Analyse des votes de nos collègues (listes d'émargement nominatives) ---------- */
+  statsVote(tous) {
+    const avecInfo = tous.filter(p => Object.keys(p.vote.scrutins || {}).length); if (!avecInfo.length) return '';
+    const st = p => p.vote.aVote ? 'tout' : Scrutins.etat(p).aucun ? 'rien' : 'partiel';
+    const ligne = (lib, l) => { const t = l.length, a = l.filter(p => st(p) === 'tout').length, b = l.filter(p => st(p) === 'partiel').length; return t ? `<tr><td>${lib}</td><td class="num">${t}</td><td class="num">${a} <span class="small mut">(${Math.round(a / t * 100)} %)</span></td><td class="num">${b}</td><td>${UI.bars ? `<span style="display:inline-block;width:70px;height:8px;background:#eee;border-radius:4px"><span style="display:block;height:100%;width:${Math.round((a + b) / t * 100)}%;background:linear-gradient(90deg,#2e7d32 ${Math.round(a / Math.max(1, a + b) * 100)}%,#E86800 0)"></span></span>` : ''}</td></tr>` : ''; };
+    const cats = [['Adhérents à jour', tous.filter(p => p.categorie === 'adherent' && P.cotis(p) === 'ajour')], ['Adhérents non à jour', tous.filter(p => p.categorie === 'adherent' && P.cotis(p) !== 'ajour')], ['Sympathisants', tous.filter(p => p.categorie === 'sympathisant')], ['Autres contacts', tous.filter(p => !['adherent', 'sympathisant'].includes(p.categorie))]];
+    const ints = REF.intentions.map(i => [esc(i[1]), tous.filter(p => (p.vote.intention || '') === i[0])]);
+    const joints = [['Joints pendant la campagne (appel, SMS, mail…)', tous.filter(p => p.vote.contacts.length)], ['Jamais joints', tous.filter(p => !p.vote.contacts.length)]];
+    // vote dans les 2 jours qui suivent un de nos contacts
+    const premier = p => Object.values(p.vote.heures || {}).sort()[0] || Object.values(p.vote.scrutins || {}).sort()[0] || '';
+    const apres = tous.filter(p => { const v = premier(p).slice(0, 10); return v && p.vote.contacts.some(c => c.date && c.date <= v && v <= ajoutJoursISO(c.date, 2)); });
+    const parJour = {}, parHeure = Array(24).fill(0);
+    tous.forEach(p => { const v = premier(p); if (!v) return; parJour[v.slice(0, 10)] = (parJour[v.slice(0, 10)] || 0) + 1; if (v.length > 12) parHeure[+v.slice(11, 13)]++; });
+    const nh = parHeure.reduce((a, b) => a + b, 0), maxH = Math.max(1, ...parHeure);
+    const T = (titre, rows) => `<div class="tablewrap"><table><thead><tr><th>${titre}</th><th class="num">Personnes</th><th class="num">Ont tout voté</th><th class="num">En partie</th><th></th></tr></thead><tbody>${rows.map(([l, x]) => ligne(l, x)).join('')}</tbody></table></div>`;
+    return `<div class="card"><h3 style="margin-top:0">Nos collègues et le vote <span class="small mut">(d'après les listes d'émargement)</span></h3>
+      <div class="grid g2"><div>${T('Catégorie', cats)}${T('Contact pendant la campagne', joints)}<p class="small">🗓 <b>${apres.length}</b> collègue(s) ont voté dans les 2 jours qui ont suivi un de nos contacts (appel, SMS ou mail noté dans l'application).</p></div>
+        <div>${T('Intention de vote notée', ints)}</div></div>
+      <div class="grid g2"><div><h4>Premier vote, par jour</h4>${UI.bars(Object.keys(parJour).sort().map(d => [fmtDate(d), parJour[d]]))}</div>
+        ${nh ? `<div><h4>Heure du premier vote</h4><div style="display:flex;align-items:flex-end;gap:2px;height:110px">${parHeure.map((n, h) => `<div title="${h}h : ${n}" style="flex:1;background:#601080;opacity:${n ? .35 + .65 * n / maxH : .08};height:${Math.max(2, n / maxH * 100)}%"></div>`).join('')}</div><div class="small mut" style="display:flex;justify-content:space-between"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div><p class="small mut">Utile pour choisir l'heure des prochains envois.</p></div>` : ''}</div></div>`;
   },
 
   /* ---------- Tableau de bord élections ---------- */
@@ -436,6 +471,7 @@ const Votants = {
       <div class="tile o"><div class="n">${pct(tous.filter(p => p.vote.contacts.length).length, tous.length)}</div><div class="l">de nos contacts déjà joints</div></div></div>
       <div class="grid g2"><div class="card"><h3 style="margin-top:0">Intentions de vote (${tous.length} personnes)</h3>${UI.bars(parInt, tous.length)}</div>
       <div class="card"><h3 style="margin-top:0">Votes de nos contacts, jour après jour</h3>${evol.length ? UI.bars(evol) : '<p class="mut">Aucune liste de votants importée.</p>'}</div></div>
+      ${Votants.statsVote(tous)}
       <div class="card"><h3 style="margin-top:0">Par militant</h3><div class="tablewrap"><table><thead><tr><th>Militant</th><th class="num">Contacts</th><th class="num">Joints</th><th class="num">Ont voté</th><th>Avancement des appels</th></tr></thead><tbody>${mils.map(m => `<tr><td>${esc(m[0])}</td><td class="num">${m[1]}</td><td class="num">${m[2]}</td><td class="num">${m[3]}</td><td style="min-width:140px"><div class="bar"><span style="width:${m[1] ? m[2] / m[1] * 100 : 0}%"></span></div></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Aucune répartition</td></tr>'}</tbody></table></div></div>
       <div class="card"><h3 style="margin-top:0">Par établissement</h3><div class="tablewrap" style="max-height:60vh"><table><thead><tr><th>Établissement</th><th class="num">Contacts</th><th class="num">FO sûr/probable</th><th class="num">Ont voté</th><th class="num">Participation</th></tr></thead><tbody>${Object.entries(etabs).sort((a, b) => b[1][0] - a[1][0]).map(([e, v]) => `<tr><td>${esc(e)}</td><td class="num">${v[0]}</td><td class="num">${v[2]}</td><td class="num">${v[1]}</td><td class="num">${pct(v[1], v[0])}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
