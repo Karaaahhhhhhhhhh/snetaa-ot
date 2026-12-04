@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°77** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°78** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°78** : délégués académiques = pas d'accès à l'émargement national → `Scrutins.verifiable()` exclut csamen et capn (et tout scrutin « ministériel/nationale ») du calcul : « a voté à tout » = tous ses scrutins académiques (titulaire : CSA-A + CAPA/CAPD ; contractuel : CSA-A + CCP). Recalcul de p.vote.aVote au démarrage (migrate).
 
 - **n°77** : vrai portail vu (capture) : colonnes Civilité, Nom, Prénom, Statut, Corps, Scrutin, Établissement, Code postal, Date d'émargement, Référence du bulletin ; 1 ligne par électeur × scrutin ; ~80 lignes/page, pagination « Pages: [select] de 87 > >> ». Favori : tableau le plus interne. `Scrutins.deLibelle()` (relais.js) : libellé officiel → csaa/csamen/capa (CAPA et CAPD)/capn/ccp (CCP et CCM) ; import « Qui a voté ? » en mode colonne Scrutin : libellé inconnu = ligne ignorée (avant : marquait TOUS les scrutins). Testé de bout en bout sur maquette (favori → CSV → import).
 

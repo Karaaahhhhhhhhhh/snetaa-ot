@@ -20,11 +20,14 @@ const Scrutins = {
     const s = Scrutins.liste().find(x => norm(x.nom).includes(t) || t.includes(norm(x.nom.replace(/\s*\(.*\)/, ''))) || t.includes(norm(x.k)));
     return s ? s.k : null;
   },
+  /* les délégués académiques ne voient pas l'émargement des scrutins nationaux (CSA ministériel, CAPN) */
+  NATIONAUX: ['csamen', 'capn'],
+  verifiable(s) { return !Scrutins.NATIONAUX.includes(s.k) && !/minist[ée]riel|nationale/i.test(s.nom); },
   contractuel(p) { return ['CONTR', 'AED', 'AESH'].includes(p.statut); },
   pour(p) { const c = Scrutins.contractuel(p); return Scrutins.liste().filter(s => s.pour === 'tous' || (s.pour === 'contractuels') === c); },
   etat(p) {
     if (p.vote.aVote && !Object.keys(p.vote.scrutins || {}).length) { p.vote.scrutins = {}; Scrutins.pour(p).forEach(s => { p.vote.scrutins[s.k] = p.vote.dateVote || todayISO(); }); }
-    const l = Scrutins.pour(p), sc = p.vote.scrutins || {};
+    const l = Scrutins.pour(p).filter(Scrutins.verifiable), sc = p.vote.scrutins || {}; // scrutins nationaux non consultables : a voté à tout = a voté à tous ses scrutins académiques
     const faits = l.filter(s => sc[s.k]), manque = l.filter(s => !sc[s.k]);
     return { l, faits, manque, complet: l.length > 0 && !manque.length, aucun: !faits.length };
   },

@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°77';
+const APP_VERSION = '2026-12-02 n°78';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -344,6 +344,7 @@ function migrate() {
   SEP.calculer();
   if (typeof Contacts !== 'undefined' && Contacts.rattacherChefs) Contacts.rattacherChefs();
   if (typeof SuiviAdh !== 'undefined') D.personnes.forEach(p => { if (p.suiviAdhesion) SuiviAdh.verifier(p); });
+  if (typeof Scrutins !== 'undefined') D.personnes.forEach(p => { if (p.vote && p.vote.scrutins && Object.keys(p.vote.scrutins).length) Scrutins.sync(p); }); // « a voté à tout » = scrutins académiques
 }
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */
 /* déc. 2026 : un SMS est parti avec une mauvaise adresse du portail des élections → on prépare le correctif pour ses destinataires */
