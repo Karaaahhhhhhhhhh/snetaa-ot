@@ -24,7 +24,7 @@ const Dest = {
     mandat(p, v) { const l = Mandats.de(p).map(m => m.type); return v === 'aucun' ? !l.length : v === 'S3' ? l.some(t => /^(S3|BUR|TRES|REP)/.test(t)) : l.some(t => t.startsWith(v)); },
     dep(p, v) { return P.dep(p) === v; },
     vote(p, v) { const vo = p.vote || {}; return v === 'avote' ? !!vo.aVote : v === 'pasvote' ? !vo.aVote && p.statut !== 'RETR' : v.startsWith('int_') ? (vo.intention || '') === v.slice(4) : false; },
-    joint(p, v) { const port = !!(p.telPortable || isMobile(p.telFixe)); return v === 'perso' ? !!Mails.perso(p) : v === 'acad' ? Mails.type(p) === 'acad' : v === 'port' ? port : !Mails.toutes(p).length && !port; }
+    joint(p, v) { const port = !!mobileDe(p); return v === 'perso' ? !!Mails.perso(p) : v === 'acad' ? Mails.type(p) === 'acad' : v === 'port' ? port : !Mails.toutes(p).length && !port; }
   },
   liste() {
     const g = Object.entries(Dest.sel).filter(([, s]) => s && s.length);
@@ -43,7 +43,7 @@ const Dest = {
   render() {
     const box = $('#dest_box'); if (!box) return;
     const l = Dest.liste(), ret = l.filter(p => !Dest.exclus.has(p.id));
-    const nMail = ret.filter(p => Mails.perso(p) && !p.emailInvalide).length, nSms = ret.filter(p => p.telPortable || isMobile(p.telFixe)).length;
+    const nMail = ret.filter(p => Mails.perso(p) && !p.emailInvalide).length, nSms = ret.filter(p => mobileDe(p)).length;
     const nb = k => (Dest.sel[k] || []).length;
     box.innerHTML = `<p class="small mut" style="margin-top:0">Coche les catégories voulues. Dans un même bloc, les cases <b>s'ajoutent</b> ; entre deux blocs, elles <b>se combinent</b> (ex. « Adhérents à jour » + « Anciens adhérents » et « 18 » = les adhérents à jour ou anciens du Cher). Un bloc sans case cochée ne filtre rien.</p>
       ${Dest.GROUPES().map(([k, t, opts]) => opts.length ? `<fieldset style="border:1px solid #e3e6ee;border-radius:10px;padding:.4rem .7rem;margin:0 0 .5rem"><legend class="small" style="padding:0 .3rem"><b>${esc(t)}</b>${nb(k) ? ` <a href="#" onclick="Dest.sel['${k}']=[];Dest.garder();Dest.render();return false" class="small">(tout décocher)</a>` : ''}</legend>

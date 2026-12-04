@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°84';
+const APP_VERSION = '2026-12-02 n°85';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -64,7 +64,15 @@ function normPhone(v) {
   return String(v).trim();
 }
 function phoneIntl(v) { const s = String(v || '').replace(/\D/g, ''); return /^0\d{9}$/.test(s) ? '+33' + s.slice(1) : s; }
-function isMobile(v) { return /^0[67]/.test(String(v || '').replace(/\D/g, '')); }
+function isMobile(v) { let d = String(v || '').replace(/\D/g, ''); if (/^33\d{9}$/.test(d)) d = '0' + d.slice(2); else if (/^0033\d{9}$/.test(d)) d = '0' + d.slice(4); return /^0[67]\d{8}$/.test(d); }
+/* tous les numéros d'une personne (portable, fixe, autres), sans doublon, portables d'abord */
+function telsDe(p) {
+  const l = [], vu = new Set(), add = (n, src) => { n = String(n || '').trim(); const k = n.replace(/\D/g, '').slice(-9); if (!n || !k || vu.has(k)) return; vu.add(k); l.push({ n, mobile: isMobile(n), src }); };
+  add(p.telPortable, 'portable'); add(p.telFixe, 'fixe'); (p.telsAutres || []).forEach(t => add(t, 'autre'));
+  return l.sort((a, b) => b.mobile - a.mobile);
+}
+function mobileDe(p) { const t = telsDe(p).find(x => x.mobile); return t ? t.n : ''; }
+function telsHtml(p, sep) { return telsDe(p).map(t => `<a class="nowrap" href="tel:${esc(phoneIntl(t.n))}" title="${t.mobile ? 'portable' : 'fixe'}">${t.mobile ? '📱' : '☎'} ${esc(t.n)}</a>`).join(sep || ' '); }
 function normEmail(v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, '').replace(/^mailto:/, ''); }
 function emailOk(v) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v || ''); }
 function normCP(v) { let s = String(v == null ? '' : v).replace(/\D/g, ''); if (s.length === 4) s = '0' + s; return s; }
@@ -345,6 +353,9 @@ function migrate() {
   SEP.calculer();
   if (typeof Contacts !== 'undefined' && Contacts.rattacherChefs) Contacts.rattacherChefs();
   if (typeof SuiviAdh !== 'undefined') D.personnes.forEach(p => { if (p.suiviAdhesion) SuiviAdh.verifier(p); });
+  D.personnes.forEach(p => { // un portable rangé dans « fixe » ou dans les autres numéros devient le portable principal
+    if (!p.telPortable || !isMobile(p.telPortable)) { const m = telsDe(p).find(t => t.mobile && t.src !== 'portable'); if (m) { const ancien = p.telPortable; p.telPortable = m.n; if (m.src === 'fixe') p.telFixe = ''; else p.telsAutres = (p.telsAutres || []).filter(x => x !== m.n); if (ancien) { if (!p.telFixe) p.telFixe = ancien; else p.telsAutres = Array.from(new Set([...(p.telsAutres || []), ancien])); } } }
+  });
   if (typeof Scrutins !== 'undefined') D.personnes.forEach(p => { if (p.vote && p.vote.scrutins && Object.keys(p.vote.scrutins).length) Scrutins.sync(p); }); // « a voté à tout » = scrutins académiques
 }
 /* mises à jour ponctuelles des données, appliquées une seule fois par appareil (administrateur) */

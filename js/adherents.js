@@ -102,12 +102,13 @@ const Adh = {
       if (f.fonc && !Adh.fonctionOk(p, f.fonc)) return false;
       if (f.flag === 'emailInvalide' && !p.emailInvalide) return false;
       if (f.flag === 'sansEmail' && p.email) return false;
-      if (f.flag === 'sansTel' && (p.telPortable || p.telFixe)) return false;
+      if (f.flag === 'sansTel' && telsDe(p).length) return false;
+      if (f.flag === 'sansMobile' && mobileDe(p)) return false;
       if (f.flag === 'acad' && !p.changementAcademie && !p.autreAcademie) return false;
       if (f.flag === 'corps' && !p.changementCorps) return false;
       if (f.flag === 'civil' && p.calendrier !== 'civil') return false;
       if (f.flag === 'diff' && !Adh.aSignaler(p)) return false;
-      if (q && !norm([p.nom, p.prenom, p.nomNaissance, (p.nomsAutres || []).join(' '), p.email, p.telPortable, p.ville, P.etabs(p), p.discipline, discLabel(p.discipline), p.numAdherent].join(' ')).includes(q)) return false;
+      if (q && !norm([p.nom, p.prenom, p.nomNaissance, (p.nomsAutres || []).join(' '), p.email, telsDe(p).map(t => t.n).join(' '), p.ville, P.etabs(p), p.discipline, discLabel(p.discipline), p.numAdherent].join(' ')).includes(q)) return false;
       return true;
     });
     const s = f.sort;
@@ -131,7 +132,7 @@ const Adh = {
         <select onchange="Adh.setF('dep',this.value)">${UI.opts(Object.entries(REF.departements).map(([k, v]) => [k, k + ' ' + v]), f.dep, 'Tous départements')}</select>
         <select onchange="Adh.setF('etab',this.value)" style="max-width:220px">${UI.opts(etabs, f.etab, 'Tous établissements')}</select>
         <select onchange="Adh.setF('mil',this.value)">${UI.militantsOpts(f.mil, 'Tous militants')}<option value="_none" ${f.mil === '_none' ? 'selected' : ''}>Sans militant</option></select>
-        <select onchange="Adh.setF('flag',this.value)">${UI.opts([['emailInvalide', 'Mail en erreur'], ['sansEmail', 'Sans mail'], ['sansTel', 'Sans téléphone'], ['acad', 'Changement d\'académie'], ['corps', 'Changement de corps / syndicat'], ['civil', 'Calendrier civil (ex-FO)'], ['diff', 'Modifs à signaler']], f.flag, 'Aucun signalement')}</select>
+        <select onchange="Adh.setF('flag',this.value)">${UI.opts([['emailInvalide', 'Mail en erreur'], ['sansEmail', 'Sans mail'], ['sansTel', 'Sans téléphone'], ['sansMobile', '📵 Sans portable'], ['acad', 'Changement d\'académie'], ['corps', 'Changement de corps / syndicat'], ['civil', 'Calendrier civil (ex-FO)'], ['diff', 'Modifs à signaler']], f.flag, 'Aucun signalement')}</select>
         <select id="adhfonc" onchange="Adh.setF('fonc',this.value);Adh.renderChips()">${UI.opts(Adh.FONCS, f.fonc, 'Fonction : toutes')}</select>
         ${AnneesAdh.bouton('adherents')}
         <button class="btn ghost sm" onclick="Adh.f={q:'',cat:'',cotis:'',statut:'',disc:'',dep:'',etab:'',mil:'',flag:'',fonc:'',sort:'nom',lim:100000};Adh.page()">Réinitialiser</button>
@@ -161,7 +162,7 @@ const Adh = {
         <td>${Mandats.tags(p)} ${Adh.badgeAcces(p)}</td>
         <td>${esc(STATUT(p.statut)[1] ? STATUT(p.statut)[0] : '')}${p.discipline ? ' · <span title="' + esc(discLabel(p.discipline)) + '">' + esc(p.discipline) + '</span>' : ''}</td>
         <td>${esc(P.etab(p)) || (p.statut === 'RETR' ? '<span class="mut">retraité·e</span>' : '')}</td><td>${esc(P.dep(p))}</td><td>${P.cotisTag(p)}${p.situationNat ? ' <span class="tag ko">' + esc(p.situationNat.toLowerCase()) + '</span>' : ''}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td>
-        <td class="hide-m small">${p.email ? (p.emailInvalide ? '<span class="tag ko">mail ✗</span>' : '✉') : ''} ${p.telPortable ? '☎' : ''}</td>
+        <td class="hide-m small">${p.email ? (p.emailInvalide ? '<span class="tag ko">mail ✗</span>' : '✉') : ''} ${mobileDe(p) ? '📱' : p.telFixe || (p.telsAutres || []).length ? '☎ <span class="tag w" title="Pas de portable">📵</span>' : ''}</td>
         <td class="hide-m small">${esc(userName(p.militant))}</td></tr>`).join('')}
       </tbody></table></div>${l.length > lim ? `<p><button class="btn sec" onclick="Adh.setF('lim',${lim + 500})">Afficher plus (${l.length - lim} restantes)</button></p>` : ''}`;
     UI.selInfo();
@@ -209,7 +210,7 @@ const Adh = {
     let h = `<div class="pagehead noprint"><a href="#/adherents" class="btn ghost sm">← Liste</a></div>
     <div class="card"><div class="fiche-head"><div><div class="big">${esc(p.civilite ? p.civilite + ' ' : '')}${esc(P.full(p))}${p.nomNaissance && norm(p.nomNaissance) !== norm(p.nom) ? ` <span class="mut" style="font-size:.95rem;font-weight:400">(nom de famille : ${esc(p.nomNaissance)})</span>` : ''}</div>
       <div class="mut">${esc(st[1])}${p.discipline ? ' — ' + esc(p.discipline + ' ' + discLabel(p.discipline)) : ''}${Carriere.resume(p) ? ' — ' + esc(Carriere.resume(p)) : ''}</div>
-      <div style="margin-top:.3rem">${Mandats.tags(p)} ${P.cotisTag(p)} ${SuiviAdh.tag(p)} ${(p.interventions || []).filter(Interv.ouverte).length ? `<span class="tag w" style="cursor:pointer" onclick="Adh.tab='hist';Interv.filtre='ouv';Adh.fiche('${p.id}')">🗂 ${plural(p.interventions.filter(Interv.ouverte).length, 'intervention')} en cours</span>` : ''} ${p.calendrier === 'civil' ? '<span class="tag v">Calendrier civil (ex-FO)</span>' : ''} ${p.emailInvalide ? '<span class="tag ko">Mail en erreur</span>' : ''} ${p.changementAcademie ? '<span class="tag w">Changement d\'académie → ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''} ${p.autreAcademie ? '<span class="tag w">Encore inscrit à ' + esc(p.autreAcademie.academie) + '</span>' : ''} ${p.archive ? '<span class="tag ko">Archivée' + (p.archive === 'décès' ? ' (décès)' : '') + '</span>' : ''} ${p.situationNat ? '<span class="tag ko">National : ' + esc(p.situationNat) + '</span>' : ''} ${p.aJourNat ? '<span class="tag">À jour (national) : ' + esc(p.aJourNat) + '</span>' : ''} ${p.adresseInvalide ? '<span class="tag w">Adresse postale à vérifier</span>' : ''}</div></div>
+      <div style="margin-top:.3rem">${Mandats.tags(p)} ${P.cotisTag(p)} ${SuiviAdh.tag(p)} ${!mobileDe(p) ? `<span class="tag ko" style="cursor:pointer" title="Aucun numéro de portable : clique pour en ajouter un" onclick="Adh.ajoutPortable('${p.id}')">📵 pas de portable${can('adh.modifier') ? ' · ajouter' : ''}</span>` : ''} ${(p.interventions || []).filter(Interv.ouverte).length ? `<span class="tag w" style="cursor:pointer" onclick="Adh.tab='hist';Interv.filtre='ouv';Adh.fiche('${p.id}')">🗂 ${plural(p.interventions.filter(Interv.ouverte).length, 'intervention')} en cours</span>` : ''} ${p.calendrier === 'civil' ? '<span class="tag v">Calendrier civil (ex-FO)</span>' : ''} ${p.emailInvalide ? '<span class="tag ko">Mail en erreur</span>' : ''} ${p.changementAcademie ? '<span class="tag w">Changement d\'académie → ' + esc(p.changementAcademie.nouvelle) + '</span>' : ''} ${p.autreAcademie ? '<span class="tag w">Encore inscrit à ' + esc(p.autreAcademie.academie) + '</span>' : ''} ${p.archive ? '<span class="tag ko">Archivée' + (p.archive === 'décès' ? ' (décès)' : '') + '</span>' : ''} ${p.situationNat ? '<span class="tag ko">National : ' + esc(p.situationNat) + '</span>' : ''} ${p.aJourNat ? '<span class="tag">À jour (national) : ' + esc(p.aJourNat) + '</span>' : ''} ${p.adresseInvalide ? '<span class="tag w">Adresse postale à vérifier</span>' : ''}</div></div>
       <div class="actions noprint" style="margin-left:auto;display:flex;flex-wrap:wrap;gap:.4rem">
         ${can('adh.modifier') ? `<button class="btn" onclick="Adh.edit('${p.id}')">Modifier</button>` : ''}
         ${p.email && can('com.envoyer') ? `<button class="btn sec" onclick="Comm.envoyerSelection(['${p.id}'],'mail')">✉ Mail</button>` : ''}
@@ -224,12 +225,19 @@ const Adh = {
     $('#main').innerHTML = h;
     $('#ftab').innerHTML = Adh['tab_' + Adh.tab] ? Adh['tab_' + Adh.tab](p) : Adh.tab_id(p);
   },
+  async ajoutPortable(pid) {
+    const p = P.get(pid); if (!p || !can('adh.modifier')) return;
+    const v = await UI.prompt('Numéro de portable', `Portable de ${P.full(p)} :`, '', 'tel'); if (!v) return;
+    const n = normPhone(v); if (!isMobile(n)) { if (!await UI.confirm(`${esc(n)} ne ressemble pas à un portable (06 ou 07). L'enregistrer quand même comme portable ?`, 'Enregistrer')) return; }
+    if (p.telPortable && p.telPortable !== n) p.telsAutres = Array.from(new Set([...(p.telsAutres || []), p.telPortable]));
+    p.telPortable = n; p.localEdits = p.localEdits || {}; p.localEdits.telPortable = nowISO(); P.touch(p); log('Portable ajouté', P.full(p)); UI.toast('Portable enregistré', 'g'); App.route();
+  },
   tab_id(p) {
     const kv = (l, v) => v ? `<div>${esc(l)}</div><div>${v}</div>` : '';
     return `<div class="grid g2"><div class="card"><h3 style="margin-top:0">Coordonnées</h3><div class="kv">
       ${kv('Catégorie', esc(REF.categories[p.categorie]))}${kv('N° adhérent', esc(p.numAdherent))}${kv('Nom d\'usage', esc(p.nom))}${kv('Nom de famille', esc(p.nomNaissance))}${kv('Date de naissance', fmtDate(p.dateNaissance))}
       ${kv('Courriel', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>${p.emailInvalide ? ` <span class="tag ko">en erreur depuis le ${fmtDate(p.emailInvalide.date)}</span>` : ''}` : '')}
-      ${kv('Courriel académique', esc(p.emailPro))}${kv('Autres courriels', esc((p.emailsAutres || []).join(', ')))}${kv('Autres noms / prénoms', esc([...(p.nomsAutres || []), ...(p.prenomsAutres || [])].join(', ')))}${kv('Portable', p.telPortable ? `<a href="tel:${esc(phoneIntl(p.telPortable))}">${esc(p.telPortable)}</a>` : '')}${kv('Fixe', esc(p.telFixe))}
+      ${kv('Courriel académique', esc(p.emailPro))}${kv('Autres courriels', esc((p.emailsAutres || []).join(', ')))}${kv('Autres noms / prénoms', esc([...(p.nomsAutres || []), ...(p.prenomsAutres || [])].join(', ')))}<div>Téléphones</div><div>${telsHtml(p, '<br>') || '<span class="mut">aucun</span>'}${!mobileDe(p) && can('adh.modifier') ? `<div><button class="btn sm" onclick="Adh.ajoutPortable('${p.id}')">📱 Ajouter un portable</button></div>` : ''}</div>
       ${kv('Adresse', esc([p.adresse, [p.cp, p.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')))}</div></div>
       <div class="card"><h3 style="margin-top:0">Situation professionnelle</h3><div class="kv">
       ${kv('Statut', esc(STATUT(p.statut)[1]))}${kv('Discipline', esc(p.discipline ? p.discipline + ' — ' + discLabel(p.discipline) : ''))}${kv('Autres disciplines', esc((p.disciplinesAutres || []).map(c => c + ' — ' + discLabel(c)).join(' · ')))}${kv('Corps antérieurs', esc((p.statutsAnterieurs || []).map(s => STATUT(s)[1] || s).join(', ')))}
@@ -276,6 +284,7 @@ const Adh = {
     const snap = D.lastSnapshot && D.lastSnapshot.records[p.id]; const diffs = Adh.diffs(p);
     return `<div class="card"><h3 style="margin-top:0">Comparaison avec le dernier fichier importé ${D.lastSnapshot ? '(' + fmtDT(D.lastSnapshot.date) + ')' : ''}</h3>
       ${!snap ? '<p class="mut">Cette fiche ne figure pas dans le dernier fichier importé.</p>' : diffs.length ? `<table><thead><tr><th>Champ</th><th>Fichier national</th><th>Fiche corrigée</th></tr></thead><tbody>${diffs.map(d => `<tr><td>${esc(d.l)}</td><td><span class="diffold">${esc(d.avant)}</span></td><td><span class="diffnew">${esc(d.apres)}</span></td></tr>`).join('')}</tbody></table>` : '<p>Aucune différence non signalée.</p>'}
+      ${(() => { const L = [['aJourNat', 'À jour (national)'], ['situationNat', 'Situation (RPTT…)'], ['situationParticuliere', 'Situation particulière'], ['typeReglement', 'Mode de règlement'], ['dejaPaye', 'Déjà payé'], ['s1Nat', 'S1'], ['s2Nat', 'S2'], ['cote', 'Cote'], ['distribution', 'Distribution'], ['pays', 'Pays']].filter(([k]) => p[k]); return L.length ? `<h3>Données du fichier national</h3><div class="kv">${L.map(([k, l]) => `<div>${esc(l)}</div><div>${esc(p[k])}</div>`).join('')}</div>` : ''; })()}
       ${Object.keys(p.extra || {}).length ? `<h3>Autres colonnes du fichier importé</h3><div class="kv">${Object.entries(p.extra).map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>` : ''}</div>`;
   },
   menu(id) {
@@ -415,6 +424,7 @@ const Adh = {
       <div class="f"><label>Nom d'usage *</label><input id="e_nom" value="${esc(p.nom)}"></div><div class="f"><label>Prénom</label><input id="e_prenom" value="${esc(p.prenom)}"></div></div>
       <div class="frow"><div class="f"><label>Nom de famille (de naissance)</label><input id="e_nn" value="${esc(p.nomNaissance || '')}"></div><div class="f"><label>Date de naissance</label><input type="date" id="e_dn" value="${esc(p.dateNaissance || '')}"></div><div class="f"><label>N° adhérent</label><input id="e_num" value="${esc(p.numAdherent || '')}"></div></div>
       <h3>Contact</h3><div class="frow"><div class="f"><label>Courriel personnel</label><input id="e_mail" type="email" value="${esc(p.email || '')}"></div><div class="f"><label>Courriel académique</label><input id="e_mailpro" value="${esc(p.emailPro || '')}"></div><div class="f"><label>Portable</label><input id="e_tel" inputmode="tel" value="${esc(p.telPortable || '')}"></div><div class="f"><label>Fixe</label><input id="e_fixe" value="${esc(p.telFixe || '')}"></div></div>
+      <div class="f"><label>Autres numéros (portables ou fixes, séparés par des virgules)</label><input id="e_tels" inputmode="tel" value="${esc((p.telsAutres || []).join(', '))}" placeholder="ex. 06 12 34 56 78, 02 48 00 00 00"></div>
       <div class="frow"><div class="f" style="grid-column:span 2"><label>Adresse</label><input id="e_adr" value="${esc(p.adresse || '')}"></div><div class="f"><label>Code postal</label><input id="e_cp" value="${esc(p.cp || '')}"></div><div class="f"><label>Ville</label><input id="e_ville" value="${esc(p.ville || '')}"></div></div>
       <h3>Situation</h3><div class="frow"><div class="f"><label>Statut / fonction</label><select id="e_st" onchange="document.getElementById('e_discw').style.display=(REF.statuts.find(s=>s[0]===this.value)||[0,0,1])[2]?'':'none'">${UI.opts(REF.statuts.map(s => [s[0], s[1]]), p.statut, '—')}</select></div>
       <div class="f" id="e_discw" style="${p.statut && !STATUT(p.statut)[2] ? 'display:none' : ''}"><label>Discipline (code)</label><input id="e_disc" list="dl_disc" value="${esc(p.discipline || '')}" placeholder="ex. P4100"><datalist id="dl_disc">${D.disciplines.map(d => `<option value="${esc(d[0])}">${esc(d[1])}</option>`).join('')}</datalist></div>
@@ -458,7 +468,7 @@ const Adh = {
     const g = s => (m.querySelector(s) || {}).value || '';
     Object.assign(p, {
       categorie: g('#e_cat'), civilite: g('#e_civ'), nom: g('#e_nom').trim().toUpperCase(), prenom: cap(g('#e_prenom').trim()), nomNaissance: g('#e_nn').trim().toUpperCase(), dateNaissance: g('#e_dn'), numAdherent: g('#e_num').trim(),
-      email: normEmail(g('#e_mail')), emailPro: normEmail(g('#e_mailpro')), telPortable: normPhone(g('#e_tel')), telFixe: normPhone(g('#e_fixe')), adresse: g('#e_adr').trim(), cp: normCP(g('#e_cp')), ville: g('#e_ville').trim().toUpperCase(),
+      email: normEmail(g('#e_mail')), emailPro: normEmail(g('#e_mailpro')), telPortable: normPhone(g('#e_tel')), telFixe: normPhone(g('#e_fixe')), telsAutres: g('#e_tels').split(/[,;\n]+/).map(normPhone).filter(Boolean), adresse: g('#e_adr').trim(), cp: normCP(g('#e_cp')), ville: g('#e_ville').trim().toUpperCase(),
       statut: g('#e_st'), discipline: (STATUT(g('#e_st'))[2] || !g('#e_st')) ? g('#e_disc').trim().toUpperCase() : '', academie: g('#e_acad'), militant: g('#e_mil'), calendrier: g('#e_cal'), datePremiereAdhesion: g('#e_dpa'), notes: g('#e_notes')
     });
     Carriere.lire(m, p);

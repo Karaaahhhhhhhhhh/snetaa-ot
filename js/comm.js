@@ -298,7 +298,7 @@ Bonjour {prenom},
   adr(p) { return Comm.st && Comm.st.exclAcad === false ? (p.email || Mails.toutes(p)[0] || '') : Mails.perso(p); },
   lien(p) {
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {};
-    if (Comm.st.canal === 'sms') { const t = phoneIntl(p.telPortable || p.telFixe); return 'sms:' + t + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(Comm.corps(p)); }
+    if (Comm.st.canal === 'sms') { const t = phoneIntl(mobileDe(p) || p.telPortable || p.telFixe); return 'sms:' + t + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(Comm.corps(p)); }
     return mailto(Comm.adr(p), Comm.remplir(mo.objet, p), Comm.corps(p));
   },
   unParUn() {
@@ -358,7 +358,7 @@ Bonjour {prenom},
     const tel = v => String(v || '').replace(/\D/g, '').replace(/^33/, '0').slice(-9);
     rows.slice(1).forEach(r => {
       const v = String(r[canal === 'mail' ? ie : it] || '').trim(); if (!v) return;
-      const p = canal === 'mail' ? vis.find(x => Mails.toutes(x).some(m => m.toLowerCase() === v.toLowerCase())) : vis.find(x => [x.telPortable, x.telFixe].some(t => t && tel(t) === tel(v)));
+      const p = canal === 'mail' ? vis.find(x => Mails.toutes(x).some(m => m.toLowerCase() === v.toLowerCase())) : vis.find(x => [x.telPortable, x.telFixe, ...(x.telsAutres || [])].some(t => t && tel(t) === tel(v)));
       p ? ok.add(p.id) : ko.push(v);
     });
     const obj = io >= 0 ? String((rows[1] || [])[io] || '') : '';

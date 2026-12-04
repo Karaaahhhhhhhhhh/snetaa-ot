@@ -9,7 +9,7 @@ const SmsPrep = {
   restants() { return SmsPrep.lots().reduce((n, l) => n + l.items.filter(i => !i.envoye).length, 0); },
   preparer() {
     const st = Comm.st, mo = D.modeles.find(m => m.id === st.mo) || {};
-    const items = st.cible.map(p => ({ pid: p.id, nom: P.full(p), tel: phoneIntl(p.telPortable || p.telFixe), texte: Comm.corps(p), envoye: '' })).filter(i => i.tel);
+    const items = st.cible.map(p => ({ pid: p.id, nom: P.full(p), tel: phoneIntl(mobileDe(p) || p.telPortable || p.telFixe), texte: Comm.corps(p), envoye: '' })).filter(i => i.tel);
     if (!items.length) return UI.toast('Aucun numéro de portable', 'r');
     const lot = { id: uid(), nom: (mo.nom || 'SMS') + ' – ' + fmtDate(todayISO()), modele: mo.id || '', cat: mo.cat || '', cree: nowISO(), par: ME.id, items };
     SmsPrep.lots().unshift(lot); save(); UI.renderNav(); log('SMS préparés', lot.nom + ' : ' + items.length + ' SMS');
@@ -33,11 +33,11 @@ const SmsPrep = {
   },
   envoyer(lid, k) { SmsPrep.marquer(lid, k, true); setTimeout(() => SmsPrep.page(), 400); },
   /* ---------- modifier un lot : trier par caractéristiques, retirer, déplacer, ajouter ---------- */
-  item(p, mo) { return { pid: p.id, nom: P.full(p), tel: phoneIntl(p.telPortable || p.telFixe), texte: Comm.remplir(mo.corps || '', p), envoye: '' }; },
+  item(p, mo) { return { pid: p.id, nom: P.full(p), tel: phoneIntl(mobileDe(p) || p.telPortable || p.telFixe), texte: Comm.remplir(mo.corps || '', p), envoye: '' }; },
   ajouter(lid, ids) {
     const l = SmsPrep.lots().find(x => x.id === lid); if (!l) return; const mo = D.modeles.find(m => m.id === l.modele) || { corps: (l.items[0] || {}).texte || '' };
     const deja = new Set(l.items.map(i => i.pid)); let n = 0;
-    ids.map(P.get).filter(p => p && !deja.has(p.id) && (p.telPortable || isMobile(p.telFixe))).forEach(p => { l.items.push(SmsPrep.item(p, mo)); n++; });
+    ids.map(P.get).filter(p => p && !deja.has(p.id) && mobileDe(p)).forEach(p => { l.items.push(SmsPrep.item(p, mo)); n++; });
     save(); UI.renderNav(); UI.close(); UI.toast(plural(n, 'destinataire') + ' ajouté(s) au lot', 'g'); App.go('sms-prepares');
   },
   trier(lid) {

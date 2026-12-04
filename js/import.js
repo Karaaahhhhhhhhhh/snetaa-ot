@@ -121,7 +121,10 @@ const Import = {
     ['aJourNat', 'À jour (selon le national)', ['a jour', 'ajour', 'a jour cotisation']],
     ['situationNat', 'Situation (radiation, retour PTT, décès…)', ['rptt', 'motif', 'motif sortie', 'situation fichier']],
     ['retraite', 'Retraité (oui / non)', ['retraite', 'retraitee', 'en retraite', 'actif retraite', 'position', 'situation administrative']],
-    ['calendrier', 'Type d\'adhésion (civil / scolaire)', ['calendrier', 'type adhesion', 'type d adhesion', 'annee civile']]
+    ['calendrier', 'Type d\'adhésion (civil / scolaire)', ['calendrier', 'type adhesion', 'type d adhesion', 'annee civile']],
+    ['pays', 'Pays', ['pays']], ['typeReglement', 'Mode de règlement', ['type rglt', 'type reglement', 'mode de reglement', 'reglement', 'mode reglement']],
+    ['situationParticuliere', 'Situation particulière', ['situation particuliere']], ['s1Nat', 'S1 (fichier national)', ['s1']], ['s2Nat', 'S2 (fichier national)', ['s2']],
+    ['dejaPaye', 'Déjà payé (national)', ['dejapaye', 'deja paye']], ['cote', 'Cote (national)', ['cote']], ['distribution', 'Distribution (national)', ['distribution']]
   ],
   page() {
     const h = D.imports.slice().reverse();
@@ -178,7 +181,7 @@ const Import = {
     if (o.email && !emailOk(o.email)) { const fix = o.email.replace(/[;,](?=[a-z]{2,4}$)/, '.').replace(/\.{2,}/g, '.').replace(/@{2,}/, '@'); if (emailOk(fix)) { rapport.mailsCorriges.push([o.nom + ' ' + o.prenom, o.email, fix]); o.email = fix; } else rapport.mailsSuspects.push([o.nom + ' ' + o.prenom, o.email]); }
     o.emailPro = normEmail(r.emailPro);
     let tp = normPhone(r.telPortable), tf = normPhone(r.telFixe);
-    if (!tp && isMobile(tf)) { tp = tf; tf = ''; }
+    if (!tp && isMobile(tf)) { tp = tf; tf = ''; } else if (tp && !isMobile(tp) && isMobile(tf)) { [tp, tf] = [tf, tp]; } else if (tp && !isMobile(tp) && !tf) { tf = tp; tp = ''; } // chaque numéro à sa place
     o.telPortable = tp; o.telFixe = tf;
     [tp, tf].forEach(t => { if (t && !/^0\d( \d{2}){4}$/.test(t)) rapport.telsSuspects.push([o.nom + ' ' + o.prenom, t]); });
     o.adresse = [r.adresse, r.adresse2, r.adresse3].map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ');
@@ -201,6 +204,7 @@ const Import = {
     o.typeEtab = /^[A-Z]{2,6}$/.test(typ) && typ !== 'RRR' ? typ : '';
     o.aJourNat = String(r.aJourNat == null ? '' : r.aJourNat).trim().toUpperCase();
     o.situationNat = String(r.situationNat == null ? '' : r.situationNat).trim().toUpperCase();
+    ['pays', 'typeReglement', 'situationParticuliere', 's1Nat', 's2Nat', 'dejaPaye', 'cote', 'distribution'].forEach(k => { o[k] = String(r[k] == null ? '' : r[k]).replace(/\s+/g, ' ').trim(); });
     o.etabUAI = r.etabUAI ? normUAI(r.etabUAI) : '';
     o.etabNom = String(r.etabNom || '').replace(/\s+/g, ' ').trim();
     if (!o.etabUAI) { const m = o.etabNom.match(/\b(\d{7}[A-Z])\b/i); if (m) o.etabUAI = m[1].toUpperCase(); }
@@ -322,7 +326,10 @@ const Import = {
     let nNew = 0;
     // fiches existantes
     [...r.maj, ...r.conflits].forEach(c => {
-      const p = P.get(c.pid); if (!c.on) return;
+      const p = P.get(c.pid);
+      const telAjout = n => { n = normPhone(n); if (n && !telsDe(p).some(t => t.n.replace(/\D/g, '').slice(-9) === n.replace(/\D/g, '').slice(-9))) p.telsAutres = [...(p.telsAutres || []), n]; };
+      if (!c.on) { if (['telPortable', 'telFixe'].includes(c.f)) telAjout(c.imp); return; } // numéro du national non retenu : gardé dans « autres numéros »
+      if (['telPortable', 'telFixe'].includes(c.f) && c.local) telAjout(c.local); // l'ancien numéro n'est pas perdu
       if ((c.f === 'nom' || c.f === 'nomNaissance') && c.local && !Adh.same(c.local, c.imp)) p.nomsAutres = Array.from(new Set([...(p.nomsAutres || []), String(c.local).toUpperCase()])); // l'ancien nom reste trouvable
       Import.setVal(p, c.f, c.imp); delete p.localEdits[c.f]; delete p.signale[c.f];
       if (c.f === 'email' && p.emailInvalide && p.emailInvalide.email !== c.imp) p.emailInvalide = null;
@@ -348,7 +355,7 @@ const Import = {
       if (o.departement) p.departement = o.departement;
       if (o.typeEtab) { const a = p.affectations.find(x => x.principal); if (a) a.type = o.typeEtab; }
       if (o.statut === 'RETR' && !p.localEdits.statut) p.statut = 'RETR';
-      p.aJourNat = o.aJourNat || ''; p.situationNat = o.situationNat || '';
+      p.aJourNat = o.aJourNat || ''; p.situationNat = o.situationNat || ''; ['pays', 'typeReglement', 'situationParticuliere', 's1Nat', 's2Nat', 'dejaPaye', 'cote', 'distribution'].forEach(k => { if (o[k] !== '') p[k] = o[k]; });
       if (/PTT/.test(p.situationNat)) p.adresseInvalide = p.adresseInvalide || { date: todayISO(), source: 'national (retour PTT)' };
       if (/DECED/.test(p.situationNat) && !p.archive) p.archive = 'décès';
       // instantané des valeurs du fichier national

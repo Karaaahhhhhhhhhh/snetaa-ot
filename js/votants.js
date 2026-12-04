@@ -27,7 +27,7 @@ const Votants = {
       if (f.vote === 'non' && p.vote.aVote) return false;
       if (f.vote === 'partiel' && (p.vote.aVote || Scrutins.etat(p).aucun)) return false;
       if (f.vote === 'rien' && !Scrutins.etat(p).aucun) return false;
-      if (q && !norm([p.nom, p.prenom, P.etabs(p), p.discipline, p.email, p.telPortable].join(' ')).includes(q)) return false;
+      if (q && !norm([p.nom, p.prenom, P.etabs(p), p.discipline, p.email, telsDe(p).map(t => t.n).join(' ')].join(' ')).includes(q)) return false;
       return true;
     }).sort((a, b) => norm(P.etab(a) + P.full(a)) < norm(P.etab(b) + P.full(b)) ? -1 : 1);
   },
@@ -81,9 +81,9 @@ const Votants = {
     $('#votlist').innerHTML = `<p class="small"><b>${plural(l.length, 'personne')}</b> · ${nContact} contactée(s) · ${nSur} vote FO sûr ou probable · <b>${nVote} ont voté</b></p>
       <div class="tablewrap"><table data-tx="votants"><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Dernière adhésion</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
       ${l.slice(0, lim).map(p => {
-      const lc = Votants.lastContact(p), it = intention(p.vote.intention), tel = p.telPortable || p.telFixe;
+      const lc = Votants.lastContact(p), it = intention(p.vote.intention), tels = telsHtml(p, ' · ');
       return `<tr data-pid="${p.id}"><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
-        <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a><div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tel ? ` · <a href="tel:${esc(phoneIntl(tel))}">${esc(tel)}</a>` : ''}</div></td>
+        <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a><div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tels ? ' · ' + tels : ''}${!mobileDe(p) ? ` <a href="#" class="tag ko" style="text-decoration:none" title="Pas de portable : clique pour en ajouter un" onclick="event.preventDefault();Adh.ajoutPortable('${p.id}')">📵 + portable</a>` : ''}</div></td>
         <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p))}</td>
         <td>${ed ? `<select style="border-left:6px solid ${it[2]};min-width:150px" onchange="Votants.setInt('${p.id}',this.value);this.style.borderLeftColor=intention(this.value)[2]">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : `<span class="dot" style="background:${it[2]}"></span>${esc(it[1])}`}</td>
         <td class="small hide-m">${lc ? fmtDate(lc.date) + ' · ' + esc((REF.canaux.find(c => c[0] === lc.canal) || ['', ''])[1]) : '<span class="mut">—</span>'}</td>
@@ -164,7 +164,7 @@ const Votants = {
     const w = window.open('', '_blank');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cahier de votants</title><style>body{font:10pt system-ui,Arial;margin:1cm}h1{font-size:14pt;color:#1b2a4a}h2{font-size:11pt;background:#e8edf6;padding:3px 6px;margin:14px 0 4px;color:#1b2a4a;page-break-after:avoid}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:3px 5px;font-size:9pt;text-align:left}th{background:#f2f2f2}.c{width:22px}img{height:40px}</style></head><body>
       <div style="display:flex;align-items:center;gap:12px"><img src="${new URL('img/logo-snetaa.png', location.href).href}"><h1>Cahier de votants — ${esc(D.meta.syndicat.academie)} — édité le ${fmtDate(todayISO())}</h1></div>
-      ${Object.entries(groups).sort().map(([e, ps]) => `<h2>${esc(e)} (${ps.length})</h2><table><tr><th>Nom</th><th>Statut / disc.</th><th>Téléphone</th><th>Situation</th><th>Intention</th><th>Militant</th><th class="c">Contacté</th><th class="c">A voté</th></tr>${ps.map(p => `<tr><td><b>${esc(P.full(p))}</b></td><td>${esc(STATUT(p.statut)[0] + ' ' + (p.discipline || ''))}</td><td>${esc(p.telPortable || p.telFixe || '')}</td><td>${esc(p.categorie === 'adherent' ? ({ ajour: 'Adh. à jour', retard: 'Adh. à relancer', ancien: 'Ancien adh.', inconnu: 'Adhérent' }[P.cotis(p)]) : REF.categories[p.categorie])}</td><td>${esc(p.vote.intention ? intention(p.vote.intention)[1] : '')}</td><td>${esc(userName(p.militant))}</td><td class="c">${p.vote.contacts.length ? '✔' : '☐'}</td><td class="c">${p.vote.aVote ? '✔' : '☐'}</td></tr>`).join('')}</table>`).join('')}
+      ${Object.entries(groups).sort().map(([e, ps]) => `<h2>${esc(e)} (${ps.length})</h2><table><tr><th>Nom</th><th>Statut / disc.</th><th>Téléphone</th><th>Situation</th><th>Intention</th><th>Militant</th><th class="c">Contacté</th><th class="c">A voté</th></tr>${ps.map(p => `<tr><td><b>${esc(P.full(p))}</b></td><td>${esc(STATUT(p.statut)[0] + ' ' + (p.discipline || ''))}</td><td class="nowrap">${telsDe(p).map(t => (t.mobile ? '' : '☎ ') + esc(t.n)).join('<br>') || '<b>📵 aucun</b>'}${telsDe(p).length && !mobileDe(p) ? '<br><small>📵 pas de portable</small>' : ''}</td><td>${esc(p.categorie === 'adherent' ? ({ ajour: 'Adh. à jour', retard: 'Adh. à relancer', ancien: 'Ancien adh.', inconnu: 'Adhérent' }[P.cotis(p)]) : REF.categories[p.categorie])}</td><td>${esc(p.vote.intention ? intention(p.vote.intention)[1] : '')}</td><td>${esc(userName(p.militant))}</td><td class="c">${p.vote.contacts.length ? '✔' : '☐'}</td><td class="c">${p.vote.aVote ? '✔' : '☐'}</td></tr>`).join('')}</table>`).join('')}
       <script>setTimeout(()=>print(),400)<\/script></body></html>`);
     w.document.close();
   },
@@ -223,7 +223,7 @@ const Votants = {
     const pass = await UI.modal('Paquet pour ' + u.prenom + ' ' + u.nom, `<p>${plural(l.length, 'contact')}. Le fichier contient des données personnelles : protège-le par un mot de passe que tu communiqueras au militant <b>par un autre canal</b> (SMS, téléphone).</p><div class="f"><label>Mot de passe du paquet</label><input id="pk_p" type="text" value="${Math.random().toString(36).slice(2, 8)}"></div><label class="chk"><input type="checkbox" id="pk_h"> Inclure l'historique des interventions</label>`,
       [{ label: 'Annuler', value: null }, { label: 'Créer le paquet', onClick: m => ({ p: m.querySelector('#pk_p').value, h: m.querySelector('#pk_h').checked }) }]);
     if (!pass) return;
-    const keep = ['id', 'civilite', 'nom', 'prenom', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'emailInvalide', 'telPortable', 'telFixe', 'calendrier', 'cotisations', 'militant', 'vote', 'notes', 'academie'];
+    const keep = ['id', 'civilite', 'nom', 'prenom', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'emailInvalide', 'telPortable', 'telsAutres', 'telFixe', 'calendrier', 'cotisations', 'militant', 'vote', 'notes', 'academie'];
     const paquet = {
       type: 'paquet-militant', version: 1, date: nowISO(), de: ME.prenom + ' ' + ME.nom,
       militant: { id: u.id, prenom: u.prenom, nom: u.nom, email: u.email, tel: u.tel },
@@ -248,7 +248,7 @@ const Votants = {
       const salt = uid(); user = Object.assign({}, pk.militant, { role: 'militant', salt, pin: await Auth.hashPin(pin, salt), actif: true, perimetre: { etabs: [], deps: [] } });
       D.users.push(user);
     }
-    pk.personnes.forEach(np => { const p = P.get(np.id); if (p) { p.vote = np.vote; Object.assign(p, { email: np.email, telPortable: np.telPortable, affectations: np.affectations, militant: np.militant }); } else D.personnes.push(P.fix(np)); });
+    pk.personnes.forEach(np => { const p = P.get(np.id); if (p) { p.vote = np.vote; Object.assign(p, { email: np.email, telPortable: np.telPortable, telsAutres: np.telsAutres || p.telsAutres, affectations: np.affectations, militant: np.militant }); } else D.personnes.push(P.fix(np)); });
     if (!D.modeles.length || pk.modeles) D.modeles = pk.modeles || D.modeles;
     D.meta.syndicat = pk.meta.syndicat; D.meta.elections = pk.meta.elections; D.meta.paquet = { date: pk.date, de: pk.de };
     (pk.etablissements || []).forEach(e => { if (!D.etablissements.some(x => x.uai === e.uai)) D.etablissements.push(e); });
@@ -300,7 +300,7 @@ const Votants = {
     if (Droits.roles(exp).includes('admin')) throw new Error('un administrateur n\'envoie pas de retour');
     const perms = Droits.perms(exp), autorises = Secu.perimetreIds(exp);
     r.militant = { id: exp.id, prenom: exp.prenom, nom: exp.nom };
-    const CHAMPS_NOUVEAU = ['id', 'nom', 'prenom', 'civilite', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'telPortable', 'telFixe', 'notes', 'vote', 'interventions', 'messages', 'created'];
+    const CHAMPS_NOUVEAU = ['id', 'nom', 'prenom', 'civilite', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'telPortable', 'telFixe', 'telsAutres', 'notes', 'vote', 'interventions', 'messages', 'created'];
     r.personnes = (Array.isArray(r.personnes) ? r.personnes : []).filter(np => np && typeof np.id === 'string' && (!P.get(np.id) || autorises.has(np.id)));
     r.validations = (Array.isArray(r.validations) ? r.validations : []).filter(v => v && v.par === exp.id && (autorises.has(v.pid) || r.personnes.some(n => n.id === v.pid)));
     r.journal = (Array.isArray(r.journal) ? r.journal : []).map(j => Object.assign({}, j, { u: exp.id }));
