@@ -330,6 +330,7 @@ const Users = {
           u.perimetre.deps = $$('[data-dep]', m).filter(b => b.classList.contains('on')).map(b => b.dataset.dep);
           if (pin) { u.salt = uid(); u.pin = await Auth.hashPin(pin, u.salt); u.pinLong = pin.length; if (!self) u.pinProvisoire = true; }
           if (!id) { u.id = uid(); u.created = nowISO(); D.users.push(u); }
+          D.meta.equipeModif = nowISO(); // droits changés : la mise à jour de l'équipe est à republier
           save(); log(id ? 'Utilisateur modifié' : 'Utilisateur créé', u.prenom + ' ' + u.nom); if (self) UI.renderUser(); App.route();
         }
       }], { wide: true });

@@ -111,7 +111,7 @@ const Droits = {
     u.permsPlus = u.permsPlus.filter(x => x !== k); u.permsMoins = u.permsMoins.filter(x => x !== k);
     if (on && !base.has(k)) u.permsPlus.push(k);
     if (!on && base.has(k)) u.permsMoins.push(k);
-    save(); log('Droit ' + (on ? 'accordé' : 'retiré'), u.prenom + ' ' + u.nom + ' : ' + k); Droits.rafraichir(); App.route();
+    D.meta.equipeModif = nowISO(); save(); log('Droit ' + (on ? 'accordé' : 'retiré'), u.prenom + ' ' + u.nom + ' : ' + k); Droits.rafraichir(); App.route();
   },
   async pin(id) {
     const u = D.users.find(x => x.id === id);

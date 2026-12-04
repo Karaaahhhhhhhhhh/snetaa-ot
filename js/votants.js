@@ -337,7 +337,7 @@ const Votants = {
     let nFrais = 0; if (r.frais) nFrais = Frais.appliquerRetour(r.frais, exp, perms);
     const nCt = Contacts.appliquerRetour(r.contactsProp, exp, perms);
     const nJ = Params.journalFusion(r.journal, r.militant.prenom + ' ' + r.militant.nom);
-    save(); log('Retour militant intégré', `${r.militant.prenom} ${r.militant.nom} : ${nVal} proposition(s) à valider, ${nJ} action(s) ajoutée(s) au journal, ${nMaj} fiches, ${nNew} nouvelles, ${nContacts} contacts, ${nCt} proposition(s) pour les contacts utiles`);
+    D.meta.equipeModif = nowISO(); save(); log('Retour militant intégré', `${r.militant.prenom} ${r.militant.nom} : ${nVal} proposition(s) à valider, ${nJ} action(s) ajoutée(s) au journal, ${nMaj} fiches, ${nNew} nouvelles, ${nContacts} contacts, ${nCt} proposition(s) pour les contacts utiles`);
     return { nMaj, nNew, nContacts, nVal, nJ, nFrais, nCt };
   },
 

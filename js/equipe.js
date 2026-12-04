@@ -63,10 +63,12 @@ const Equipe = {
   },
 
   /* ---------- Côté administrateur ---------- */
+  aPublier() { const e = Equipe.etat(); return Equipe.membres().length > 0 && (D.meta.equipeModif || '') > (e.publie || ''); },
   carteAdmin() {
     if (!can('adm.users')) return '';
     const e = Equipe.etat(), mb = Equipe.membres(), dbx = Sauv.dbxEtat();
     return `<div class="card" style="margin-top:1rem;border-left:4px solid var(--navy)"><h3 style="margin-top:0">👥 Mise à jour de l'équipe (membres invités)</h3>
+      ${Equipe.aPublier() ? `<div class="alert w small"><b>Des changements ne sont pas encore partagés avec l'équipe</b> (droits modifiés ou retours intégrés depuis la dernière publication du ${e.publie ? fmtDT(e.publie) : '—'}). Les membres ne verront les fiches apportées par les autres et leurs nouveaux droits qu'après « ☁ Publier la mise à jour de l'équipe », puis « ⇩ Mettre à jour mes données » de leur côté.</div>` : ''}
       <p class="small">Publie sur Dropbox un fichier de mise à jour : chaque membre n'y lit <b>que ses propres données</b> (chiffrées avec sa clé personnelle reçue lors de l'invitation), et le fichier entier est protégé par le <b>mot de passe d'équipe</b>.</p>
       <div class="kv"><div>Membres concernés</div><div>${mb.length ? mb.map(u => esc(u.prenom + ' ' + u.nom)).join(', ') : '<span class="mut">aucun membre invité pour l\'instant</span>'}</div>
         <div>Mot de passe d'équipe</div><div>${e.mdp ? `créé le ${fmtDT(e.cree)} <button class="btn sm sec" onclick="Equipe.afficher()">👁 Afficher / partager</button> <button class="btn sm ghost" onclick="Equipe.nouveauMdp()">↻ Nouveau mot de passe</button>` : `<button class="btn sm" onclick="Equipe.nouveauMdp()">Générer le mot de passe d'équipe</button>`}</div>

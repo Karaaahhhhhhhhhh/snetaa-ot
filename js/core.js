@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°88';
+const APP_VERSION = '2026-12-02 n°89';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -766,6 +766,7 @@ App.routes[''] = function () {
   if (!ME.pid && D.personnes.length) h += `<div class="alert w"><b>Ton compte n'est pas relié à ta fiche adhérent.</b> <a href="#" onclick="Compte.ouvrir();return false">Le relier et choisir ton courriel de connexion</a></div>`;
   h += `<div class="alert"><b>Élections professionnelles :</b> ${elec}</div>`;
   if (typeof SuiviAdh !== 'undefined') h += SuiviAdh.alerteAccueil();
+  if (typeof Equipe !== 'undefined' && can('adm.users') && Equipe.aPublier()) h += `<div class="alert w"><b>👥 Équipe :</b> des droits ou des retours ont changé depuis la dernière mise à jour publiée. <a href="#/sauvegarde">Publier la mise à jour de l'équipe</a> pour que chacun voie toutes les fiches.</div>`;
   const uaiInc = Array.from(new Set(D.personnes.flatMap(P.uais))).filter(u => /^\d{7}[A-Z]$/.test(u) && !D.etablissements.some(e => e.uai === u)).length;
   if (uaiInc && can('adm.params')) h += `<div class="alert w"><b>${uaiInc} établissement(s)</b> de ton fichier (collèges, SEGPA, EREA…) ne sont pas encore identifiés. <a href="#" onclick="Etabs.annuaire();return false">Les récupérer dans l'annuaire officiel</a> (connexion internet).</div>`;
   h += `<div class="tiles">`;

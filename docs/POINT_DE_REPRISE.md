@@ -2,6 +2,8 @@
 
 État au 29/11/2026 : **version n°80** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 
+- **n°89** : militants passés en S3 qui ne voyaient pas les sympathisants des autres → les données d'un membre ne changent qu'à la PUBLICATION (Secu.sousEnsemble calculé avec ses droits au moment de « Publier la mise à jour de l'équipe ») et les fiches des autres n'arrivent chez l'admin que par leurs retours. Ajout D.meta.equipeModif (changement de rôle/droits dans params.js et droits.js, retour intégré dans Votants.appliquerRetour) + Equipe.aPublier() → alerte sur l'accueil admin et dans la carte équipe (Sauvegarde).
+
 - **n°88** : le retour de Valérie était un retour « militant » chiffré par MOT DE PASSE (bouton rouge du cahier « Renvoyer mon retour au responsable » = Votants.exporterRetour), pas un retour d'équipe (clé d'invitation). Equipe.recupererRetours : fichier `snetaaEnc` → Equipe.ouvrirRetourMdp (demande le mot de passe, 3 essais, sinon fichier laissé dans le dépôt). Cahier côté membre invité : le bouton rouge appelle désormais Equipe.envoyerRetour (clé personnelle, pas de mot de passe).
 
 - **n°87** : retour de Valérie GUILLERM refusé sur le téléphone (« expéditeur inconnu ou révoqué ») : l'invitation avait été créée sur l'ordinateur, le téléphone n'avait pas sa clé. `Equipe.ouvrirRetour(o)` : messages précis (membre inconnu / révoqué / invitation inconnue de cet appareil / clé différente), essaie la clé actuelle puis `u.anciensSecrets` (gardés à chaque nouvelle invitation, invitation.js). Fusion : comptes fusionnés en gardant l'invitation la plus récente et toutes les anciennes clés. Un retour non intégré reste dans le dépôt Dropbox.
