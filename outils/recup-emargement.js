@@ -7,7 +7,7 @@
   window.__recupEmarg = 1;
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const txt = c => (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim();
-  const table = () => [...document.querySelectorAll('table, [role=table], [role=grid]')].find(t => /\bNom\b/i.test(t.innerText) && /Pr[ée]nom/i.test(t.innerText));
+  const table = () => [...document.querySelectorAll('table, [role=table], [role=grid]')].filter(t => /\bNom\b/i.test(t.innerText) && /Pr[ée]nom/i.test(t.innerText) && !t.querySelector('table')).sort((x, y) => y.querySelectorAll('tr').length - x.querySelectorAll('tr').length)[0];
   const lignes = t => [...t.querySelectorAll('tr, [role=row]')].filter(r => !r.querySelector('input, select, textarea'));
   const visible = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const inactif = e => e.disabled || e.getAttribute('aria-disabled') === 'true' || /(^|[\s_-])(disabled|inactive)([\s_-]|$)/i.test(e.className || '') || (e.parentElement && /(^|[\s_-])disabled([\s_-]|$)/i.test(e.parentElement.className || ''));

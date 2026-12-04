@@ -391,7 +391,7 @@ const Votants = {
       scr = await UI.modal('Pour quel scrutin ?', `<p class="small">Les personnes de cette liste ont voté pour :</p><div class="f"><select id="sc_k">${aCol ? '<option value="_col">le scrutin indiqué dans la colonne « Scrutin » du fichier</option>' : ''}<option value="">tous leurs scrutins (liste globale)</option>${Scrutins.liste().map(s => `<option value="${esc(s.k)}">${esc(s.nom)}</option>`).join('')}</select></div>`, [{ label: 'Annuler', value: null }, { label: 'Continuer', onClick: m => m.querySelector('#sc_k').value }]);
       if (scr == null) return;
     }
-    const kDe = r => { if (scr !== '_col') return scr; const t = norm(r.scrutin || ''); const s = Scrutins.liste().find(x => t && (norm(x.nom).includes(t) || t.includes(norm(x.nom.replace(/\s*\(.*\)/, ''))) || t.includes(norm(x.k)))); return s ? s.k : ''; };
+    const kDe = r => scr !== '_col' ? scr : Scrutins.deLibelle(r.scrutin); let inconnus = 0;
     const byKey = {}, byLoose = {};
     D.personnes.forEach(p => { if (p.dateNaissance) byKey[P.key(p)] = p; [P.keyLoose(p), p.nomNaissance ? norm(p.nomNaissance) + '|' + norm(p.prenom) : null].filter(Boolean).forEach(k => (byLoose[k] = byLoose[k] || []).push(p)); });
     let rec = 0, nouv = 0; const nonTrouves = [];
@@ -409,12 +409,12 @@ const Votants = {
       if (!p) { nonTrouves.push(o); return; }
       rec++;
       if (type === 'electeurs') { p.vote.electeur = dl; }
-      else { const avant = Scrutins.etat(p).faits.length; Scrutins.marquer(p, kDe(r), parseDate(r.dateVote) || dl, 'liste du ' + fmtDate(dl)); if (Scrutins.etat(p).faits.length > avant) nouv++; }
+      else { const k = kDe(r); if (k === null) { inconnus++; return; } const avant = Scrutins.etat(p).faits.length; Scrutins.marquer(p, k, parseDate(r.dateVote) || dl, 'liste du ' + fmtDate(dl)); if (Scrutins.etat(p).faits.length > avant) nouv++; }
     });
     D.emargements.push({ id: uid(), date: nowISO(), dateListe: dl, type, fichier: info.fichier, lignes: rows.length, reconnus: rec, nouveaux: nouv, par: ME.id });
     log(type === 'electeurs' ? 'Liste électorale importée' : 'Liste des votants importée', `${info.fichier} : ${rec} reconnus, ${nouv} nouveaux votants`);
     save(); App.route();
-    UI.modal('Croisement terminé', `<p><b>${rec}</b> personnes de la liste figurent dans notre fichier${type === 'votants' ? `, dont <b>${nouv}</b> nouveaux votants depuis la dernière liste` : ''}.</p><p class="small mut">${nonTrouves.length} lignes ne correspondent à personne de notre fichier (collègues non adhérents ni sympathisants : normal).</p>`, [{ label: 'OK' }]);
+    UI.modal('Croisement terminé', `${inconnus ? `<p class="alert w">${inconnus} ligne(s) avec un scrutin non reconnu n'ont pas été cochées (vérifie la liste des scrutins dans Paramètres).</p>` : ''}<p><b>${rec}</b> personnes de la liste figurent dans notre fichier${type === 'votants' ? `, dont <b>${nouv}</b> nouveaux votants depuis la dernière liste` : ''}.</p><p class="small mut">${nonTrouves.length} lignes ne correspondent à personne de notre fichier (collègues non adhérents ni sympathisants : normal).</p>`, [{ label: 'OK' }]);
   },
 
   /* ---------- Tableau de bord élections ---------- */

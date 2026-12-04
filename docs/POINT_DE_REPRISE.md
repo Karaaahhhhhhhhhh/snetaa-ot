@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 29/11/2026 : **version n°76** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 29/11/2026 : **version n°77** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°77** : vrai portail vu (capture) : colonnes Civilité, Nom, Prénom, Statut, Corps, Scrutin, Établissement, Code postal, Date d'émargement, Référence du bulletin ; 1 ligne par électeur × scrutin ; ~80 lignes/page, pagination « Pages: [select] de 87 > >> ». Favori : tableau le plus interne. `Scrutins.deLibelle()` (relais.js) : libellé officiel → csaa/csamen/capa (CAPA et CAPD)/capn/ccp (CCP et CCM) ; import « Qui a voté ? » en mode colonne Scrutin : libellé inconnu = ligne ignorée (avant : marquait TOUS les scrutins). Testé de bout en bout sur maquette (favori → CSV → import).
 
 - **n°75** : favori (bookmarklet) « 📥 Récupérer la liste » — source outils/recup-emargement.js, proposé dans « Qui a voté ? » (Votants.carteRecup, mis sur une ligne car les favoris perdent les retours à la ligne) : sur le portail du bureau de vote (tableau Civilité/Nom/Prénom/Statut…, pagination par flèche, pas d'export), lit le tableau, clique « page suivante » (détection aria-label/classes mat/p-paginator/DataTables, attente du changement, pause 3 à 7 s variable + longue pause toutes les 15 pages, arrêt si captcha/« trop de requêtes »), télécharge emargement_AAAA-MM-JJ_HHhMM.csv → import « Importer la liste des votants du jour ». Import : colonne « émargé » vide ou « non » = pas voté ; alias « date d'émargement ». Testé sur une maquette (vraie page du portail non vue : à vérifier à la première utilisation).
 

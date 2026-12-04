@@ -9,6 +9,17 @@
 const Scrutins = {
   DEFAUT: [{ k: 'csamen', nom: 'CSA ministériel', pour: 'tous' }, { k: 'csaa', nom: 'CSA académique', pour: 'tous' }, { k: 'capn', nom: 'CAP nationale (CAPN)', pour: 'titulaires' }, { k: 'capa', nom: 'CAP académique (CAPA)', pour: 'titulaires' }, { k: 'ccp', nom: 'CCP (contractuels)', pour: 'contractuels' }],
   liste() { if (!D.meta.scrutins) D.meta.scrutins = JSON.parse(JSON.stringify(Scrutins.DEFAUT)); return D.meta.scrutins; },
+  /* libellé officiel d'un scrutin (portail du bureau de vote, fichiers du rectorat) → clé de nos scrutins ; null si inconnu */
+  deLibelle(lib) {
+    const t = norm(lib); if (!t) return null;
+    const k = /comite social d administration/.test(t) ? (/ministeriel/.test(t) ? 'csamen' : 'csaa')
+      : /commission administrative paritaire nationale/.test(t) ? 'capn'
+      : /commission administrative paritaire (academique|departementale)/.test(t) ? 'capa'
+      : /commission consultative (paritaire|mixte)/.test(t) ? 'ccp' : null;
+    if (k && Scrutins.liste().some(s => s.k === k)) return k;
+    const s = Scrutins.liste().find(x => norm(x.nom).includes(t) || t.includes(norm(x.nom.replace(/\s*\(.*\)/, ''))) || t.includes(norm(x.k)));
+    return s ? s.k : null;
+  },
   contractuel(p) { return ['CONTR', 'AED', 'AESH'].includes(p.statut); },
   pour(p) { const c = Scrutins.contractuel(p); return Scrutins.liste().filter(s => s.pour === 'tous' || (s.pour === 'contractuels') === c); },
   etat(p) {
