@@ -45,7 +45,9 @@ const Fusion = {
     const supp = Object.assign({}, (dist.meta || {}).supprimes || {}, (loc.meta || {}).supprimes || {});
     const nbC = l => l.reduce((n, p) => n + ((p.vote || {}).contacts || []).length, 0), nbV = l => l.reduce((n, p) => n + Object.keys((p.vote || {}).scrutins || {}).length, 0);
     const c0 = nbC(R.personnes), v0 = nbV(R.personnes), ids0 = new Set(R.personnes.map(p => p.id));
+    const retires = new Set([...((loc.meta || {}).contactsRetires || []), ...((dist.meta || {}).contactsRetires || [])]);
     R.personnes = Fusion.parId(R.personnes, dist.personnes, Fusion.personne).filter(p => !(supp[p.id] && (p.maj || '') <= supp[p.id]));
+    if (retires.size) R.personnes.forEach(p => { if (p.vote && p.vote.contacts) p.vote.contacts = p.vote.contacts.filter(c => !retires.has(c.id)); });
     bilan.nouvellesFiches = R.personnes.filter(p => !ids0.has(p.id)).length; bilan.contacts = nbC(R.personnes) - c0; bilan.votes = nbV(R.personnes) - v0;
     R.envoisPrep = Fusion.parId(R.envoisPrep, dist.envoisPrep, Fusion.lotSMS);
     R.envoisANoter = Fusion.parId(R.envoisANoter, dist.envoisANoter, (a, b) => (b.note && !a.note) ? b : a).sort((x, y) => (x.date || '') < (y.date || '') ? 1 : -1);
@@ -59,7 +61,7 @@ const Fusion = {
       if (a && typeof a === 'object' && b && typeof b === 'object' && !Array.isArray(a)) Object.keys(b).forEach(k2 => { if (a[k2] == null) a[k2] = Fusion.clone(b[k2]); else if (Array.isArray(a[k2]) && Array.isArray(b[k2]) && b[k2].every(x => x && typeof x === 'object' && x.id != null)) a[k2] = Fusion.parId(a[k2], b[k2]); });
     });
     const M = R.meta = R.meta || {}, DM = dist.meta || {};
-    M.majFaites = Object.assign({}, DM.majFaites || {}, M.majFaites || {}); M.supprimes = supp;
+    M.majFaites = Object.assign({}, DM.majFaites || {}, M.majFaites || {}); M.supprimes = supp; M.contactsRetires = [...retires];
     M.backups = Fusion.parId((M.backups || []).map(x => Object.assign({ id: (x.date || '') + (x.dest || '') }, x)), (DM.backups || []).map(x => Object.assign({ id: (x.date || '') + (x.dest || '') }, x))).sort((x, y) => (x.date || '') < (y.date || '') ? 1 : -1).slice(0, 50);
     Object.keys(DM).forEach(k => { if (M[k] == null) M[k] = Fusion.clone(DM[k]); });
     if ((DM.lastBackup || '') > (M.lastBackup || '')) M.lastBackup = DM.lastBackup;
@@ -90,10 +92,30 @@ const Fusion = {
     (D.envoisANoter || []).forEach(e => { const mo = D.modeles.find(m => m.id === e.modele); if (!e.note || !mo || mo.cat !== 'elections') return; e.ids.forEach(id => { const p = P.get(id); if (p && Fusion.ajouterContact(p, e.note.slice(0, 10), e.canal, (e.canal === 'sms' ? 'SMS' : 'Mail') + ' type envoyé : ' + e.nom + ' (rattrapage)')) n++; }); });
     return n;
   },
+  /* retire les contacts ajoutés par un import de fichier (mails ou SMS envoyés) ; canal : 'sms', 'mail' ou '' (les deux) */
+  annulerFichier(canal) {
+    let n = 0, pers = 0;
+    const ret = D.meta.contactsRetires = D.meta.contactsRetires || []; // pour qu'une fusion avec un autre appareil ne les fasse pas revenir
+    D.personnes.forEach(p => { const l = (p.vote && p.vote.contacts) || []; const k = l.filter(c => { const out = /\(rattrapage depuis /.test(c.resultat || '') && (!canal || c.canal === canal); if (out) ret.push(c.id); return !out; }); if (k.length !== l.length) { n += l.length - k.length; pers++; p.vote.contacts = k; p.maj = nowISO(); } });
+    if (n) { save(); log('Rattrapage annulé', n + ' contacts retirés (' + (canal || 'mails et SMS') + ', ' + pers + ' fiches)'); }
+    return { n, pers };
+  },
+  async annulerUI() {
+    const c = await UI.modal('Annuler un rattrapage par fichier', `<p>Retire les contacts ajoutés par « ✉ Importer des mails ou SMS envoyés ». Les contacts notés à la main, par les envois de l'application ou par les militants ne sont pas touchés.</p>`,
+      [{ label: 'Fermer', value: null }, { label: 'Retirer ceux des mails', value: 'mail' }, { label: 'Retirer ceux des SMS', value: 'sms' }]);
+    if (!c) return; const r = Fusion.annulerFichier(c); UI.toast(r.n + ' contact(s) retiré(s) sur ' + r.pers + ' fiche(s)', 'g'); App.route();
+  },
+  /* message syndical envoyé pendant la campagne ? (texte des modèles de l'application) */
+  syndical(t) { return /SNETAA|FNEC|élections? pro|electionspro2026|espace électeur|Force Ouvri|\bFO\b|guide pour voter|guide pas à pas/i.test(t || '') || (lienGuideVote() && String(t || '').includes(lienGuideVote())); },
   /* fichier de mails envoyés (CSV, .eml, texte collé) ou de SMS envoyés (sauvegarde XML « SMS Backup & Restore », CSV) */
   async depuisFichier() {
     const fs = await pickFile('.csv,.txt,.xml,.eml,.mbox,.json', true); if (!fs || !fs.length) return;
-    const dateDef = await UI.prompt('Date des envois', 'Date à utiliser quand le fichier n\'indique pas la date d\'envoi :', todayISO(), 'date'); if (!dateDef) return;
+    const opt = await UI.modal('Quels envois prendre en compte ?', `<p class="small mut">Ton téléphone et ta messagerie contiennent aussi des messages personnels : on ne garde que les envois syndicaux de la campagne.</p>
+      <div class="frow"><div class="f"><label>Envoyés à partir du</label><input type="date" id="rf_du" value="${ajoutJoursISO(D.meta.elections.debut || todayISO(), -5)}"></div><div class="f"><label>jusqu'au</label><input type="date" id="rf_au" value="${todayISO()}"></div></div>
+      <label class="chk" style="display:block"><input type="checkbox" id="rf_s" checked> Seulement les messages syndicaux (SMS contenant SNETAA, FNEC, FO, élections, le lien du guide ou du portail ; mails dont l'objet commence par [SNETAA-FO])</label>
+      <div class="f"><label>Date à utiliser si le fichier n'indique pas la date d'envoi</label><input type="date" id="rf_d" value="${todayISO()}"></div>`,
+      [{ label: 'Annuler', value: null }, { label: 'Importer', onClick: m => ({ du: m.querySelector('#rf_du').value, au: m.querySelector('#rf_au').value || '9999', synd: m.querySelector('#rf_s').checked, d: m.querySelector('#rf_d').value || todayISO() }) }]);
+    if (!opt) return; const dateDef = opt.d, dansPeriode = d => (!opt.du || d >= opt.du) && d <= opt.au; let ecartes = 0;
     const parMail = new Map(), parTel = new Map();
     const ajoute = (m, k, p) => { if (!k) return; const l = m.get(k) || []; if (!l.includes(p)) l.push(p); m.set(k, l); };
     D.personnes.forEach(p => { [p.email, p.emailPerso, p.emailPro].filter(Boolean).forEach(m => ajoute(parMail, String(m).toLowerCase().trim(), p)); [p.telPortable, p.telFixe].filter(Boolean).forEach(t => ajoute(parTel, normPhone(t).slice(-9), p)); });
@@ -103,25 +125,26 @@ const Fusion = {
     for (const f of fs) {
       const t = decodeText(await readFile(f));
       if (/<smses|<sms /i.test(t)) { // SMS Backup & Restore (Android) : type="2" = envoyé
-        for (const m of t.matchAll(/<sms\b([^>]*)\/?>/gi)) { const at = m[1], g = k => (new RegExp('\\b' + k + '="([^"]*)"').exec(at) || [])[1] || ''; if (g('type') !== '2') continue; const d = g('date') ? dateObjToISO(new Date(+g('date'))) : dateDef; noter(parTel.get(normPhone(g('address')).slice(-9)), d, 'sms'); }
+        for (const m of t.matchAll(/<sms\b([^>]*)\/?>/gi)) { const at = m[1], g = k => (new RegExp('\\b' + k + '="([^"]*)"').exec(at) || [])[1] || ''; if (g('type') !== '2') continue; const d = g('date') ? (x => x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate()))(new Date(+g('date'))) : dateDef; const corps = g('body').replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#10;/g, ' '); if (!dansPeriode(d) || (opt.synd && !Fusion.syndical(corps))) { ecartes++; continue; } noter(parTel.get(normPhone(g('address')).slice(-9)), d, 'sms'); }
         continue;
       }
       if (/^(From |Return-Path:|Message-ID:|Date: )/im.test(t)) { // .eml ou .mbox : un message par bloc « From » ou fichier
-        t.split(/\r?\nFrom [^\r\n]*\r?\n/).forEach(bloc => { const hd = bloc.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' '); const d = dDe((/^Date: (.*)$/im.exec(hd) || [])[1] || '') || dateDef; const dest = ((/^To: (.*)$/im.exec(hd) || [])[1] || '') + ' ' + ((/^Cc: (.*)$/im.exec(hd) || [])[1] || '') + ' ' + ((/^Bcc: (.*)$/im.exec(hd) || [])[1] || ''); (dest.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).forEach(a => noter(parMail.get(a.toLowerCase()), d, 'mail')); });
+        t.split(/\r?\nFrom [^\r\n]*\r?\n/).forEach(bloc => { const hd = bloc.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' '); const d = dDe((/^Date: (.*)$/im.exec(hd) || [])[1] || '') || dateDef; if (!dansPeriode(d) || (opt.synd && !/SNETAA|FNEC|élections/i.test((/^Subject: (.*)$/im.exec(hd) || [])[1] || ''))) { ecartes++; return; } const dest = ((/^To: (.*)$/im.exec(hd) || [])[1] || '') + ' ' + ((/^Cc: (.*)$/im.exec(hd) || [])[1] || '') + ' ' + ((/^Bcc: (.*)$/im.exec(hd) || [])[1] || ''); (dest.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).forEach(a => noter(parMail.get(a.toLowerCase()), d, 'mail')); });
         continue;
       }
-      t.split(/\r?\n/).forEach(l => { const d = dDe(l) || dateDef; (l.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).forEach(a => noter(parMail.get(a.toLowerCase()), d, 'mail')); (l.match(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g) || []).forEach(x => noter(parTel.get(normPhone(x).slice(-9)), d, 'sms')); });
+      t.split(/\r?\n/).forEach(l => { const d = dDe(l) || dateDef; if (!dansPeriode(d) || (opt.synd && /sms|message|body|texte/i.test(t.slice(0, 300)) && !Fusion.syndical(l))) { ecartes++; return; } (l.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || []).forEach(a => noter(parMail.get(a.toLowerCase()), d, 'mail')); (l.match(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g) || []).forEach(x => noter(parTel.get(normPhone(x).slice(-9)), d, 'sms')); });
     }
     let n = 0; trouves.forEach(({ p, date, canal }) => { if (Fusion.ajouterContact(p, date, canal, (canal === 'sms' ? 'SMS' : 'Mail') + ' envoyé (rattrapage depuis ' + fs.map(f => f.name).join(', ') + ')')) n++; });
     save(); log('Rattrapage des contacts', fs.map(f => f.name).join(', ') + ' : ' + n + ' contacts ajoutés');
-    UI.modal('Rattrapage terminé', `<p><b>${new Set([...trouves.values()].map(x => x.p.id)).size}</b> personne(s) de notre fichier retrouvée(s) dans ${fs.length > 1 ? 'ces fichiers' : 'ce fichier'}, <b>${n}</b> contact(s) ajouté(s) (les contacts déjà notés le même jour ne sont pas doublés).</p>`, [{ label: 'OK' }]).then(() => App.route());
+    UI.modal('Rattrapage terminé', `<p><b>${new Set([...trouves.values()].map(x => x.p.id)).size}</b> personne(s) de notre fichier retrouvée(s) dans ${fs.length > 1 ? 'ces fichiers' : 'ce fichier'}, <b>${n}</b> contact(s) ajouté(s) (les contacts déjà notés le même jour ne sont pas doublés).</p><p class="small mut">${ecartes} message(s) écarté(s) : hors période ou non syndicaux. Aucun numéro ni texte de message n'est conservé : seules les fiches déjà présentes reçoivent une ligne « contact ».</p>`, [{ label: 'OK' }]).then(() => App.route());
   },
   carte() {
     return `<div class="card"><h3 style="margin-top:0">🧩 Rattraper les contacts de campagne</h3>
       <p class="small mut">Si des collègues apparaissent « non contactés » alors qu'ils l'ont été (envois faits sur un autre appareil, sauvegarde reprise par-dessus…).</p>
       <p style="display:flex;flex-wrap:wrap;gap:.4rem"><button class="btn sm" onclick="Params.restaurer(true)">⇪ Fusionner une sauvegarde (.snetaa)</button>
       <button class="btn sm sec" onclick="const n=Fusion.depuisEnvois();save();UI.toast(n+' contact(s) reconstitué(s) depuis les envois enregistrés','g');App.route()">↻ Reconstituer depuis les envois enregistrés</button>
-      <button class="btn sm sec" onclick="Fusion.depuisFichier()">✉ Importer des mails ou SMS envoyés</button></p>
+      <button class="btn sm sec" onclick="Fusion.depuisFichier()">✉ Importer des mails ou SMS envoyés</button>
+      <button class="btn sm ghost" onclick="Fusion.annulerUI()">↶ Annuler un import de mails ou SMS</button></p>
       <p class="small mut" style="margin:0">Mails : dans Thunderbird, sélectionne les messages du dossier « Envoyés » → clic droit → « Enregistrer sous » (fichiers .eml), ou exporte le dossier (module ImportExportTools NG, format .mbox ou CSV). SMS (Android) : application « SMS Backup &amp; Restore » → sauvegarde .xml. Un simple fichier texte ou CSV avec des adresses mail ou des numéros fonctionne aussi.</p></div>`;
   }
 };

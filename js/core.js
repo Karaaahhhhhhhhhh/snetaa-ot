@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°85';
+const APP_VERSION = '2026-12-02 n°86';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -402,6 +402,9 @@ function majPonctuelles() {
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
   const M = D.meta.majFaites = D.meta.majFaites || {};
   if (!ME || ME.role !== 'admin' || D.meta.demo) return;
+  /* 4 déc. 2026 : l'import de la sauvegarde SMS du téléphone contenait aussi les SMS personnels → on retire tous les contacts ajoutés par un import de SMS */
+  if (!M.smsPersoRetires && typeof Fusion !== 'undefined') { const r = Fusion.annulerFichier('sms'); M.smsPersoRetires = todayISO() + ' : ' + r.n; save();
+    if (r.n) setTimeout(() => UI.modal('Import de SMS annulé', `<p><b>${r.n}</b> contact(s) ajouté(s) par l'import de ta sauvegarde de SMS ont été retirés de <b>${r.pers}</b> fiche(s) (cet import contenait aussi tes SMS personnels).</p><p>Pour réintégrer seulement les SMS de campagne : « Qui a voté ? » → « 🧩 Rattraper les contacts » → « ✉ Importer des mails ou SMS envoyés », en gardant la période proposée et la case « Seulement les messages syndicaux » cochée.</p>`, [{ label: 'OK' }]), 2000); }
   /* déc. 2026 : Valérie GUILLERM (déjà adhérente et trésorière), candidate unique à l'élection du S2 du Loir-et-Cher.
      Recherche souple de SA fiche existante ; jamais de création de fiche. */
   const auto = D.personnes.filter(x => /Fiche créée automatiquement \(S2 du Loir-et-Cher\)/.test(x.notes || ''));
