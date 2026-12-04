@@ -347,8 +347,20 @@ const Votants = {
         <button class="btn sm" onclick="Comm.envoyerSelection(Votants.nonVotants('fo'),null,'relance-vote')">Votes FO sûrs/probables non votants (${Votants.nonVotants('fo').length})</button>
         <button class="btn sm" onclick="Comm.envoyerSelection(Votants.nonVotants('symp'),null,'relance-vote')">Sympathisants non votants (${Votants.nonVotants('symp').length})</button>
         <button class="btn sm sec" onclick="Votants.exportNonVotants()">Exporter par militant</button></div></div>
+      ${Votants.carteRecup()}
       <h2>Historique des imports</h2><div class="tablewrap"><table><thead><tr><th>Date de la liste</th><th>Type</th><th>Fichier</th><th class="num">Lignes</th><th class="num">Reconnues dans notre fichier</th><th class="num">Nouveaux votants parmi nos contacts</th></tr></thead><tbody>
       ${h.map(e => `<tr><td>${fmtDate(e.dateListe)}</td><td>${e.type === 'electeurs' ? 'Liste électorale' : 'Votants'}</td><td class="small">${esc(e.fichier)}</td><td class="num">${e.lignes}</td><td class="num">${e.reconnus}</td><td class="num">${e.nouveaux}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune liste importée</td></tr>'}</tbody></table></div>`;
+  },
+  /* favori « Récupérer la liste » pour le portail du bureau de vote (outils/recup-emargement.js) */
+  carteRecup() {
+    if (!Votants._bm) fetch('outils/recup-emargement.js').then(r => r.text()).then(t => { Votants._bm = 'javascript:' + encodeURIComponent(t.replace(/^\s*\/\*[\s\S]*?\*\/\s*/, '').replace(/[ \t]+\/\/ [^\n]*/g, '').replace(/\n\s*/g, ' ')) /* sur une seule ligne : les navigateurs suppriment les retours à la ligne des favoris */; const a = $('#bm_emarg'); if (a) a.href = Votants._bm; }).catch(() => { });
+    return `<div class="card"><h3 style="margin-top:0">📥 Récupérer la liste depuis le portail du bureau de vote (sur ordinateur)</h3>
+      <ol class="small" style="margin:.3rem 0 .6rem 1.1rem;padding:0;line-height:1.6">
+        <li><b>Une seule fois</b> : affiche la barre des favoris (Ctrl + Maj + B) puis <b>glisse ce bouton dans la barre des favoris</b> : <a id="bm_emarg" class="btn sm" href="${Votants._bm || '#'}" onclick="event.preventDefault();UI.toast('Glisse ce bouton dans ta barre de favoris, ne clique pas dessus ici','r')" draggable="true">📥 Récupérer la liste</a></li>
+        <li>Sur le portail du bureau de vote, laisse le nom vide, coche seulement <b>« Emargé »</b>, clique « Rechercher » et attends que le tableau s'affiche.</li>
+        <li>Clique le favori <b>📥 Récupérer la liste</b> : il lit chaque page et clique lui-même sur la flèche « page suivante », à un rythme raisonnable. Tu peux l'arrêter à tout moment.</li>
+        <li>À la fin, un fichier <b>emargement_….csv</b> est téléchargé : importe-le ici avec <b>« ⇪ Importer la liste des votants du jour »</b>.</li></ol>
+      <p class="small mut" style="margin:0">Le favori ne fait que lire la page affichée dans ton navigateur : rien n'est envoyé ailleurs. Si le portail bloque le favori, appuie sur F12, onglet « Console », et colle le contenu du fichier <a href="outils/recup-emargement.js" target="_blank" rel="noopener">recup-emargement.js</a>. Ne garde pas le fichier CSV après l'import (il contient les noms de toute l'académie).</p></div>`;
   },
   nonVotants(k) {
     return Votants.vis().filter(p => !p.vote.aVote && (
@@ -366,7 +378,7 @@ const Votants = {
     Mapper.open({
       titre: type === 'electeurs' ? 'Liste électorale — colonnes' : 'Liste des votants — colonnes', profil: 'emarg-' + type,
       intro: type === 'votants' ? 'Si le fichier contient une colonne « a voté » (oui/non), associe-la ; sinon toutes les lignes seront considérées comme ayant voté.' : '',
-      fields: [['nom', 'Nom', ['nom', 'nom usage', 'nom d usage']], ['prenom', 'Prénom', ['prenom']], ['nomNaissance', 'Nom de naissance', ['nom de naissance', 'nom patronymique']], ['dateNaissance', 'Date de naissance', ['date de naissance', 'date naissance', 'naissance']], ['etab', 'Établissement ou UAI', ['etablissement', 'uai', 'rne', 'affectation']], ['aVote', 'A voté (oui/non)', ['a vote', 'vote', 'votant', 'emargement', 'statut vote']], ['dateVote', 'Date du vote', ['date vote', 'date du vote', 'date emargement', 'horodatage']], ['scrutin', 'Scrutin (facultatif)', ['scrutin', 'election', 'instance', 'cap', 'csa']]],
+      fields: [['nom', 'Nom', ['nom', 'nom usage', 'nom d usage']], ['prenom', 'Prénom', ['prenom']], ['nomNaissance', 'Nom de naissance', ['nom de naissance', 'nom patronymique']], ['dateNaissance', 'Date de naissance', ['date de naissance', 'date naissance', 'naissance']], ['etab', 'Établissement ou UAI', ['etablissement', 'uai', 'rne', 'affectation']], ['aVote', 'A voté (oui/non)', ['a vote', 'vote', 'votant', 'emarge', 'emargement', 'statut vote']], ['dateVote', 'Date du vote', ['date vote', 'date du vote', 'date emargement', 'date d emargement', 'date et heure de l emargement', 'emarge le', 'horodatage']], ['scrutin', 'Scrutin (facultatif)', ['scrutin', 'election', 'instance', 'cap', 'csa']]],
       onDone: (rows, info) => Votants.croiser(rows, info, type)
     });
   },
@@ -386,7 +398,7 @@ const Votants = {
     rows.forEach(r => {
       const o = { nom: String(r.nom || '').toUpperCase(), prenom: String(r.prenom || ''), dateNaissance: parseDate(r.dateNaissance) };
       if (!o.nom) return;
-      if (type === 'votants' && r.aVote !== undefined && r.aVote !== '' && /^(non|n|0|false|faux|non vote)$/i.test(String(r.aVote).trim())) return;
+      if (type === 'votants' && r.aVote !== undefined && (String(r.aVote).trim() === '' || /^(non|n|0|false|faux|non vote|non emarge|non émargé)$/i.test(String(r.aVote).trim()))) return; // colonne « émargé » vide ou « non » : pas voté
       let p = o.dateNaissance && byKey[P.key(o)];
       if (!p) {
         let l = (byLoose[P.keyLoose(o)] || []).concat(r.nomNaissance ? (byLoose[norm(r.nomNaissance) + '|' + norm(o.prenom)] || []) : []);
