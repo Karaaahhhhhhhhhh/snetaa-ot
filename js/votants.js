@@ -357,6 +357,7 @@ const Votants = {
         <button class="btn sm" onclick="Comm.envoyerSelection(Votants.nonVotants('symp'),null,'relance-vote')">Sympathisants non votants (${Votants.nonVotants('symp').length})</button>
         <button class="btn sm sec" onclick="Votants.exportNonVotants()">Exporter par militant</button></div></div>
       ${Votants.carteRecup()}
+      <div class="card"><h3 style="margin-top:0">🗳 Analyse complète de l'émargement</h3><p class="small">Pour garder <b>tous les électeurs</b> des listes (pas seulement nos collègues), les trier par établissement, corps, statut, et voir les taux d'avancement catégorie par catégorie : <a class="btn sm" href="#/liste-electorale">Électeurs &amp; émargement</a></p></div>
       ${Fusion.carte()}
       <h2>Historique des imports</h2><div class="tablewrap"><table><thead><tr><th>Date de la liste</th><th>Type</th><th>Fichier</th><th class="num">Lignes</th><th class="num">Reconnues dans notre fichier</th><th class="num">Nouveaux votants parmi nos contacts</th></tr></thead><tbody>
       ${h.map(e => `<tr><td>${fmtDate(e.dateListe)}</td><td>${e.type === 'electeurs' ? 'Liste électorale' : 'Votants'}</td><td class="small">${esc(e.fichier)}</td><td class="num">${e.lignes}</td><td class="num">${e.reconnus}</td><td class="num">${e.nouveaux}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune liste importée</td></tr>'}</tbody></table></div>`;
