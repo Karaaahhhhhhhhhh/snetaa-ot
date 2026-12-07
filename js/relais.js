@@ -27,7 +27,9 @@ const Scrutins = {
   verifiable(s) { return !Scrutins.NATIONAUX.includes(s.k) && !/minist[ée]riel|nationale/i.test(s.nom); },
   contractuel(p) { const e = ((p.vote && p.vote.elec) || {}).statut || ''; if (/contractuel/i.test(e)) return true; if (/titulaire|stagiaire/i.test(e)) return false; return ['CONTR', 'AED', 'AESH'].includes(p.statut); }, // le statut de la liste d'émargement prime
   pour(p) { if (p.vote && p.vote.prive) return Scrutins.liste().filter(s => s.k === 'ccp'); // maîtres du privé : commission consultative mixte (CCMA/CCMI)
+    if (Scrutins.stagiaire(p)) return Scrutins.liste().filter(s => s.pour === 'tous'); // stagiaires : CSA ministériel + CSA académique, aucune CAP
     const c = Scrutins.contractuel(p); return Scrutins.liste().filter(s => s.pour === 'tous' || (s.pour === 'contractuels') === c); },
+  stagiaire(p) { const e = ((p.vote && p.vote.elec) || {}).statut || ''; if (/stagiaire/i.test(e)) return true; if (/titulaire|contractuel/i.test(e)) return false; return /STAG/.test(p.statut || '') || /stagiaire/i.test(p.grade || ''); },
   etat(p) {
     if (p.vote.aVote && !Object.keys(p.vote.scrutins || {}).length) { p.vote.scrutins = {}; Scrutins.pour(p).forEach(s => { p.vote.scrutins[s.k] = p.vote.dateVote || todayISO(); }); }
     const l = Scrutins.pour(p).filter(Scrutins.verifiable), sc = p.vote.scrutins || {}; // scrutins nationaux non consultables : a voté à tout = a voté à tous ses scrutins académiques
