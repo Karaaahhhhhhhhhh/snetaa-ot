@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-08 n°95';
+const APP_VERSION = '2026-12-08 n°96';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -400,13 +400,13 @@ function majModelesV3() {
 }
 /* n°92 : modèles « collègue accompagné » ; le SMS (tu) créé à la main sous ce nom devient le modèle officiel (texte conservé) */
 function majModelesV4() {
-  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.modelesV4 || typeof Comm === 'undefined' || !D.modeles.length) return;
-  const ids = ['sms-v26-accompagne-tu', 'sms-v26-accompagne', 'mail-v26-accompagne-tu', 'mail-v26-accompagne'];
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.modelesV5 || typeof Comm === 'undefined' || !D.modeles.length) return;
+  const ids = ['sms-v26-accompagne-tu', 'sms-v26-accompagne', 'mail-v26-accompagne-tu', 'mail-v26-accompagne', 'sms-v26-j2-tu', 'sms-v26-j2', 'mail-v26-j2-tu', 'mail-v26-j2'];
   const n0 = s => norm(s).replace(/\s+/g, ' ');
   const manuel = D.modeles.find(x => !ids.includes(x.id) && n0(x.nom) === n0('SMS 2026 : collègue accompagné, voter et adhérer (tu)'));
   if (manuel && !D.modeles.some(x => x.id === 'sms-v26-accompagne-tu')) { manuel.id = 'sms-v26-accompagne-tu'; manuel.perso = true; manuel.cat = manuel.cat || 'elections'; manuel.canal = manuel.canal || 'sms'; }
   let aj = 0; Comm.defaultModeles().filter(n => ids.includes(n.id)).forEach(n => { if (!D.modeles.some(x => x.id === n.id)) { D.modeles.push(n); aj++; } });
-  M.modelesV4 = todayISO() + ' : ' + aj + ' ajoutés' + (manuel ? ', modèle manuel repris' : '');
+  M.modelesV5 = todayISO() + ' : ' + aj + ' ajoutés' + (manuel ? ', modèle manuel repris' : '');
 }
 function majPonctuelles() {
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
