@@ -7,6 +7,23 @@ const Votants = {
   /* Les retraités ne votent pas aux élections professionnelles : ils sont exclus du cahier de votants */
   ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe); }, // horsListe : retiré(e) du cahier (absent(e) de la liste électorale), voir Controle
   vis() { return P.visibles().filter(Votants.ep); },
+  /* relais d'établissement : collègue qui a voté (au moins un scrutin) dans un établissement où d'autres collègues du cahier n'ont pas tout voté */
+  relais() {
+    if (Votants._rel && Votants._relT === D.meta.majTs) return Votants._rel;
+    const parE = new Map(); Votants.vis().forEach(p => P.uais(p).forEach(u => { const l = parE.get(u) || parE.set(u, []).get(u); l.push(p); }));
+    const m = new Map();
+    parE.forEach((l, u) => { const non = l.filter(p => !p.vote.aVote); if (!non.length) return; l.filter(p => !Scrutins.etat(p).aucun).forEach(p => { const x = m.get(p.id) || m.set(p.id, { uais: [], non: [] }).get(p.id); x.uais.push(u); non.forEach(q => { if (q !== p && !x.non.includes(q)) x.non.push(q); }); }); });
+    [...m.keys()].forEach(k => { if (!m.get(k).non.length) m.delete(k); });
+    Votants._rel = m; return m;
+  },
+  voirRelais(pid) {
+    const p = P.get(pid), x = Votants.relais().get(pid); if (!x) return;
+    const etabs = x.uais.map(u => { const e = SEP.etab(u) || D.etablissements.find(y => y.uai === u); return e ? e.nom : u; }).join(', ');
+    UI.modal('🤝 ' + P.full(p) + ' peut relayer', `<p><b>${esc(P.full(p))}</b> a voté${p.vote.aVote ? ' à tous ses scrutins' : ' (au moins un scrutin)'}. Dans son établissement (${esc(etabs)}), <b>${plural(x.non.length, 'collègue n\'a', 'collègues n\'ont')}</b> pas encore tout voté :</p>
+      <div class="tablewrap" style="max-height:45vh;overflow:auto"><table data-notx="1"><tbody>${x.non.map(q => `<tr><td><a href="#/fiche/${q.id}" onclick="UI.close()"><b>${esc(P.full(q))}</b></a><div class="small mut">${esc(q.discipline || STATUT(q.statut)[1] || '')}</div></td><td>${Scrutins.badge(q)}</td><td class="small">${esc(userName(q.militant))}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small">Appelle ${esc(p.prenom)} et demande-lui de rappeler à ces collègues de voter (le guide : ${esc(lienGuideVote())}).</p>
+      <p>${telsHtml(p, ' · ') || '<span class="mut">pas de téléphone sur la fiche</span>'}</p>`, [{ label: 'Fermer' }, ...(can('vot.modifier') ? [{ label: '+ Noter le contact', onClick: () => { setTimeout(() => Votants.contact(pid), 50); } }] : [])], { wide: true });
+  },
   /* ni portable ni adresse mail personnelle valide : à contacter autrement (fixe, établissement, collègue, S1…) */
   injoignable(p) { return !(mobileDe(p) || p.telPortable || isMobile(p.telFixe)) && !(Mails.perso(p) && !p.emailInvalide); },
   voirInjoignables(ids) {
@@ -41,6 +58,7 @@ const Votants = {
       if (f.vote === 'non' && p.vote.aVote) return false;
       if (f.vote === 'partiel' && (p.vote.aVote || Scrutins.etat(p).aucun)) return false;
       if (f.vote === 'rien' && !Scrutins.etat(p).aucun) return false;
+      if (f.vote === 'relais' && !Votants.relais().has(p.id)) return false;
       if (q && !norm([p.nom, p.prenom, P.etabs(p), p.discipline, p.email, telsDe(p).map(t => t.n).join(' ')].join(' ')).includes(q)) return false;
       return true;
     }).sort((a, b) => norm(P.etab(a) + P.full(a)) < norm(P.etab(b) + P.full(b)) ? -1 : 1);
@@ -77,7 +95,7 @@ const Votants = {
         <select onchange="Votants.setF('dep',this.value)">${UI.opts(Object.entries(REF.departements).map(([k, v]) => [k, k + ' ' + v]), f.dep, 'Tous dép.')}</select>
         ${can('adh.voir_tout') ? `<select onchange="Votants.setF('mil',this.value)">${UI.militantsOpts(f.mil, 'Tous militants')}<option value="_none" ${f.mil === '_none' ? 'selected' : ''}>Sans militant</option></select>` : ''}
         <select onchange="Votants.setF('contact',this.value)">${UI.opts([['oui', 'Déjà contactés'], ['non', 'Jamais contactés']], f.contact, 'Contactés ou non')}</select>
-        <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté à tout'], ['partiel', 'A voté en partie (scrutin manquant)'], ['non', 'N\'a pas (encore) tout voté'], ['rien', 'N\'a voté à aucun scrutin']], f.vote, 'Vote : tous')}</select>
+        <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté à tout'], ['partiel', 'A voté en partie (scrutin manquant)'], ['non', 'N\'a pas (encore) tout voté'], ['rien', 'N\'a voté à aucun scrutin'], ['relais', '🤝 Relais possibles (a voté, collègues à relancer dans son établ.)']], f.vote, 'Vote : tous')}</select>
         ${AnneesAdh.bouton('votants')}
         <button class="btn sm sec" onclick="Rapport.ouvrir()">📄 État des lieux (PDF)</button>
         <button class="btn sm" onclick="TX.exporter(document.querySelector('#votlist table'),'xlsx')" title="La liste telle qu'elle est affichée : filtres, tri, colonnes">⬇ Excel de la liste affichée</button><button class="btn sm" onclick="TX.exporter(document.querySelector('#votlist table'),'pdf')">📄 PDF de la liste affichée</button>
@@ -107,6 +125,7 @@ const Votants = {
       <div style="flex:1;min-width:260px">${barre(T)}<div class="small"><span style="color:#1a7f37">■</span> ${T.t} ont tout voté · <span style="color:#E86800">■</span> ${T.pa} en partie · <span style="color:#C80030">■</span> ${T.r} rien voté · sur <b>${T.n}</b> personnes du cahier</div>
       ${filtre ? `<div class="small mut" style="margin-top:.3rem">Sélection affichée : ${F.n} personnes · ${fr(pc(F.t + F.pa, F.n))} ont voté au moins une fois · ${fr(pc(F.t, F.n))} à tout</div>` : ''}</div></div>
       <div class="toolbar" style="margin-top:.6rem"><span class="small"><b>À mobiliser :</b></span>${b('rien', T.r, 'n\'ont voté à rien', '#C80030')}${b('partiel', T.pa, 'ont un scrutin manquant', '#E86800')}${b('oui', T.t, 'ont tout voté', '#1a7f37')}
+      ${(() => { const n = Votants.relais().size; return n ? `<button class="btn sm sec" style="border-left:5px solid #1a7f37" onclick="Votants.f.vote=Votants.f.vote==='relais'?'':'relais';Votants.page()" title="Collègues qui ont voté et peuvent relancer ceux de leur établissement">🤝 ${n} relais possible${n > 1 ? 's' : ''}</button>` : ''; })()}
       ${(() => { const n = all.filter(p => !p.vote.aVote && Votants.injoignable(p)).length; return n ? `<button class="btn sm sec" style="border-left:5px solid #601080" onclick="Votants.voirInjoignables(Votants.vis().filter(p=>!p.vote.aVote).map(p=>p.id))" title="N'ont pas tout voté et n'ont ni portable ni adresse mail personnelle">📵 ${n} sans portable ni mail perso</button>` : ''; })()}
       ${abs ? `<a class="btn sm sec" href="#/controle-liste" style="color:var(--bord)">⚠ ${abs} absent${abs > 1 ? 's' : ''} de la liste électorale</a>` : ''}${ret ? `<a class="btn sm ghost" href="#/controle-liste">${ret} retiré${ret > 1 ? 's' : ''} du cahier</a>` : ''}</div>
       <p class="small mut" style="margin:.3rem 0 0">Le taux ne compte que les personnes du cahier : coche celles qui ne votent pas dans l'académie (parties, retraitées, absentes de la liste…) puis « 🚫 Retirer du cahier » ; le taux se recalcule aussitôt.</p></div>`;
@@ -119,6 +138,7 @@ const Votants = {
       [{ label: 'Annuler' }, { label: 'Retirer', onClick: m => { const v = m.querySelector('#rc_m').value.trim(); if (!v) { UI.toast('Indique un motif', 'r'); return false; } Controle.retirer(ids, v); } }]);
   },
   renderList() {
+    Votants._rel = null; const REL = Votants.relais();
     const l = Votants.filtered(), lim = Votants.f.lim;
     Votants.renderPart(l);
     const nContact = l.filter(p => p.vote.contacts.length).length, nVote = l.filter(p => p.vote.aVote).length, nSur = l.filter(p => ['sur', 'probable'].includes(p.vote.intention)).length;
@@ -127,8 +147,9 @@ const Votants = {
       <div class="tablewrap"><table data-tx="votants"><thead><tr><th><input type="checkbox" onclick="UI.selAll(Votants._ids,this.checked)"></th><th>Nom</th><th class="hide-m">Situation</th><th>Dernière adhésion</th><th>Établissement</th><th>Intention de vote</th><th class="hide-m">Dernier contact</th><th class="hide-m">Militant</th><th>Voté</th><th></th></tr></thead><tbody>
       ${l.slice(0, lim).map(p => {
       const lc = Votants.lastContact(p), it = intention(p.vote.intention), tels = telsHtml(p, ' · ');
-      return `<tr data-pid="${p.id}"><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
-        <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a><div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tels ? ' · ' + tels : ''}${!mobileDe(p) ? ` <a href="#" class="tag ko" style="text-decoration:none" title="Pas de portable : clique pour en ajouter un" onclick="event.preventDefault();Adh.ajoutPortable('${p.id}')">📵 + portable</a>` : ''}</div></td>
+      const rel = REL.get(p.id);
+      return `<tr data-pid="${p.id}"${rel ? ' class="relais"' : ''}><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
+        <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a>${rel ? ` <button type="button" class="tag relaistag" onclick="Votants.voirRelais('${p.id}')" title="A voté ; ${rel.non.length} collègue(s) de son établissement n'ont pas tout voté : il ou elle peut les relancer">🤝 relais · ${rel.non.length} à relancer</button>` : ''}<div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tels ? ' · ' + tels : ''}${!mobileDe(p) ? ` <a href="#" class="tag ko" style="text-decoration:none" title="Pas de portable : clique pour en ajouter un" onclick="event.preventDefault();Adh.ajoutPortable('${p.id}')">📵 + portable</a>` : ''}</div></td>
         <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p))}</td>
         <td>${ed ? `<select style="border-left:6px solid ${it[2]};min-width:150px" onchange="Votants.setInt('${p.id}',this.value);this.style.borderLeftColor=intention(this.value)[2]">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : `<span class="dot" style="background:${it[2]}"></span>${esc(it[1])}`}</td>
         <td class="small hide-m">${lc ? fmtDate(lc.date) + ' · ' + esc((REF.canaux.find(c => c[0] === lc.canal) || ['', ''])[1]) : '<span class="mut">—</span>'}</td>

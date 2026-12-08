@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°107** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°108** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°108** : relais d'établissement dans le cahier — Votants.relais() : par UAI racine (P.uais) parmi Votants.vis(), collègue ayant voté au moins un scrutin dans un établissement où d'autres n'ont pas tout voté → Map pid → {uais, non[]} (recalculée à chaque renderList). Ligne `tr.relais` encadrée en vert + fond vert pâle, bouton « 🤝 relais · N à relancer » (Votants.voirRelais : liste des collègues à relancer de son établissement, téléphones du relais, « + Noter le contact »). Filtre vote « 🤝 Relais possibles » et bouton « 🤝 N relais possibles » dans la carte de participation.
 
 - **n°107** : (1) fusion d'interventions sur une fiche (Historique → « ⧉ Fusionner ») : Interv.fusionner(pid) — cases + choix de celle qui reste ; Interv.absorber(cible, src) regroupe étapes (dédoublonnées, triées, champ `origine` = objet d'origine affiché en étiquette), date la plus ancienne, reste en cours si l'une l'est ; note interne de trace. Correspondance mémorisée dans D.meta.intervFusionnees {idAbsorbée: idCible} (fusionnée dans Fusion.fusionner) et rejouée par Interv.nettoyer(p) dans P.fix et Fusion.personne → une sauvegarde ou un retour de militant ne fait pas réapparaître l'intervention absorbée. (2) Import de dossier de conseil : menu « Ranger le dossier dans » (DossImp.optsInterv) = nouvelle intervention ou « Incorporer à » une intervention existante de la fiche (en cours d'abord) ; étapes ajoutées à la cible (origine « dossier REF »), alias iid → cible, réimport du même dossier → même cible par défaut.
 
