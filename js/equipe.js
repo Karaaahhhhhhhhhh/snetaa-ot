@@ -73,7 +73,7 @@ const Equipe = {
       <div class="kv"><div>Membres concernés</div><div>${mb.length ? mb.map(u => esc(u.prenom + ' ' + u.nom)).join(', ') : '<span class="mut">aucun membre invité pour l\'instant</span>'}</div>
         <div>Mot de passe d'équipe</div><div>${e.mdp ? `créé le ${fmtDT(e.cree)} <button class="btn sm sec" onclick="Equipe.afficher()">👁 Afficher / partager</button> <button class="btn sm ghost" onclick="Equipe.nouveauMdp()">↻ Nouveau mot de passe</button>` : `<button class="btn sm" onclick="Equipe.nouveauMdp()">Générer le mot de passe d'équipe</button>`}</div>
         <div>Dernière publication</div><div>${e.publie ? fmtDT(e.publie) + (e.mdpPublie && e.mdpPublie !== e.cree ? ' <span class="tag w">avec l\'ancien mot de passe : republie</span>' : '') : 'jamais'}</div>
-        <div>Lien de mise à jour</div><div class="small">${e.lien ? `<a href="${esc(e.lien)}" target="_blank" rel="noopener">${esc(e.lien.slice(0, 60))}…</a> <button class="btn sm" onclick="copyText(Equipe.lienMaj())" title="Lien à poster dans le groupe : un clic suffit aux membres">📋 Copier le lien « 1 clic »</button> <button class="btn sm sec" onclick="copyText(Equipe.etat().lien)">Lien Dropbox</button>` : '—'}</div>
+        <div>Lien de mise à jour</div><div class="small">${e.lien ? `<a href="${esc(e.lien)}" target="_blank" rel="noopener">${esc(e.lien.slice(0, 60))}…</a> <button class="btn sm sec" onclick="Equipe.fichierPourEnvoi()" title="À envoyer par WhatsApp ou mail à un membre qui n'arrive pas à télécharger">⬇ Fichier à envoyer</button> <button class="btn sm" onclick="copyText(Equipe.lienMaj())" title="Lien à poster dans le groupe : un clic suffit aux membres">📋 Copier le lien « 1 clic »</button> <button class="btn sm sec" onclick="copyText(Equipe.etat().lien)">Lien Dropbox</button>` : '—'}</div>
         <div>Dépôt des retours</div><div class="small">${e.depot ? `<a href="${esc(e.depot)}" target="_blank" rel="noopener">lien de dépôt actif</a>` : '—'}</div></div>
       <p>${dbx.connecte ? `<button class="btn" onclick="Equipe.publier()" ${mb.length ? '' : 'disabled'}>☁ Publier la mise à jour de l'équipe</button> <button class="btn sec" onclick="Equipe.recupererRetours()">⇩ Récupérer les retours déposés</button>` : '<span class="small mut">Connecte d\'abord Dropbox (ci-dessus).</span>'}</p>
       ${e.lien ? `<p class="small mut">À poster sur le groupe WhatsApp : le lien (bouton « Copier ») et le mot de passe d'équipe (« Afficher / partager »).</p>` : ''}</div>`;
@@ -97,6 +97,13 @@ const Equipe = {
     history.replaceState(null, '', location.pathname + '#/');
     if (D.meta.invitation && D.meta.invitation.cle) { App.route(); Equipe.miseAJour(); }
     else { App.route(); UI.toast('Ce lien sert aux membres invités de l\'équipe', 'r'); }
+  },
+  /* côté secrétaire : récupérer le fichier publié pour l'envoyer par WhatsApp ou mail */
+  async fichierPourEnvoi() {
+    try { const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': JSON.stringify({ path: Equipe.FICHIER }) } });
+      if (!r.ok) throw new Error('Dropbox ' + r.status); const t = await r.text(); if (!/snetaaEnc/.test(t)) throw new Error('mise à jour pas encore publiée');
+      download('mise-a-jour-equipe.snetaa', t, 'application/octet-stream'); UI.toast('Fichier enregistré dans Téléchargements : envoie-le par WhatsApp ou mail avec le mot de passe d\'équipe', 'g');
+    } catch (e) { UI.toast('Impossible : ' + e.message, 'r'); }
   },
   async afficher(sansCode) {
     if (!sansCode && !await Equipe.verifierCode('Afficher le mot de passe d\'équipe')) return;
@@ -165,19 +172,26 @@ const Equipe = {
       <p class="small mut">Envoie ton retour (contacts, intentions de vote, fiches modifiées) <b>avant</b> chaque mise à jour, et au moins une fois par jour pendant le vote.</p>`
       : '<p class="small">Ton invitation est antérieure à la mise à jour par Dropbox : demande une nouvelle invitation au secrétaire académique.</p>'}</div>`;
   },
+  telecharge(u) { try { const x = new URL(u); if (/(^|\.)dropbox\.com$/.test(x.hostname)) { x.hostname = 'www.dropbox.com'; x.searchParams.set('dl', '1'); } return x.toString(); } catch (e) { return u; } },
+  async essayer(lien) {
+    try { const r = await fetch(Equipe.direct(lien), { cache: 'no-store' }); if (!r.ok) return { err: 'le serveur a répondu ' + r.status + (r.status === 404 || r.status === 409 ? ' (lien périmé ou fichier introuvable : demande le nouveau lien)' : '') };
+      const t = await r.text(); if (/snetaaEnc/.test(t)) return { t }; return { err: t.trim() === '{}' ? 'le fichier est vide : la mise à jour n\'a pas encore été publiée' : 'ce lien ne mène pas au fichier de mise à jour' };
+    } catch (e) { return { err: 'téléchargement bloqué par le navigateur ou le réseau (' + e.message + ')' }; }
+  },
   async telechargerMaj() {
     let lien = D.meta.equipeLien;
     if (!lien) {
       const l = await UI.prompt('Lien de mise à jour', 'Colle le lien de mise à jour (publié par le secrétaire académique sur le groupe WhatsApp). Laisse vide si tu as déjà téléchargé le fichier.', '', 'text');
       if (l == null) return null; if (/^https?:\/\//.test(l.trim())) { lien = D.meta.equipeLien = l.trim(); await _saveNow(); }
     }
-    if (lien) { try { const r = await fetch(Equipe.direct(lien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } }
-    const ok = await UI.modal('Récupérer le fichier', `<p>${lien ? 'Le fichier n\'a pas pu être récupéré automatiquement avec le lien enregistré.' : '<b>Le lien de mise à jour n\'est pas encore enregistré sur cet appareil.</b>'}</p>
+    let raison = '';
+    if (lien) { const x = await Equipe.essayer(lien); if (x.t) return x.t; raison = x.err; }
+    const ok = await UI.modal('Récupérer le fichier', `<p>${lien ? 'Le fichier n\'a pas pu être récupéré automatiquement avec le lien enregistré' + (raison ? ' : <b>' + esc(raison) + '</b>' : '') + '.' : '<b>Le lien de mise à jour n\'est pas encore enregistré sur cet appareil.</b>'}</p>
       <div class="f"><label>Lien de mise à jour (épinglé dans le groupe WhatsApp, commence par https://www.dropbox.com/…)</label><input id="eq_lien" type="url" value="${esc(lien || '')}" placeholder="Colle le lien ici"></div>
       <p class="small mut">Pas de lien ? Demande-le au secrétaire académique (Sauvegarde → carte Équipe → « 📋 Copier le lien « 1 clic » ») : en le touchant depuis le groupe, la mise à jour se fait toute seule.</p>
-      ${lien ? `<p class="small">Sinon : <a href="${esc(Equipe.direct(lien))}" target="_blank" rel="noopener">télécharge le fichier</a> puis « Choisir le fichier téléchargé ».</p>` : ''}`,
+      <div class="alert small"><b>Solution qui marche toujours :</b> ${lien ? `<a href="${esc(Equipe.telecharge(lien))}" target="_blank" rel="noopener"><b>télécharge le fichier ici</b></a>` : 'demande au secrétaire académique de t\'envoyer le fichier <b>mise-a-jour-equipe.snetaa</b> (WhatsApp ou mail)'}, puis clique sur <b>« Choisir le fichier téléchargé »</b> et prends-le dans ton dossier Téléchargements.</div>`,
       [{ label: 'Annuler', value: false }, { label: 'Choisir le fichier téléchargé', value: 'fichier' }, { label: 'Réessayer avec ce lien', value: 'lien', onClick: m => { const v = m.querySelector('#eq_lien').value.trim(); if (!/^https?:\/\//.test(v)) { UI.toast('Colle un lien commençant par https://', 'r'); return false; } Equipe._nouveauLien = v; return 'lien'; } }]);
-    if (ok === 'lien') { D.meta.equipeLien = Equipe._nouveauLien; await _saveNow(); try { const r = await fetch(Equipe.direct(D.meta.equipeLien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } UI.toast('Toujours impossible de récupérer le fichier : vérifie le lien, ou télécharge-le et choisis-le', 'r'); return Equipe.telechargerMaj(); }
+    if (ok === 'lien') { D.meta.equipeLien = Equipe._nouveauLien; await _saveNow(); const x = await Equipe.essayer(D.meta.equipeLien); if (x.t) return x.t; UI.toast('Toujours impossible : ' + x.err, 'r'); return Equipe.telechargerMaj(); }
     if (!ok) return null;
     const f = await pickFile('.snetaa,.json'); return f ? readFile(f, 'text') : null;
   },
