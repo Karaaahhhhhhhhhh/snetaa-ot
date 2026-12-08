@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-08 n°99';
+const APP_VERSION = '2026-12-08 n°100';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -409,6 +409,11 @@ function majModelesV4() {
   M.modelesV5 = todayISO() + ' : ' + aj + ' ajoutés' + (manuel ? ', modèle manuel repris' : '');
 }
 function majPonctuelles() {
+  // n°100 : première intégration des données de la liste électorale déjà importée (affectation, statut, civilité)
+  if (ME && can('adh.modifier') && !D.meta.demo && !(D.meta.majFaites || {}).majLE1 && typeof MajLE !== 'undefined') setTimeout(async () => {
+    try { await LE.charger(); if (!LE._idx.length) return; const R = MajLE.analyser(); MajLE.majElec(R); const r = MajLE.appliquer(true); D.meta.majFaites = D.meta.majFaites || {}; D.meta.majFaites.majLE1 = todayISO() + ' : ' + r.modifs; save();
+      if (r.modifs) UI.toast(plural(r.fiches, 'fiche mise à jour', 'fiches mises à jour') + ' d\'après la liste électorale (détail : Élections → Électeurs & émargement → 🔄 Mettre à jour les fiches)', 'g'); } catch (e) { console.error(e); }
+  }, 3000);
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
   const M = D.meta.majFaites = D.meta.majFaites || {};
   if (!ME || ME.role !== 'admin' || D.meta.demo) return;

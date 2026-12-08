@@ -38,6 +38,11 @@ const LE = {
       ${LE.aNon() ? '' : '<p class="small alert w">Pour avoir la totalité des électeurs et les taux d\'avancement, récupère aussi la liste en cochant <b>« Non émargé »</b> sur le portail et importe-la ici (une fois suffit, puis chaque jour la liste des émargés).</p>'}
       <p>Cocher aussi « a voté » pour nos collègues du cahier de votants ?</p>`, [{ label: 'Plus tard', value: false }, { label: 'Mettre à jour le cahier', value: true }]);
     if (ch && votants.length) await Votants.croiser(votants, { fichier: fs.map(f => f.name).join(', ') }, 'votants');
+    // mise à jour des fiches (affectation, statut, civilité) : la liste d'émargement est la source la plus récente → appliquée d'office
+    if (can('adh.modifier')) {
+      const R = MajLE.analyser(); MajLE.majElec(R); const r = MajLE.appliquer(true);
+      if (r.modifs || R.ambigus.length) { await UI.modal('Fiches mises à jour', `<p><b>${plural(r.fiches, 'fiche mise à jour', 'fiches mises à jour')}</b> d'après la liste électorale (la plus récente) : ${R.etab.length} affectation(s), ${R.statut.length} statut(s), ${R.civ.length} civilité(s).</p>${R.ambigus.length ? `<p class="small">${plural(R.ambigus.length, 'homonyme')} à vérifier à la main (plusieurs électeurs du même nom).</p>` : ''}<p class="small mut">Chaque modification peut être annulée une à une dans « 🔄 Mettre à jour les fiches ».</p>`, [{ label: 'OK', value: false }, { label: 'Voir le détail', value: true }]) && App.go('maj-fiches-liste'); }
+    }
     App.route();
   },
   fusionner(rows, ci, votants) {
@@ -76,7 +81,7 @@ const LE = {
     await LE.charger();
     const d = LE.d, L = LE._idx, non = LE.aNon(), f = LE.f;
     const tete = `<div class="pagehead"><div><h1>Électeurs et émargement</h1><div class="mut">${L.length ? `${L.length} électeurs · ${d.r.length} inscriptions aux scrutins · mise à jour le ${fmtDT(d.maj)}` : 'Aucune liste importée.'}</div></div>
-      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length ? '<a class="btn sec" href="#/controle-liste">🔎 Contrôle cahier ↔ liste</a>' : ''}${L.length && can('vot.modifier') ? '<button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
+      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length ? '<a class="btn sec" href="#/controle-liste">🔎 Contrôle cahier ↔ liste</a>' : ''}${L.length && can('adh.modifier') ? '<a class="btn sec" href="#/maj-fiches-liste">🔄 Mettre à jour les fiches</a>' : ''}${L.length && can('vot.modifier') ? '<button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
       <div class="alert small">Importe ici les fichiers <b>emargement_….csv</b> produits par le favori « 📥 Récupérer la liste » (voir <a href="#/emargement">Qui a voté ?</a>) : <b>une fois la liste « Non émargé »</b> (totalité des électeurs), puis <b>chaque jour la liste « Émargé »</b>. Un vote déjà connu n'est jamais retiré. Ces données nominatives de toute l'académie restent <b>sur cet appareil uniquement</b> (ni sauvegarde, ni mise à jour d'équipe) ; efface-les après les élections.</div>
       ${!non && L.length ? '<div class="alert w small">Seuls les émargés sont connus : les taux ne seront complets qu\'après l\'import de la liste <b>« Non émargé »</b>.</div>' : ''}`;
     if (!L.length) { $('#main').innerHTML = tete; return; }
@@ -212,3 +217,121 @@ const Controle = {
   }
 };
 App.routes['controle-liste'] = () => Controle.page();
+
+/* =========================================================
+   Mise à jour des fiches depuis la liste électorale (n°100)
+   Pour chaque fiche reconnue sans ambiguïté (nom + prénom, nom de naissance
+   ou autre nom ; établissement pour départager), propose : affectation
+   principale, statut (d'après statut + corps de la liste), civilité.
+   Rien n'est appliqué sans validation (cases à cocher).
+   ========================================================= */
+const MajLE = {
+  NE_PAS_ECRASER: { DOC: ['CERT'], DDFPT: ['PLP', 'CERT', 'AGREG', 'CONTR'], PERDIR: [] },
+  statutDe(st, co) {
+    const c = norm(co), s = norm(st), stag = s === 'stagiaire';
+    if (/lycee professionnel/.test(c)) return stag ? 'PLP_STAG' : 'PLP';
+    if (/certifies/.test(c)) return 'CERT';
+    if (/agreges|chaires sup/.test(c)) return 'AGREG';
+    if (/professeurs ecoles|instituteurs/.test(c)) return 'PE';
+    if (/accompagnants eleves/.test(c)) return 'AESH';
+    if (/assistant d education/.test(c)) return 'AED';
+    if (/conseillers principaux education/.test(c)) return 'CPE';
+    if (/psychologues/.test(c)) return 'PSYEN';
+    if (/personnels direction/.test(c)) return 'PERDIR';
+    if (/infirmi|service social|medecins/.test(c)) return 'SANTE';
+    if (/adj admi|secretaires admi|attaches admi|adj tech|techniciens|ingenieurs|administrateurs/.test(c)) return 'ADM';
+    if (/contractuel|maitre delegue|maitres auxiliaires|professeur contractuel/.test(c)) return 'CONTR';
+    return ''; // EPS, inspecteurs, non applicable… : pas de correspondance sûre
+  },
+  _res: null, coch: new Set(),
+  /* même établissement : même UAI racine, ou SEP non rattachée et lycée du même code postal dont le nom est repris */
+  memeEtab(a, b) {
+    if (!a || !b) return false; const ra = SEP.racine(a), rb = SEP.racine(b); if (ra === rb) return true;
+    const ea = D.etablissements.find(x => x.uai === a), eb = D.etablissements.find(x => x.uai === b); if (!ea || !eb || String(ea.cp).slice(0, 2) !== String(eb.cp).slice(0, 2) || (String(ea.cp) !== String(eb.cp) && norm(ea.ville || '') !== norm(eb.ville || ''))) return false;
+    const [s, l] = SEP.est(ea) ? [ea, eb] : SEP.est(eb) ? [eb, ea] : [null, null]; if (!s) return false;
+    const ms = SEP.mots(s.nom), ml = SEP.mots(l.nom); return ml.length > 0 && ml.every(w => ms.includes(w));
+  },
+  analyser() {
+    const L = LE._idx || [], byN = new Map();
+    L.forEach(x => { const k = norm(x.nom) + '|' + norm(x.prenom); (byN.get(k) || byN.set(k, []).get(k)).push(x); });
+    const R = { etab: [], statut: [], civ: [], elec: [], ambigus: [], reconnus: 0 };
+    D.personnes.filter(p => !p.archive && p.statut !== 'RETR').forEach(p => {
+      const noms = [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean);
+      let c = Array.from(new Set(noms.flatMap(n => byN.get(norm(n) + '|' + norm(p.prenom)) || [])));
+      if (!c.length) return;
+      const racines = P.uais(p), uaiDe = x => { const u = Partic.uaiDe(x.et, String(x.cp || '')); return u ? SEP.racine(u) : ''; };
+      const dejaLa = u => !!u && (p.affectations || []).some(a => MajLE.memeEtab(a.uai, u));
+      if (c.length > 1) { const c2 = c.filter(x => dejaLa(uaiDe(x))); if (c2.length) c = c2; }
+      const memeStatut = c.every(x => x.st === c[0].st && x.co === c[0].co);
+      if (c.length > 1 && !memeStatut) { R.ambigus.push([p, c]); return; }
+      R.reconnus++; const x = c[0];
+      // informations de la liste (servent au calcul des scrutins) : enregistrées sans demander
+      if (!p.vote.elec || p.vote.elec.statut !== x.st || p.vote.elec.corps !== x.co || (c.length === 1 && p.vote.elec.etab !== x.et)) R.elec.push([p, { corps: x.co, statut: x.st, etab: c.length === 1 ? x.et : (p.vote.elec || {}).etab || '', cp: c.length === 1 ? x.cp : (p.vote.elec || {}).cp || '', vu: todayISO() }]);
+      // affectation (seulement si une seule ligne : pas de complément de service ambigu)
+      if (c.length === 1) {
+        const u = uaiDe(x);
+        if (u && !dejaLa(u)) { const e = D.etablissements.find(y => y.uai === u); R.etab.push({ id: 'e' + p.id, p, avant: P.etab(p) || '—', apres: (e ? e.nom + (e.ville ? ' (' + e.ville + ')' : '') : x.et), liste: x.et + ' ' + x.cp, uai: u }); }
+      }
+      const ns = MajLE.statutDe(x.st, x.co);
+      if (ns && ns !== p.statut && !(MajLE.NE_PAS_ECRASER[p.statut] && (MajLE.NE_PAS_ECRASER[p.statut].length === 0 || MajLE.NE_PAS_ECRASER[p.statut].includes(ns))))
+        R.statut.push({ id: 's' + p.id, p, avant: p.statut ? STATUT(p.statut)[1] : '—', apres: STATUT(ns)[1], liste: x.st + ' · ' + x.co, code: ns });
+      const civ = /^m(\.|onsieur)?$/i.test(x.civ) ? 'M.' : /^(mme|madame)$/i.test(x.civ) ? 'Mme' : '';
+      if (civ && !p.civilite) R.civ.push({ id: 'c' + p.id, p, avant: '—', apres: civ, liste: x.civ, civ });
+    });
+    MajLE._res = R; MajLE.coch = new Set([...R.etab, ...R.statut, ...R.civ].map(c => c.id));
+    return R;
+  },
+  async page() {
+    await LE.charger();
+    let h = `<div class="pagehead"><div><h1>Mettre à jour les fiches depuis la liste électorale</h1><div class="mut">Affectation, statut et civilité des personnes de notre fichier reconnues dans la liste d'émargement</div></div><div class="toolbar"><a class="btn sec" href="#/liste-electorale">🗳 Électeurs & émargement</a></div></div>`;
+    if (!LE._idx.length) { $('#main').innerHTML = h + '<div class="alert w">Aucune liste électorale importée sur cet appareil.</div>'; return; }
+    const R = MajLE._res || MajLE.analyser();
+    const sect = (k, titre, l) => !l.length ? '' : `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><h3 style="margin:0;flex:1">${titre} (${l.length})</h3><button class="btn sm sec" onclick="MajLE.tout('${k}',true)">Tout cocher</button><button class="btn sm sec" onclick="MajLE.tout('${k}',false)">Tout décocher</button></div>
+      <div class="tablewrap"><table data-tx="majle-${k}"><thead><tr><th></th><th>Nom</th><th>Dans notre fichier</th><th>Devient</th><th>Selon la liste électorale</th></tr></thead><tbody>${l.map(c => `<tr data-pid="${c.p.id}"><td><input type="checkbox" class="mle mle-${k}" data-id="${c.id}" ${MajLE.coch.has(c.id) ? 'checked' : ''} onchange="this.checked?MajLE.coch.add('${c.id}'):MajLE.coch.delete('${c.id}');MajLE.compte()"></td><td><a href="#/fiche/${c.p.id}"><b>${esc(P.full(c.p))}</b></a><div class="small mut">${esc(c.p.categorie || '')}</div></td><td class="small"><span class="diffold">${esc(c.avant)}</span></td><td class="small"><b>${esc(c.apres)}</b></td><td class="small mut">${esc(c.liste)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    const n = R.etab.length + R.statut.length + R.civ.length;
+    h += `<div class="tiles"><div class="tile" style="cursor:default"><div class="n">${R.reconnus}</div><div class="l">fiches reconnues dans la liste</div></div><div class="tile" style="cursor:default"><div class="n">${R.etab.length}</div><div class="l">affectations différentes</div></div><div class="tile" style="cursor:default"><div class="n">${R.statut.length}</div><div class="l">statuts différents</div></div><div class="tile" style="cursor:default"><div class="n">${R.civ.length}</div><div class="l">civilités à compléter</div></div></div>
+      <div class="alert small">La liste d'émargement du rectorat est récente et officielle : elle fait foi pour l'affectation et le statut au moment du vote. Vérifie quand même les lignes surprenantes (complément de service, changement en cours d'année, homonyme). Les DDFPT, documentalistes et personnels de direction ne sont jamais rétrogradés. Les fiches non cochées ne sont pas modifiées.</div>
+      ${n ? `<div class="card" style="position:sticky;top:110px;z-index:5"><button class="btn" onclick="MajLE.appliquer()">✓ Appliquer les <span id="mle_n">${MajLE.coch.size}</span> modification(s) cochée(s)</button> <button class="btn sec" onclick="MajLE._res=null;MajLE.page()">↻ Recalculer</button></div>` : '<div class="alert g">✔ Les fiches reconnues sont déjà à jour (affectation, statut, civilité).</div>'}
+      ${MajLE.derniere()}
+      ${sect('etab', '🏫 Affectation principale', R.etab)}${sect('statut', '👤 Statut', R.statut)}${sect('civ', 'Civilité', R.civ)}
+      ${R.ambigus.length ? `<details class="card"><summary><b>Homonymes à vérifier à la main (${R.ambigus.length})</b> <span class="small mut">plusieurs électeurs portent ce nom avec des statuts différents : aucune modification proposée</span></summary>${R.ambigus.map(([p, c]) => `<div class="small" style="padding:.3rem 0;border-top:1px solid #eee"><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a> (${esc(P.etab(p))}) : ${c.map(x => esc(x.st + ' · ' + x.co + ' · ' + x.et + ' ' + x.cp)).join(' | ')}</div>`).join('')}</details>` : ''}`;
+    $('#main').innerHTML = h;
+  },
+  compte() { const e = $('#mle_n'); if (e) e.textContent = MajLE.coch.size; },
+  tout(k, on) { $$('input.mle-' + k).forEach(c => { c.checked = on; on ? MajLE.coch.add(c.dataset.id) : MajLE.coch.delete(c.dataset.id); }); MajLE.compte(); },
+  /* informations de vote (statut, corps, établissement de la liste) : toujours mises à jour, sans demander */
+  majElec(R) { R.elec.forEach(([p, e]) => { p.vote.elec = Object.assign({}, p.vote.elec || {}, e); if (typeof Scrutins !== 'undefined' && Scrutins.sync) Scrutins.sync(p); }); return R.elec.length; },
+  appliquer(silencieux) {
+    const R = MajLE._res; if (!R) return; const fait = new Map(), add = (p, f) => { const l = fait.get(p) || []; l.push(f); fait.set(p, l); };
+    const trace = []; const note = (c, champ, avant) => trace.push({ pid: c.p.id, champ, avant, libAvant: c.avant, libApres: c.apres });
+    R.etab.filter(c => MajLE.coch.has(c.id)).forEach(c => {
+      const p = c.p, e = D.etablissements.find(y => y.uai === c.uai);
+      note(c, 'affectations', JSON.parse(JSON.stringify(p.affectations || [])));
+      let a = p.affectations.find(x => x.principal) || p.affectations[0];
+      if (!a) { a = { uai: '', nom: '', ville: '', principal: true }; p.affectations.push(a); }
+      p.affectationsAnciennes = [...(p.affectationsAnciennes || []), { uai: a.uai, nom: a.nom, ville: a.ville, jusqu: todayISO(), source: 'liste électorale' }].filter(x => x.uai || x.nom);
+      a.uai = c.uai; a.nom = e ? e.nom : c.apres; a.ville = e ? e.ville || '' : ''; a.principal = true; add(p, 'affectations');
+    });
+    R.statut.filter(c => MajLE.coch.has(c.id)).forEach(c => { note(c, 'statut', c.p.statut || ''); c.p.statut = c.code; add(c.p, 'statut'); });
+    R.civ.filter(c => MajLE.coch.has(c.id)).forEach(c => { note(c, 'civilite', c.p.civilite || ''); c.p.civilite = c.civ; add(c.p, 'civilite'); });
+    MajLE.majElec(R);
+    fait.forEach((f, p) => P.touch(p, f));
+    if (fait.size) { log('Fiches mises à jour depuis la liste électorale', plural(fait.size, 'fiche') + ' (affectation ' + R.etab.filter(c => MajLE.coch.has(c.id)).length + ', statut ' + R.statut.filter(c => MajLE.coch.has(c.id)).length + ', civilité ' + R.civ.filter(c => MajLE.coch.has(c.id)).length + ')'); D.meta.equipeModif = nowISO(); }
+    if (trace.length) D.meta.majLE = { date: nowISO(), modifs: trace };
+    save(); if (!silencieux) UI.toast(plural(fait.size, 'fiche mise à jour', 'fiches mises à jour'), 'g');
+    MajLE._res = null; if (!silencieux) MajLE.page();
+    return { fiches: fait.size, modifs: trace.length };
+  },
+  /* annuler une modification de la dernière mise à jour */
+  annuler(i) {
+    const m = D.meta.majLE, t = m && m.modifs[i]; const p = t && P.get(t.pid); if (!p) return;
+    p[t.champ] = t.avant; P.touch(p, [t.champ]); t.annule = nowISO(); log('Mise à jour depuis la liste électorale annulée', P.full(p) + ' : ' + t.champ); save(); MajLE.page();
+  },
+  derniere() {
+    const m = D.meta.majLE; if (!m || !m.modifs.length) return '';
+    const lib = { affectations: 'Affectation', statut: 'Statut', civilite: 'Civilité' };
+    return `<details class="card"><summary><b>Dernière mise à jour des fiches : ${fmtDT(m.date)}</b> <span class="small mut">${plural(m.modifs.filter(x => !x.annule).length, 'modification')} appliquée(s) — cliquer pour voir ou annuler</span></summary>
+      <div class="tablewrap" style="max-height:50vh;overflow:auto"><table data-notx="1"><thead><tr><th>Nom</th><th>Champ</th><th>Avant</th><th>Après</th><th></th></tr></thead><tbody>${m.modifs.map((t, i) => { const p = P.get(t.pid); return p ? `<tr><td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a></td><td class="small">${lib[t.champ] || t.champ}</td><td class="small"><span class="diffold">${esc(t.libAvant)}</span></td><td class="small"><b>${esc(t.libApres)}</b></td><td>${t.annule ? '<span class="small mut">annulée</span>' : can('adh.modifier') ? `<button class="btn sm sec" onclick="MajLE.annuler(${i})">↶ Annuler</button>` : ''}</td></tr>` : ''; }).join('')}</tbody></table></div></details>`;
+  }
+};
+App.routes['maj-fiches-liste'] = () => { MajLE._res = null; MajLE.page(); };

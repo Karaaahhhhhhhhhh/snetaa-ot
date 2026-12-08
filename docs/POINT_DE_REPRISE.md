@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°99** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°100** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°100** : `MajLE` (fin de js/listeelec.js, route #/maj-fiches-liste, bouton « 🔄 Mettre à jour les fiches » de la page Électeurs) : la liste d'émargement = source la plus récente → après chaque import LE, application D'OFFICE (si adh.modifier) : affectation principale (Partic.uaiDe ; MajLE.memeEtab = même racine SEP, ou SEP non rattachée + lycée de même ville/CP dont le nom est repris ; ancienne affectation gardée dans p.affectationsAnciennes ; uniquement si une seule ligne pour la personne), statut (MajLE.statutDe : corps + TITULAIRE/CONTRACTUEL/STAGIAIRE → PLP, PLP_STAG, CERT, AGREG, PE, AESH, AED, CPE, PSYEN, PERDIR, SANTE, ADM, CONTR ; EPS/inspecteurs : rien ; DOC, DDFPT, PERDIR jamais rétrogradés), civilité si vide, p.vote.elec (statut, corps, établissement) + Scrutins.sync. Homonymes à statuts différents : listés, non modifiés. Trace D.meta.majLE {date, modifs[{pid, champ, avant…}]} avec « ↶ Annuler » ligne à ligne. majPonctuelles (drapeau majLE1) : première application sur la liste déjà importée.
 
 - **n°99** : injoignables = ni portable ni mail perso valide (`Votants.injoignable(p)`). `Votants.voirInjoignables(ids)` : fenêtre avec autres coordonnées (fixes, mail académique signalé « pas pendant les élections »), militant, vote, boutons Fiche / + contact, export Excel, « Les afficher dans le cahier » (filtre f.mail = 'injoignable', option « 📵 Ni portable ni mail perso » du menu des adresses). Accès : bouton « 📵 N sans portable ni mail perso » (n'ont pas tout voté) dans la carte de participation du cahier, et lien rouge dans « Qui reçoit quoi ? » de l'envoi de messages types.
 
