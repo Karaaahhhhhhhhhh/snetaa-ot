@@ -28,15 +28,27 @@ const LE = {
     for (const f of fs) {
       const rows = Partic.csv(decodeText(await readFile(f)).replace(/^﻿/, '')), h = (rows.shift() || []).map(x => norm(x));
       const c = re => h.findIndex(x => re.test(x));
-      const ci = { civ: c(/^civilite/), nom: c(/^nom$/), pre: c(/^prenom/), st: c(/^statut/), co: c(/^corps/), sc: c(/scrutin/), et: c(/^etablissement/), cp: c(/code postal/), dt: c(/date/) };
+      // colonne de la date d'ÉMARGEMENT uniquement (jamais une autre date : naissance, connexion, envoi…)
+      let dti = h.findIndex(x => /emarg/.test(x) && /date|heure/.test(x)); if (dti < 0) dti = h.findIndex(x => /^date( et heure)?$/.test(x));
+      const ci = { civ: c(/^civilite/), nom: c(/^nom$/), pre: c(/^prenom/), st: c(/^statut/), co: c(/^corps/), sc: c(/scrutin/), et: c(/^etablissement/), cp: c(/code postal/), dt: dti };
       if (ci.nom < 0 || ci.pre < 0 || ci.sc < 0) { UI.toast(f.name + ' : colonnes Nom, Prénom, Scrutin introuvables', 'r'); continue; }
+      const re = /(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2})/, nDates = ci.dt < 0 ? 0 : rows.filter(r => re.test(r[ci.dt] || '')).length;
+      const type = await UI.modal('Quelle liste ?', `<p><b>${esc(f.name)}</b> : ${rows.length} lignes, dont <b>${nDates}</b> avec une date et une heure d'émargement${ci.dt >= 0 ? ` (colonne « ${esc(h[ci.dt])} »)` : ' (aucune colonne de date d\'émargement trouvée)'}.</p>
+        <p>Ce fichier est la liste :</p><div class="pill-select" style="display:grid;gap:.4rem">
+        <label class="chk"><input type="radio" name="le_t" value="emarge" ${nDates ? 'checked' : ''}> <b>« Émargé »</b> : des personnes qui ont voté (les dates d'émargement sont enregistrées)</label>
+        <label class="chk"><input type="radio" name="le_t" value="non" ${nDates ? '' : 'checked'}> <b>« Non émargé »</b> : des personnes qui n'ont PAS encore voté (aucun vote enregistré, sert seulement à connaître tous les électeurs et à mettre à jour les fiches)</label></div>
+        ${!nDates ? '' : '<p class="small mut">Une liste « Non émargé » ne contient normalement aucune date d\'émargement.</p>'}`,
+        [{ label: 'Ignorer ce fichier', value: null }, { label: 'Importer', onClick: m => (m.querySelector('input[name=le_t]:checked') || {}).value || null }]);
+      if (!type) continue;
+      if (type === 'non') ci.dt = -1; // une liste « Non émargé » n'enregistre jamais de vote
       const r = LE.fusionner(rows, ci, votants); Object.keys(bilan).forEach(k => bilan[k] += r[k]);
-      LE.d.sources.push({ fichier: f.name, recu: nowISO(), lignes: r.lignes, votes: r.votes, non: r.non });
+      LE.d.sources.push({ fichier: f.name, recu: nowISO(), type, lignes: r.lignes, votes: r.votes, non: r.non });
     }
+    if (!bilan.lignes) return;
     await LE.enregistrer(); log('Liste électorale importée', fs.map(f => f.name).join(', ') + ' : ' + bilan.lignes + ' lignes');
     const ch = await UI.modal('Liste d\'émargement intégrée', `<ul><li><b>${bilan.lignes}</b> lignes lues : <b>${bilan.votes}</b> votes, <b>${bilan.non}</b> scrutins non émargés</li><li><b>${bilan.nouvellesP}</b> nouvelle(s) personne(s) ; liste totale : <b>${LE._idx.length}</b> électeurs</li></ul>
       ${LE.aNon() ? '' : '<p class="small alert w">Pour avoir la totalité des électeurs et les taux d\'avancement, récupère aussi la liste en cochant <b>« Non émargé »</b> sur le portail et importe-la ici (une fois suffit, puis chaque jour la liste des émargés).</p>'}
-      <p>Cocher aussi « a voté » pour nos collègues du cahier de votants ?</p>`, [{ label: 'Plus tard', value: false }, { label: 'Mettre à jour le cahier', value: true }]);
+      ${votants.length ? '<p>Cocher aussi « a voté » pour nos collègues du cahier de votants ?</p>' : '<p class="small">Aucun vote dans ce fichier : le cahier de votants n\'est pas modifié (seules les fiches sont mises à jour).</p>'}`, votants.length ? [{ label: 'Plus tard', value: false }, { label: 'Mettre à jour le cahier', value: true }] : [{ label: 'OK', value: false }]);
     if (ch && votants.length) await Votants.croiser(votants, { fichier: fs.map(f => f.name).join(', ') }, 'votants');
     // mise à jour des fiches (affectation, statut, civilité) : la liste d'émargement est la source la plus récente → appliquée d'office
     if (can('adh.modifier')) {
