@@ -20,7 +20,7 @@ const Reclass = {
 
   /* ---------- Types de services ---------- */
   TYPES: [
-    ['contr_ens', 'Contractuel enseignant, CPE ou Psy-EN (public, Éducation nationale, y compris GRETA et apprentissage)'],
+    ['contr_ens', 'Contractuel enseignant, CPE ou Psy-EN (public, Éducation nationale ou Agriculture, y compris GRETA et apprentissage)'],
     ['contr_alt', 'Contractuel alternant (préparation du concours)'],
     ['aed', 'AED, AESH, AVS, MI-SE, emploi d\'avenir professeur, apprenti professeur'],
     ['contr_autre', 'Contractuel public non enseignant (autre ministère, collectivité, hôpital…)'],
@@ -34,7 +34,7 @@ const Reclass = {
   ],
   PIECES: ['Contrat de travail', 'État des services (rectorat)', 'Certificat de travail', 'Attestation employeur', 'Bulletins de salaire (premier et dernier)', 'Arrêté de nomination / d\'échelon', 'Relevé de carrière (retraite)', 'Factures / immatriculation (indépendant)', 'Attestation du ministère des Affaires étrangères', 'Document militaire', 'Autre pièce'],
   typeLib(k) { return (Reclass.TYPES.find(t => t[0] === k) || [k, k])[1]; },
-  court(k) { return { contr_ens: 'Contractuel enseignant', contr_alt: 'Contractuel alternant', aed: 'AED / AESH', contr_autre: 'Contractuel non enseignant', prive: 'Activité privée', ens_prive_sc: 'Privé sous contrat', ens_prive_hc: 'Privé hors contrat', etranger: 'Étranger', fonct_A: 'Fonctionnaire A', fonct_BC: 'Fonctionnaire B/C', serv_nat: 'Service national' }[k] || k; },
+  court(k) { return { contr_ens: 'Contractuel enseignant (EN ou Agriculture)', contr_alt: 'Contractuel alternant', aed: 'AED / AESH', contr_autre: 'Contractuel non enseignant', prive: 'Activité privée', ens_prive_sc: 'Privé sous contrat', ens_prive_hc: 'Privé hors contrat', etranger: 'Étranger', fonct_A: 'Fonctionnaire A', fonct_BC: 'Fonctionnaire B/C', serv_nat: 'Service national' }[k] || k; },
   PUBLIC: ['contr_ens', 'contr_alt', 'aed', 'contr_autre', 'ens_prive_sc', 'ens_prive_hc', 'etranger', 'fonct_BC', 'fonct_A', 'serv_nat'],
   CONTR: ['contr_ens', 'contr_alt', 'aed', 'contr_autre'],
 
@@ -178,23 +178,32 @@ const Reclass = {
   },
 
   /* ---------- Indice d'un contractuel (grille académique Orléans-Tours, 25/10/2017) ---------- */
-  GRILLE: { 1: [367, 388, 410, 431, 453, 475, 498, 523, 548, 573, 598, 623, 650, 680, 710, 741, 783, 821], 2: [321, 337, 354, 372, 389, 407, 425, 457, 489, 521, 553, 585, 620] },
+  /* Grilles académiques d'Orléans-Tours, tenues pour en vigueur jusqu'à preuve du contraire (documents fournis le 08/12/2026) :
+     - contractuels enseignants, CPE, Psy-EN du public : grille du 25/10/2017 (niveaux 1 et 2 non utilisés) ;
+     - maîtres délégués du privé sous contrat : grille mise à jour au 01/01/2024 (niveaux 1 et 2 non utilisés). */
+  GRILLE: { 1: [367, 388, 410, 431, 453, 475, 498, 523, 548, 573, 598, 623, 650, 680, 710, 741, 783, 821], 2: [321, 337, 354, 372, 389, 407, 425, 457, 489, 521, 553, 585, 620],
+    MD1: [376, 393, 415, 436, 458, 480, 503, 528, 553, 578, 603, 628, 655, 685, 715, 746, 788, 826], MD2: [366, 373, 377, 394, 412, 430, 462, 494, 526, 558, 590, 625] },
+  // niveau maximal atteignable par la seule expérience (au-delà : 17-18 en 1re catégorie, sans tranche d'expérience)
+  NIVMAX: { 1: 16, 2: 13, MD1: 16, MD2: 12 },
+  CATLIB: { 1: 'contractuel du public, 1re catégorie', 2: 'contractuel du public, 2e catégorie', MD1: 'maître délégué, 1re catégorie', MD2: 'maître délégué, 2e catégorie' },
+  MINI_TRAITEMENT: 366,
   contrCoef(per) {
     if (['contr_ens', 'contr_alt', 'ens_prive_sc', 'ens_prive_hc', 'etranger', 'aed'].includes(per.type)) return 1;
     if (per.type === 'prive') return per.lien ? 2 / 3 : 0;
     if (['contr_autre', 'fonct_A', 'fonct_BC'].includes(per.type)) return 2 / 3;
     return 0;
   },
-  calcContr(d, piecesSeules) {
-    const dr = d.dateRecrutement; if (!dr) return { erreur: 'Indique la date du premier recrutement comme contractuel dans l\'académie.' };
+  calcContr(d, piecesSeules, auJour) {
+    const dr = auJour || d.dateRecrutement; if (!dr) return { erreur: 'Indique la date du premier recrutement comme contractuel dans l\'académie.' };
     const pers = (d.periodes || []).filter(x => x.type && x.debut && x.fin && x.fin >= x.debut && x.debut < dr && (!piecesSeules || x.source === 'piece')).map(x => Object.assign({}, x, { fin: x.fin >= dr ? Reclass.veille(dr) : x.fin }));
     const pts = Array.from(new Set(pers.flatMap(x => [x.debut, Reclass.lendemain(x.fin)]))).sort();
     const val = x => Reclass.contrCoef(x) * Math.max(0, Math.min(100, Number(x.quotite || 100))) / 100;
     const ret = {}; let total = 0;
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], len = Reclass.j(a, b); const cov = pers.filter(x => x.debut <= a && Reclass.lendemain(x.fin) >= b).sort((u, v) => val(v) - val(u)); if (!cov.length || len <= 0) continue; const r = len * val(cov[0]); ret[cov[0].id] = (ret[cov[0].id] || 0) + r; total += r; }
-    const cat = d.categorieContr === '2' ? 2 : 1, g = Reclass.GRILLE[cat], X = total / 360;
-    const niv = Math.min(g.length, X < 2 ? 3 : 4 + Math.floor((X - 2) / 3));
-    return { total, ret, cat, niveau: niv, im: g[niv - 1], im5: g[niv - 1] + 5, X };
+    const cat = Reclass.GRILLE[d.categorieContr] ? d.categorieContr : '1', g = Reclass.GRILLE[cat], X = (total + 1e-6) / 360;
+    const niv = Math.min(Reclass.NIVMAX[cat], X < 2 ? 3 : 4 + Math.floor((X - 2) / 3));
+    const md = /^MD/.test(cat), im = g[niv - 1];
+    return { total, ret, cat, md, niveau: niv, im, im5: md ? im : im + 5, X, plafond: niv === Reclass.NIVMAX[cat] && (4 + Math.floor((X - 2) / 3)) > niv };
   },
 
   /* ---------- Page ---------- */
@@ -236,7 +245,7 @@ const Reclass = {
         <div class="f" style="max-width:90px"><label>jours</label><input inputmode="numeric" value="${esc(d.notifie.j)}" oninput="Reclass.cur.notifie.j=this.value;Reclass.maj()"></div>
         <div class="f"><label>Arrêté notifié le</label><input type="date" value="${esc(d.notifie.date)}" onchange="Reclass.cur.notifie.date=this.value;Reclass.maj()"></div>
         <div class="f"><label>Origine</label><select onchange="Reclass.cur.notifie.source=this.value;Reclass.maj()">${UI.opts([['declare', '🗣 déclaré par l\'agent'], ['piece', '📎 arrêté transmis']], d.notifie.source)}</select></div></div></details>`
-      : `<div class="frow"><div class="f"><label>Catégorie de contractuel</label><select onchange="Reclass.cur.categorieContr=this.value;Reclass.maj()">${UI.opts([['1', '1re catégorie (disciplines de lycée professionnel : tout diplôme)'], ['2', '2e catégorie (disciplines générales sous bac+3)']], d.categorieContr)}</select></div>
+      : `<div class="frow"><div class="f"><label>Catégorie de contractuel</label><select onchange="Reclass.cur.categorieContr=this.value;Reclass.maj()">${UI.opts([['1', 'Public, 1re catégorie (lycée pro : tout diplôme ; général et techno : bac+3)'], ['2', 'Public, 2e catégorie (général et techno sous bac+3)'], ['MD1', 'Privé sous contrat : maître délégué 1re catégorie'], ['MD2', 'Privé sous contrat : maître délégué 2e catégorie']], d.categorieContr)}</select></div>
         <div class="f"><label>Premier recrutement dans l'académie</label><input type="date" value="${esc(d.dateRecrutement)}" onchange="Reclass.cur.dateRecrutement=this.value;Reclass.maj()"></div>
         <div class="f"><label>Indice actuel (fiche de paie)</label><input inputmode="numeric" value="${esc(d.indiceContr)}" oninput="Reclass.cur.indiceContr=this.value.replace(/\\D/g,'');Reclass.maj()">${src('srcIndice')}</div></div>
         <p class="small mut">Pour l'indice de contractuel, l'expérience privée ne compte que si elle est <b>en lien avec la discipline enseignée</b> (case « lien » dans le tableau).</p>`}
@@ -321,11 +330,17 @@ const Reclass = {
   htmlContr(d) {
     const A = Reclass.calcContr(d, true), B = Reclass.calcContr(d, false);
     if (B.erreur) return `<div class="card"><p class="mut">${esc(B.erreur)}</p></div>`;
-    const b = (r, t, c) => `<div class="card" style="border-top:4px solid ${c}"><h3 style="margin-top:0">${t}</h3><div class="tiles"><div class="tile"><div class="n" style="font-size:1.15rem">${esc(Reclass.amj(r.total))}</div><div class="l">expérience reprise au recrutement</div></div><div class="tile"><div class="n">${r.niveau}</div><div class="l">niveau (${r.cat === 1 ? '1re' : '2e'} catégorie)</div></div><div class="tile"><div class="n">${r.im}</div><div class="l">IM grille 2017 · ${r.im5} si +5 points (2024)</div></div></div></div>`;
+    const ref = d.dateRef || todayISO(), C = ref > d.dateRecrutement ? Reclass.calcContr(d, false, Reclass.lendemain(ref)) : null;
+    const imTile = r => r.md ? `<div class="tile"><div class="n">${r.im}</div><div class="l">indice majoré (grille au 01/01/2024)</div></div>` : `<div class="tile"><div class="n">${r.im}</div><div class="l">IM grille 2017${r.im5 !== r.im ? ` · ${r.im5} avec les 5 points de 2024 (à confirmer)` : ''}</div></div>`;
+    const mini = r => (r.md ? r.im : r.im) < Reclass.MINI_TRAITEMENT ? `<p class="small" style="color:#a04000">Indice inférieur au minimum de traitement de la fonction publique (IM ${Reclass.MINI_TRAITEMENT}) : l'agent doit être payé au moins sur cette base.</p>` : '';
+    const b = (r, t, c) => `<div class="card" style="border-top:4px solid ${c}"><h3 style="margin-top:0">${t}</h3><div class="tiles"><div class="tile"><div class="n" style="font-size:1.15rem">${esc(Reclass.amj(r.total))}</div><div class="l">expérience reprise</div></div><div class="tile"><div class="n">${r.niveau}</div><div class="l">niveau · ${esc(Reclass.CATLIB[r.cat])}</div></div>${imTile(r)}</div>${r.plafond ? '<p class="small">Niveau maximal atteignable par l\'expérience seule.</p>' : ''}${mini(r)}</div>`;
     const act = Number(d.indiceContr || 0);
-    return `<div class="card small" style="border-left:4px solid #E86800">Grille de l'académie d'Orléans-Tours du 25/10/2017 (1re catégorie : entrée au niveau 3, un niveau par tranche de 3 ans d'expérience). Expérience : enseignement et AED/AESH à 100 %, expérience professionnelle <b>en lien avec la discipline</b> et autres fonctions publiques aux 2/3, toujours au prorata de la quotité. <b>La grille en vigueur en 2026 et la revalorisation de 5 points du 01/01/2024 sont à confirmer auprès de la DPE.</b></div>
-      <div class="grid g2">${b(A, '📎 Sur pièces justificatives seules', '#2e7d32')}${b(B, '🗣 + 📎 Avec les déclarations', '#601080')}</div>
-      ${act ? `<div class="card"><p>Indice actuel ${d.srcIndice === 'piece' ? '📎' : '🗣'} : <b>${act}</b>. ${act < B.im ? `<span style="color:#C80030">Inférieur à l'indice estimé au recrutement (${B.im}) : demander au rectorat comment l'expérience a été reprise.</span>` : 'Au moins égal à l\'indice estimé au recrutement.'} La rémunération doit en outre être réévaluée au moins tous les 3 ans (décret n° 2016-1171).</p></div>` : ''}`;
+    return `<div class="card small" style="border-left:4px solid #E86800">Grilles de l'académie d'Orléans-Tours, tenues pour en vigueur : contractuels du public (25/10/2017) et maîtres délégués du privé (01/01/2024). Entrée au niveau 3 (niveaux 1 et 2 non utilisés), puis un niveau par tranche de 3 ans d'expérience. Expérience reprise, au prorata de la quotité : 100 % pour l'enseignement dans le public ou le privé sous contrat (Éducation nationale ou Agriculture) et pour AED, AVS, AESH ; 2/3 pour l'expérience professionnelle <b>en rapport avec la discipline professionnelle ou technologique enseignée</b> ; 2/3 pour les fonctions exercées dans une autre fonction publique ou un autre ministère.${/^MD/.test(d.categorieContr) ? ' <b>Pour les maîtres délégués, les tranches d\'expérience sont supposées identiques à celles du public : à confirmer.</b>' : ''}</div>
+      <div class="grid g2">${b(A, '📎 Au recrutement — pièces seules', '#2e7d32')}${b(B, '🗣 + 📎 Au recrutement — avec les déclarations', '#601080')}</div>
+      <div class="card"><h3 style="margin-top:0">Niveau qui devrait être atteint aujourd'hui</h3>
+        <div class="frow"><div class="f" style="max-width:220px"><label>À la date du</label><input type="date" value="${esc(ref)}" onchange="Reclass.cur.dateRef=this.value;Reclass.maj()"></div></div>
+        ${C && !C.erreur ? `<p>En comptant aussi les services faits depuis le recrutement (à saisir comme périodes de contractuel), l'expérience atteint <b>${esc(Reclass.amj(C.total))}</b> : <b>niveau ${C.niveau}</b>, IM ${C.im}${C.im5 !== C.im ? ` (${C.im5} avec les 5 points de 2024)` : ''}.</p><p class="small mut">Suppose que chaque réévaluation (au moins tous les 3 ans) a été favorable ; un avis défavorable de l'inspection maintient 3 ans de plus au même niveau.</p>` : '<p class="small mut">Date postérieure au recrutement nécessaire.</p>'}
+        ${act ? `<p>Indice actuel ${d.srcIndice === 'piece' ? '📎' : '🗣'} : <b>${act}</b>. ${C && !C.erreur && act < Math.min(C.im, C.im5) ? `<span style="color:#C80030">Inférieur à l'indice attendu (${C.im}) : demander au rectorat le calcul de l'expérience reprise et la date des réévaluations.</span>` : 'Cohérent avec le niveau attendu.'}</p>` : ''}</div>`;
   },
   regles() {
     return `<div class="card"><h3 style="margin-top:0">Lauréat de concours : ce qui est repris (classement prenant effet depuis le 01/09/2023)</h3>
@@ -349,13 +364,14 @@ const Reclass = {
       <li><b>01/09/2022 → 31/08/2023</b> (décret n° 2022-708) : en plus, activité privée aux 2/3 pour tous les lauréats du 3e concours.</li>
       <li><b>Avant le 01/09/2014</b> : clause du « butoir » (le classement ne pouvait pas dépasser l'indice de contractuel) ; non modélisée ici.</li></ul></div>
       <div class="card"><h3 style="margin-top:0">Grille de la classe normale (indices au 01/01/2024)</h3><div class="tablewrap"><table><thead><tr><th>Échelon</th>${Reclass.IM.map((v, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody><tr><td>Indice majoré</td>${Reclass.IM.map(v => `<td>${v}</td>`).join('')}</tr><tr><td>Durée</td>${Reclass.DUREES.map(v => `<td class="small">${esc(Reclass.amj(v))}</td>`).join('')}<td>—</td></tr><tr><td>Atteint après</td>${Reclass.seuils().map(v => `<td class="small">${v / 360} a</td>`).join('')}</tr></tbody></table></div><p class="small mut">Durées fixées par le décret n° 2017-786 ; accélération d'un an possible aux 6e et 8e échelons (rendez-vous de carrière), non prise en compte ici.</p></div>
+      <div class="card"><h3 style="margin-top:0">Grilles des contractuels (Orléans-Tours)</h3><div class="tablewrap"><table><thead><tr><th>Niveau</th><th>Expérience</th><th>Public 1re cat. (2017)</th><th>Public 2e cat. (2017)</th><th>Maître délégué 1re cat. (2024)</th><th>Maître délégué 2e cat. (2024)</th></tr></thead><tbody>${Array.from({ length: 16 }, (_, i) => i + 3).map(n => `<tr><td>${n}</td><td class="small">${n === 3 ? 'moins de 2 ans' : n <= 16 ? (2 + 3 * (n - 4)) + ' à ' + (5 + 3 * (n - 4)) + ' ans' : '—'}</td><td>${Reclass.GRILLE[1][n - 1] || ''}</td><td>${Reclass.GRILLE[2][n - 1] || ''}</td><td>${Reclass.GRILLE.MD1[n - 1] || ''}</td><td>${Reclass.GRILLE.MD2[n - 1] || ''}</td></tr>`).join('')}</tbody></table></div><p class="small mut">Niveaux 1 et 2 non utilisés dans l'académie. Grilles tenues pour en vigueur jusqu'à un texte contraire.</p></div>
       <div class="card small"><h3 style="margin-top:0">Sources vérifiées le ${Reclass.VERIFIE}</h3><ul>
       <li>Décret n° 51-1423 du 5 décembre 1951, version en vigueur (Légifrance) ; décret n° 2023-729 du 7 août 2023 (JO du 8 août 2023, art. 25 : classements prenant effet à compter du 01/09/2023).</li>
       <li>Notices de classement des rectorats d'Orléans-Tours (04/10/2023), Paris (annexe DEP2, lauréats 2023 et suivants), Bordeaux (09/2023), La Réunion.</li>
       <li>devenirenseignant.gouv.fr (octobre 2025) : 100 % des services de contractuel enseignant, temps partiel compté comme temps plein, 2/3 de l'expérience privée.</li>
       <li>Réponses ministérielles (Assemblée nationale, Sénat 2024-2025) sur la non-rétroactivité des décrets de 2022 et 2023 ; tableau d'évolution SNEP-FSU (2023) ; guide CGT Educ'action 2011-2012 pour les règles anciennes.</li>
-      <li>Grille indiciaire PLP : référentiel CISIRH (relevés emploi-collectivites.fr et juristique.org, 2026). Grille des contractuels : académie d'Orléans-Tours, 25/10/2017 (via le SNES Orléans-Tours) — à actualiser.</li></ul>
-      <p>Points incertains, à vérifier sur un cas réel : proratisation de l'activité privée selon la quotité ; conditions du maintien de rémunération pour les contractuels enseignants (art. 11) ; traitement des contractuels alternants ; grille des contractuels en vigueur à Orléans-Tours en 2026.</p></div>`;
+      <li>Grille indiciaire PLP : référentiel CISIRH (relevés emploi-collectivites.fr et juristique.org, 2026). Grilles des contractuels : académie d'Orléans-Tours, contractuels du public (25/10/2017) et maîtres délégués du privé (mise à jour du 01/01/2024).</li></ul>
+      <p>Points incertains, à vérifier sur un cas réel : proratisation de l'activité privée selon la quotité ; conditions du maintien de rémunération pour les contractuels enseignants (art. 11) ; traitement des contractuels alternants ; application des 5 points de 2024 à la grille des contractuels du public ; tranches d'expérience des maîtres délégués.</p></div>`;
   },
 
   /* ---------- Enregistrement, liste, fiche ---------- */
