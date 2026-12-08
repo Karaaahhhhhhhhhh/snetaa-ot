@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°98** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°99** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°99** : injoignables = ni portable ni mail perso valide (`Votants.injoignable(p)`). `Votants.voirInjoignables(ids)` : fenêtre avec autres coordonnées (fixes, mail académique signalé « pas pendant les élections »), militant, vote, boutons Fiche / + contact, export Excel, « Les afficher dans le cahier » (filtre f.mail = 'injoignable', option « 📵 Ni portable ni mail perso » du menu des adresses). Accès : bouton « 📵 N sans portable ni mail perso » (n'ont pas tout voté) dans la carte de participation du cahier, et lien rouge dans « Qui reçoit quoi ? » de l'envoi de messages types.
 
 - **n°98** : fenêtre « Mail / SMS type » : panneau « Qui reçoit quoi ? » (Comm.repartir / panneauRep / choixRep / toutRep / majRep) — les personnes joignables par les deux canaux (mail perso valide + portable) sont réparties une à une ou en bloc : 📱 SMS (défaut), ✉ Mail ou Les deux (doublon voulu, signalé en rouge) ; onglets ✉ Mail (n) / 📱 SMS (n) et cibles (Comm.st.cible) recalculés sans fermer la fenêtre ; compte des « SMS seulement », « mail seulement », « ni l'un ni l'autre ». La répartition est gardée quand on passe d'un onglet à l'autre (Comm.st.rep), remise à zéro à chaque nouvelle sélection.
 

@@ -7,6 +7,20 @@ const Votants = {
   /* Les retraités ne votent pas aux élections professionnelles : ils sont exclus du cahier de votants */
   ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe); }, // horsListe : retiré(e) du cahier (absent(e) de la liste électorale), voir Controle
   vis() { return P.visibles().filter(Votants.ep); },
+  /* ni portable ni adresse mail personnelle valide : à contacter autrement (fixe, établissement, collègue, S1…) */
+  injoignable(p) { return !(mobileDe(p) || p.telPortable || isMobile(p.telFixe)) && !(Mails.perso(p) && !p.emailInvalide); },
+  voirInjoignables(ids) {
+    const ps = (ids ? ids.map(P.get).filter(Boolean) : Votants.vis()).filter(Votants.injoignable);
+    if (!ps.length) return UI.toast('Tout le monde a un portable ou une adresse mail personnelle', 'g');
+    Votants._inj = ps.map(p => p.id);
+    const autres = p => [telsDe(p).map(t => '☎ ' + t.n).join(' · '), Mails.toutes(p).map(m => '✉ ' + m + (Mails.acad(m) ? ' (académique : pas pendant les élections)' : '')).join(' · ')].filter(Boolean).join('<br>') || '<span class="mut">aucune coordonnée</span>';
+    UI.modal(`📵 ${plural(ps.length, 'personne injoignable', 'personnes injoignables')} par SMS ou mail perso`, `<p class="small">Ni portable ni adresse mail personnelle : à contacter autrement (fixe, établissement, délégué S1, un collègue du même établissement, de vive voix…). Pense à compléter la fiche dès que tu obtiens un numéro ou une adresse.</p>
+      <div class="tablewrap" style="max-height:55vh;overflow:auto"><table data-notx="1"><thead><tr><th>Nom</th><th>Établissement</th><th>Autres coordonnées</th><th>Militant</th><th>Vote</th><th></th></tr></thead><tbody>${ps.map(p => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(p.categorie || '')}</div></td><td class="small">${esc(P.etab(p))}</td><td class="small">${autres(p)}</td><td class="small">${esc(userName(p.militant))}</td><td>${Scrutins.badge(p)}</td><td class="nowrap"><button class="btn sm sec" onclick="UI.close();App.go('fiche/${p.id}')">Fiche</button> ${can('vot.modifier') ? `<button class="btn sm sec" onclick="UI.close();Votants.contact('${p.id}')">+ contact</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`,
+      [{ label: 'Fermer' }, { label: 'Exporter (Excel)', onClick: () => { Votants.exporterInj(); return false; } }, { label: 'Les afficher dans le cahier', onClick: () => { Votants.f.mail = 'injoignable'; Votants.f.vote = ''; App.go('votants'); Votants.page(); } }], { wide: true });
+  },
+  exporterInj() {
+    exportXLSX('Injoignables_' + todayISO() + '.xlsx', { Injoignables: (Votants._inj || []).map(P.get).filter(Boolean).map(p => ({ Nom: p.nom, Prénom: p.prenom, Catégorie: p.categorie, Établissement: P.etab(p), 'Téléphones (fixes)': telsDe(p).map(t => t.n).join(' / '), 'Mails (académiques)': Mails.toutes(p).join(' / '), Militant: userName(p.militant), 'A voté à tout': p.vote.aVote ? 'oui' : 'non' })) });
+  },
   f: { q: '', cat: '', int: '', mil: '', etab: '', dep: '', contact: '', vote: '', lim: 100000 },
   lastContact(p) { const c = p.vote.contacts; return c.length ? c.reduce((a, b) => (a.date || '') > (b.date || '') ? a : b) : null; },
   filtered() {
@@ -20,7 +34,7 @@ const Votants = {
       if (f.mil === '_none' ? p.militant : (f.mil && p.militant !== f.mil)) return false;
       if (f.etab && !P.uais(p).includes(f.etab) && P.etab(p) !== f.etab) return false;
       if (f.dep && P.dep(p) !== f.dep) return false;
-      if (f.mail && Mails.type(p) !== f.mail) return false;
+      if (f.mail === 'injoignable' ? !Votants.injoignable(p) : (f.mail && Mails.type(p) !== f.mail)) return false;
       if (f.contact === 'oui' && !p.vote.contacts.length) return false;
       if (f.contact === 'non' && p.vote.contacts.length) return false;
       if (f.vote === 'oui' && !p.vote.aVote) return false;
@@ -57,7 +71,7 @@ const Votants = {
       <div class="card noprint"><div class="toolbar">
         <input type="search" placeholder="Rechercher…" value="${esc(f.q)}" oninput="Votants.f.q=this.value;Votants.renderDeb()" style="flex:1;min-width:200px">
         <select onchange="Votants.setF('cat',this.value)">${UI.opts([['ajour', 'Adhérents à jour'], ['nonajour', 'Adhérents non à jour / anciens'], ['sympathisant', 'Sympathisants'], ['contact', 'Contacts']], f.cat, 'Tout le monde')}</select>
-        <select onchange="Votants.setF('mail',this.value)" title="Pendant les élections, pas d'envoi sur l'adresse académique">${UI.opts([['perso', 'Avec adresse mail personnelle'], ['acad', 'Adresse académique seulement'], ['aucun', 'Sans adresse mail']], f.mail || '', 'Toutes adresses mail')}</select>
+        <select onchange="Votants.setF('mail',this.value)" title="Pendant les élections, pas d'envoi sur l'adresse académique">${UI.opts([['perso', 'Avec adresse mail personnelle'], ['acad', 'Adresse académique seulement'], ['aucun', 'Sans adresse mail'], ['injoignable', '📵 Ni portable ni mail perso']], f.mail || '', 'Toutes adresses mail')}</select>
         <select onchange="Votants.setF('int',this.value)">${UI.opts(REF.intentions.filter(i => i[0]).map(i => [i[0], i[1]]), f.int, 'Toutes intentions')}<option value="_vide" ${f.int === '_vide' ? 'selected' : ''}>Non renseignée</option></select>
         <select onchange="Votants.setF('etab',this.value)" style="max-width:240px">${UI.opts(Votants.etabOptions(), f.etab, 'Tous établissements')}</select>
         <select onchange="Votants.setF('dep',this.value)">${UI.opts(Object.entries(REF.departements).map(([k, v]) => [k, k + ' ' + v]), f.dep, 'Tous dép.')}</select>
@@ -92,6 +106,7 @@ const Votants = {
       <div style="flex:1;min-width:260px">${barre(T)}<div class="small"><span style="color:#1a7f37">■</span> ${T.t} ont tout voté · <span style="color:#E86800">■</span> ${T.pa} en partie · <span style="color:#C80030">■</span> ${T.r} rien voté · sur <b>${T.n}</b> personnes du cahier</div>
       ${filtre ? `<div class="small mut" style="margin-top:.3rem">Sélection affichée : ${F.n} personnes · ${fr(pc(F.t + F.pa, F.n))} ont voté au moins une fois · ${fr(pc(F.t, F.n))} à tout</div>` : ''}</div></div>
       <div class="toolbar" style="margin-top:.6rem"><span class="small"><b>À mobiliser :</b></span>${b('rien', T.r, 'n\'ont voté à rien', '#C80030')}${b('partiel', T.pa, 'ont un scrutin manquant', '#E86800')}${b('oui', T.t, 'ont tout voté', '#1a7f37')}
+      ${(() => { const n = all.filter(p => !p.vote.aVote && Votants.injoignable(p)).length; return n ? `<button class="btn sm sec" style="border-left:5px solid #601080" onclick="Votants.voirInjoignables(Votants.vis().filter(p=>!p.vote.aVote).map(p=>p.id))" title="N'ont pas tout voté et n'ont ni portable ni adresse mail personnelle">📵 ${n} sans portable ni mail perso</button>` : ''; })()}
       ${abs ? `<a class="btn sm sec" href="#/controle-liste" style="color:var(--bord)">⚠ ${abs} absent${abs > 1 ? 's' : ''} de la liste électorale</a>` : ''}${ret ? `<a class="btn sm ghost" href="#/controle-liste">${ret} retiré${ret > 1 ? 's' : ''} du cahier</a>` : ''}</div>
       <p class="small mut" style="margin:.3rem 0 0">Le taux ne compte que les personnes du cahier : coche celles qui ne votent pas dans l'académie (parties, retraitées, absentes de la liste…) puis « 🚫 Retirer du cahier » ; le taux se recalcule aussitôt.</p></div>`;
   },
