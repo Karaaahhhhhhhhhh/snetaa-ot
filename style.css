@@ -510,3 +510,22 @@ th.txh .txc{opacity:.35;font-size:.75em}th.txh:hover .txc{opacity:1}.txi{color:#
   .rp table.mini td{border:0;padding:1px 4px}
   .rp .pied{margin-top:10px;border-top:1px solid #ccc;padding-top:4px;font-size:7.5pt;color:#777}
 }
+/* Menu par catégories (grand écran) */
+.catbar{display:none}
+@media (min-width:901px){
+  .catbar{display:flex;position:sticky;top:58px;z-index:16;gap:.15rem;align-items:stretch;background:var(--navy);padding:0 .5rem 0 230px;overflow-x:auto;min-height:42px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+  .catbar button{display:flex;align-items:center;gap:.4rem;border:0;background:none;color:#cfd8ea;font:inherit;font-size:.9rem;padding:.55rem .85rem;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+  .catbar button:hover{background:var(--navy2);color:#fff}
+  .catbar button.on{color:#fff;font-weight:600;border-bottom-color:var(--bord);background:var(--navy2)}
+  .catbar .badge{background:var(--bord);color:#fff;border-radius:9px;padding:0 .45rem;font-size:.72rem}
+  .catbar .catmode{margin-left:auto;font-size:.8rem;opacity:.8}
+  .nav{top:100px}
+  body.withcat .nav .horscat{display:none}
+  body.withcat .nav .grp{padding-top:.6rem}
+}
+@media print{.catbar{display:none!important}}
+/* Grilles & rémunérations */
+.gr-cat{margin:.2rem 0 .5rem}
+.gr-chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:.3rem .8rem;margin:.2rem .25rem 0 0;font:inherit;font-size:.88rem;cursor:pointer}
+.gr-chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.gr-tbl td,.gr-tbl th{padding:.35rem .55rem}

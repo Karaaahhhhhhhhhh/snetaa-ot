@@ -123,7 +123,7 @@ const LE = {
           <select onchange="LE.f.nous=this.value;LE.page()">${UI.opts([['oui', 'Dans notre fichier'], ['non', 'Pas dans notre fichier']], f.nous, 'Tous')}</select>
           <select onchange="LE.f.tri=this.value;LE.page()">${UI.opts([['nom', 'Tri : nom'], ['etab', 'Tri : établissement'], ['corps', 'Tri : corps'], ['statut', 'Tri : statut'], ['etat', 'Tri : vote (pas voté d\'abord)'], ['vote', 'Tri : date du vote']], f.tri)}</select></div>
         <div class="small mut">${l.length} électeur(s)${l.length > f.lim ? ` · ${f.lim} premiers affichés` : ''}</div>
-        <div class="tablewrap"><table data-notx><thead><tr><th>Électeur</th><th>Statut</th><th>Corps</th><th>Établissement</th><th>Scrutins</th><th>Premier vote</th><th>Notre fichier</th></tr></thead><tbody>${l.slice(0, f.lim).map(ligne).join('')}</tbody></table></div>
+        <div class="tablewrap"><table data-notx="1"><thead><tr><th>Électeur</th><th>Statut</th><th>Corps</th><th>Établissement</th><th>Scrutins</th><th>Premier vote</th><th>Notre fichier</th></tr></thead><tbody>${l.slice(0, f.lim).map(ligne).join('')}</tbody></table></div>
         ${l.length > f.lim ? `<p><button class="btn sec sm" onclick="LE.f.lim+=1000;LE.page()">Afficher plus</button></p>` : ''}</div>`;
     LE._vue = l;
   },

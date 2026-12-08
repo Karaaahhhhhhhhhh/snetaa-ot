@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-08 n°93';
+const APP_VERSION = '2026-12-08 n°94';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -320,7 +320,7 @@ function migrate() {
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   majCorrectifV2();
-  majModelesV3();
+  majModelesV3(); majModelesV4();
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -397,6 +397,16 @@ function majModelesV3() {
     if (!o.perso && ANCIENS[o.id] && h(o.corps || '') === ANCIENS[o.id]) { Object.assign(o, { nom: n.nom, objet: n.objet, corps: n.corps, cat: n.cat }); maj++; }
   });
   M.modelesV3 = todayISO() + ' : ' + maj + ' mis à jour, ' + aj + ' ajoutés';
+}
+/* n°92 : modèles « collègue accompagné » ; le SMS (tu) créé à la main sous ce nom devient le modèle officiel (texte conservé) */
+function majModelesV4() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.modelesV4 || typeof Comm === 'undefined' || !D.modeles.length) return;
+  const ids = ['sms-v26-accompagne-tu', 'sms-v26-accompagne', 'mail-v26-accompagne-tu', 'mail-v26-accompagne'];
+  const n0 = s => norm(s).replace(/\s+/g, ' ');
+  const manuel = D.modeles.find(x => !ids.includes(x.id) && n0(x.nom) === n0('SMS 2026 : collègue accompagné, voter et adhérer (tu)'));
+  if (manuel && !D.modeles.some(x => x.id === 'sms-v26-accompagne-tu')) { manuel.id = 'sms-v26-accompagne-tu'; manuel.perso = true; manuel.cat = manuel.cat || 'elections'; manuel.canal = manuel.canal || 'sms'; }
+  let aj = 0; Comm.defaultModeles().filter(n => ids.includes(n.id)).forEach(n => { if (!D.modeles.some(x => x.id === n.id)) { D.modeles.push(n); aj++; } });
+  M.modelesV4 = todayISO() + ' : ' + aj + ' ajoutés' + (manuel ? ', modèle manuel repris' : '');
 }
 function majPonctuelles() {
   if (ME && ME.role === 'admin' && !D.meta.demo && !D.meta.majFaites?.correctifPortail) setTimeout(majCorrectifPortail, 2500);
@@ -668,13 +678,14 @@ const UI = {
     n.push(['videos', 'Vidéos & podcasts', '▶', 'com.envoyer', 'Communication']);
     n.push(['reunions', 'Réunions & présences', '◷', 'reu.voir', 'Vie syndicale']);
     n.push(['mandats', 'Mandats S1 / S2 / S3', '★', 'adh.voir', 'Vie syndicale']);
-    n.push(['agenda', 'Agenda & congés scolaires', '📅', null, 'Vie syndicale']);
-    n.push(['sections', 'Sections académiques', '☎', null, 'Vie syndicale']);
-    n.push(['snetaa-national', 'SNETAA national', '🏛', null, 'Vie syndicale']);
-    n.push(['rectorat-dpe', 'Rectorat, DPE & DSDEN', '🏢', null, 'Vie syndicale']);
-    n.push(['contacts', 'Contacts utiles', '📇', 'ann.voir', 'Vie syndicale', () => (typeof Contacts !== 'undefined' && Contacts.estAdmin() ? Contacts.attente().length : 0)]);
-    n.push(['etabs', 'Établissements', '🏫', 'adh.voir', 'Vie syndicale']);
     n.push(['carte', 'Carte & déplacements', '🗺', 'adh.voir', 'Vie syndicale']);
+    n.push(['grilles', 'Grilles & rémunérations', '💶', null, 'Ressources']);
+    n.push(['agenda', 'Agenda & congés scolaires', '📅', null, 'Ressources']);
+    n.push(['sections', 'Sections académiques', '☎', null, 'Ressources']);
+    n.push(['snetaa-national', 'SNETAA national', '🏛', null, 'Ressources']);
+    n.push(['rectorat-dpe', 'Rectorat, DPE & DSDEN', '🏢', null, 'Ressources']);
+    n.push(['contacts', 'Contacts utiles', '📇', 'ann.voir', 'Ressources', () => (typeof Contacts !== 'undefined' && Contacts.estAdmin() ? Contacts.attente().length : 0)]);
+    n.push(['etabs', 'Établissements', '🏫', 'adh.voir', 'Ressources']);
     n.push(['frais', 'Déclarations de frais', '🧾', 'frais.saisir', 'Finances', () => Frais.aTraiter()]);
     n.push(['treso', 'Trésorerie', '🏦', 'tres.voir', 'Finances']);
     n.push(['users', 'Utilisateurs & droits', '🔑', 'adm.users', 'Administration']);
@@ -684,16 +695,36 @@ const UI = {
     n.push(['aide', 'Aide & démarrage', '?', null, 'Administration']);
     return n.filter(i => !i[3] || can(i[3]));
   },
+  /* menu : sur grand écran, catégories en onglets en haut et sous-onglets de la catégorie choisie à gauche */
+  GRP_ICO: { 'Général': '⌂', 'Adhérents': '👥', 'Élections 2026': '🗳', 'Communication': '✉', 'Vie syndicale': '★', 'Ressources': '📚', 'Finances': '€', 'Administration': '⚙' },
+  navMode() { try { return localStorage.getItem('snetaa-menu') === 'complet' ? 'complet' : 'categories'; } catch (e) { return 'categories'; } },
+  setNavMode(m) { try { localStorage.setItem('snetaa-menu', m); } catch (e) { } UI.renderNav(); },
+  grpDe(r) { const it = UI.navItems().find(i => i[0] === r || (r === 'fiche' && i[0] === 'adherents')); return it ? it[4] : ''; },
+  choisirGrp(g) {
+    UI._grp = g; const items = UI.navItems().filter(i => i[4] === g);
+    UI.renderNav(); if (items.length === 1 || !items.some(i => i[0] === App.courant())) App.go(items[0][0]);
+  },
   renderNav() {
+    const items = UI.navItems(); const cat = UI.navMode() === 'categories';
+    const cur = App.courant(); const gCur = UI.grpDe(cur);
+    if (!UI._grp || !items.some(i => i[4] === UI._grp)) UI._grp = gCur || 'Général';
     let g = '', h = '';
-    UI.navItems().forEach(([r, l, ico, , grp, badge]) => {
-      if (grp !== g) { h += `<div class="grp">${esc(grp)}</div>`; g = grp; }
-      const b = badge ? badge() : 0;
-      h += `<a href="#/${r}" data-r="${r}"><span class="ico">${ico}</span>${esc(l)}${b ? `<span class="badge">${b}</span>` : ''}</a>`;
+    const grps = [], tot = {};
+    items.forEach(([r, l, ico, , grp, badge]) => {
+      if (grp !== g) { h += `<div class="grp" data-g="${esc(grp)}">${esc(grp)}</div>`; g = grp; grps.push(grp); }
+      const b = badge ? badge() : 0; tot[grp] = (tot[grp] || 0) + (b || 0);
+      h += `<a href="#/${r}" data-r="${r}" data-g="${esc(grp)}"><span class="ico">${ico}</span>${esc(l)}${b ? `<span class="badge">${b}</span>` : ''}</a>`;
     });
     h += `<div class="navfoot"><img src="img/logo-fnec.png" alt="FNEC FP-FO"><span class="small">FNEC FP-FO<br>Force Ouvrière</span></div>`;
     h += `<div class="small" style="padding:1rem;opacity:.55;font-size:.72rem">Version ${APP_VERSION}</div>`;
-    $('#nav').innerHTML = h;
+    const nav = $('#nav'); nav.innerHTML = h;
+    $$('#nav [data-g]').forEach(e => e.classList.toggle('horscat', cat && e.dataset.g !== UI._grp));
+    nav.classList.toggle('navcat', cat);
+    document.body.classList.toggle('withcat', cat);
+    const bar = $('#catbar'); if (!bar) return;
+    bar.innerHTML = (cat ? grps.map(x => `<button class="${x === UI._grp ? 'on' : ''}" onclick="UI.choisirGrp('${esc(x).replace(/'/g, "\\'")}')"><span>${UI.GRP_ICO[x] || '•'}</span>${esc(x)}${tot[x] ? `<span class="badge">${tot[x]}</span>` : ''}</button>`).join('') : '')
+      + `<button class="catmode" title="${cat ? 'Afficher tout le menu à gauche' : 'Revenir aux catégories en haut'}" onclick="UI.setNavMode('${cat ? 'complet' : 'categories'}')">${cat ? '☰ Menu complet' : '▤ Catégories'}</button>`;
+    $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === cur || (cur === 'fiche' && a.dataset.r === 'adherents')));
   },
   globalSearch(q) {
     const box = $('#gresults'); q = norm(q);
@@ -738,9 +769,11 @@ const App = {
     Auth.render();
   },
   go(r) { location.hash = '#/' + r; },
+  courant() { return decodeURIComponent(location.hash.replace(/^#\/?/, '')).split('/')[0] || ''; },
   route() {
     if (!ME) return;
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, '')); const [r, ...args] = h.split('/');
+    const gr = UI.grpDe(r || ''); if (gr && gr !== UI._grp) { UI._grp = gr; UI.renderNav(); }
     $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === r || (r === 'fiche' && a.dataset.r === 'adherents')));
     $('#nav').classList.remove('open');
     Droits.rafraichir();
