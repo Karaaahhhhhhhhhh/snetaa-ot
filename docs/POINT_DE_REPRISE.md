@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°101** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°103** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°102-103** : membre « Le fichier n'a pas pu être récupéré » (lien Dropbox absent de son appareil). Fenêtre de récupération : champ pour coller le lien + « Réessayer avec ce lien » / « Choisir le fichier téléchargé ». Lien « 1 clic » : Equipe.lienMaj() = adresse de l'appli + `#/maj/<lien Dropbox en base64url>` ; route `maj` → Equipe.depuisLien (enregistre D.meta.equipeLien si domaine dropbox, nettoie l'adresse, lance Equipe.miseAJour si membre invité). Bouton « 📋 Copier le lien « 1 clic » » dans la carte Équipe ; le message « Afficher / partager » du mot de passe contient ce lien + le mot de passe.
 
 - **n°101** : bug — un fichier « Non émargé » importé dans Électeurs & émargement avait été compté comme des votes (la colonne date était cherchée par /date/ : une autre colonne datée pouvait être prise). LE.importer : la date ne vient QUE d'une colonne dont l'en-tête contient « émarg » + date/heure (ou exactement « Date » / « Date et heure ») ; pour chaque fichier, fenêtre « Quelle liste ? » (nombre de lignes avec date d'émargement, choix « Émargé » / « Non émargé », présélection selon les dates) ; « Non émargé » → ci.dt = -1, aucun vote, pas de proposition de cocher le cahier, seulement électeurs + mise à jour des fiches (MajLE). sources[].type. Les données LE ne sont pas dans les sauvegardes : après un mauvais import, « Effacer la liste » puis réimporter.
 

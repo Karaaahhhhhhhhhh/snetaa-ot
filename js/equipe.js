@@ -73,7 +73,7 @@ const Equipe = {
       <div class="kv"><div>Membres concernés</div><div>${mb.length ? mb.map(u => esc(u.prenom + ' ' + u.nom)).join(', ') : '<span class="mut">aucun membre invité pour l\'instant</span>'}</div>
         <div>Mot de passe d'équipe</div><div>${e.mdp ? `créé le ${fmtDT(e.cree)} <button class="btn sm sec" onclick="Equipe.afficher()">👁 Afficher / partager</button> <button class="btn sm ghost" onclick="Equipe.nouveauMdp()">↻ Nouveau mot de passe</button>` : `<button class="btn sm" onclick="Equipe.nouveauMdp()">Générer le mot de passe d'équipe</button>`}</div>
         <div>Dernière publication</div><div>${e.publie ? fmtDT(e.publie) + (e.mdpPublie && e.mdpPublie !== e.cree ? ' <span class="tag w">avec l\'ancien mot de passe : republie</span>' : '') : 'jamais'}</div>
-        <div>Lien de mise à jour</div><div class="small">${e.lien ? `<a href="${esc(e.lien)}" target="_blank" rel="noopener">${esc(e.lien.slice(0, 60))}…</a> <button class="btn sm sec" onclick="copyText(Equipe.etat().lien)">📋 Copier le lien</button>` : '—'}</div>
+        <div>Lien de mise à jour</div><div class="small">${e.lien ? `<a href="${esc(e.lien)}" target="_blank" rel="noopener">${esc(e.lien.slice(0, 60))}…</a> <button class="btn sm" onclick="copyText(Equipe.lienMaj())" title="Lien à poster dans le groupe : un clic suffit aux membres">📋 Copier le lien « 1 clic »</button> <button class="btn sm sec" onclick="copyText(Equipe.etat().lien)">Lien Dropbox</button>` : '—'}</div>
         <div>Dépôt des retours</div><div class="small">${e.depot ? `<a href="${esc(e.depot)}" target="_blank" rel="noopener">lien de dépôt actif</a>` : '—'}</div></div>
       <p>${dbx.connecte ? `<button class="btn" onclick="Equipe.publier()" ${mb.length ? '' : 'disabled'}>☁ Publier la mise à jour de l'équipe</button> <button class="btn sec" onclick="Equipe.recupererRetours()">⇩ Récupérer les retours déposés</button>` : '<span class="small mut">Connecte d\'abord Dropbox (ci-dessus).</span>'}</p>
       ${e.lien ? `<p class="small mut">À poster sur le groupe WhatsApp : le lien (bouton « Copier ») et le mot de passe d'équipe (« Afficher / partager »).</p>` : ''}</div>`;
@@ -90,10 +90,19 @@ const Equipe = {
     e.mdp = Equipe.genMdp(); e.cree = nowISO(); await _saveNow(); log('Nouveau mot de passe d\'équipe');
     Equipe.afficher(true);
   },
+  /* lien « tout-en-un » : ouvre l'application, enregistre le lien Dropbox et lance la mise à jour */
+  lienMaj() { const l = Equipe.etat().lien; if (!l) return ''; const b = btoa(unescape(encodeURIComponent(l))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return location.origin + location.pathname.replace(/index\.html$/, '') + '#/maj/' + b; },
+  async depuisLien(b) {
+    try { const s = decodeURIComponent(escape(atob(String(b || '').replace(/-/g, '+').replace(/_/g, '/')))); if (/^https:\/\/([\w-]+\.)*dropbox(usercontent)?\.com\//.test(s)) { D.meta.equipeLien = s; await _saveNow(); } } catch (e) { }
+    history.replaceState(null, '', location.pathname + '#/');
+    if (D.meta.invitation && D.meta.invitation.cle) { App.route(); Equipe.miseAJour(); }
+    else { App.route(); UI.toast('Ce lien sert aux membres invités de l\'équipe', 'r'); }
+  },
   async afficher(sansCode) {
     if (!sansCode && !await Equipe.verifierCode('Afficher le mot de passe d\'équipe')) return;
     const e = Equipe.etat(), mb = Equipe.membres();
-    const txt = `SNETAA-FO : mot de passe de mise à jour de l'application : ${e.mdp} (à saisir dans « Mettre à jour mes données »). Ne le transmets à personne.`;
+    const l1 = Equipe.lienMaj();
+    const txt = l1 ? `SNETAA-FO, mise à jour de l'application : 1) touche ce lien (il ouvre l'application et récupère tout seul les données) : ${l1} 2) si on te le demande, mot de passe : ${e.mdp}. Ne le transmets à personne.` : `SNETAA-FO : mot de passe de mise à jour de l'application : ${e.mdp} (à saisir dans « Mettre à jour mes données »). Ne le transmets à personne.`;
     Equipe._txt = txt;
     UI.modal('Mot de passe d\'équipe', `<p style="font-size:1.5rem;font-weight:700;letter-spacing:.05em;color:var(--navy);text-align:center;word-break:break-all">${esc(e.mdp)}</p>
       <p class="small mut" style="text-align:center">créé le ${fmtDT(e.cree)} · ${e.publie && e.mdpPublie === e.cree ? 'déjà utilisé pour la publication du ' + fmtDT(e.publie) : '<b>pas encore publié</b> : clique ensuite sur « Publier la mise à jour de l\'équipe »'}</p>
@@ -165,7 +174,7 @@ const Equipe = {
     if (lien) { try { const r = await fetch(Equipe.direct(lien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } }
     const ok = await UI.modal('Récupérer le fichier', `<p>${lien ? 'Le fichier n\'a pas pu être récupéré automatiquement avec le lien enregistré.' : '<b>Le lien de mise à jour n\'est pas encore enregistré sur cet appareil.</b>'}</p>
       <div class="f"><label>Lien de mise à jour (épinglé dans le groupe WhatsApp, commence par https://www.dropbox.com/…)</label><input id="eq_lien" type="url" value="${esc(lien || '')}" placeholder="Colle le lien ici"></div>
-      <p class="small mut">Pas de lien ? Demande-le au secrétaire académique (Sauvegarde → carte Équipe → « 📋 Copier le lien »).</p>
+      <p class="small mut">Pas de lien ? Demande-le au secrétaire académique (Sauvegarde → carte Équipe → « 📋 Copier le lien « 1 clic » ») : en le touchant depuis le groupe, la mise à jour se fait toute seule.</p>
       ${lien ? `<p class="small">Sinon : <a href="${esc(Equipe.direct(lien))}" target="_blank" rel="noopener">télécharge le fichier</a> puis « Choisir le fichier téléchargé ».</p>` : ''}`,
       [{ label: 'Annuler', value: false }, { label: 'Choisir le fichier téléchargé', value: 'fichier' }, { label: 'Réessayer avec ce lien', value: 'lien', onClick: m => { const v = m.querySelector('#eq_lien').value.trim(); if (!/^https?:\/\//.test(v)) { UI.toast('Colle un lien commençant par https://', 'r'); return false; } Equipe._nouveauLien = v; return 'lien'; } }]);
     if (ok === 'lien') { D.meta.equipeLien = Equipe._nouveauLien; await _saveNow(); try { const r = await fetch(Equipe.direct(D.meta.equipeLien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } UI.toast('Toujours impossible de récupérer le fichier : vérifie le lien, ou télécharge-le et choisis-le', 'r'); return Equipe.telechargerMaj(); }
@@ -237,3 +246,5 @@ const Equipe = {
     throw new Error('clé de ' + u.prenom + ' ' + u.nom + ' différente : invitation renouvelée depuis un autre appareil ? Fusionne la sauvegarde de cet appareil, puis réessaie');
   }
 };
+
+App.routes['maj'] = b => Equipe.depuisLien(b);
