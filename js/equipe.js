@@ -169,6 +169,7 @@ const Equipe = {
       ${lien ? `<p class="small">Sinon : <a href="${esc(Equipe.direct(lien))}" target="_blank" rel="noopener">télécharge le fichier</a> puis « Choisir le fichier téléchargé ».</p>` : ''}`,
       [{ label: 'Annuler', value: false }, { label: 'Choisir le fichier téléchargé', value: 'fichier' }, { label: 'Réessayer avec ce lien', value: 'lien', onClick: m => { const v = m.querySelector('#eq_lien').value.trim(); if (!/^https?:\/\//.test(v)) { UI.toast('Colle un lien commençant par https://', 'r'); return false; } Equipe._nouveauLien = v; return 'lien'; } }]);
     if (ok === 'lien') { D.meta.equipeLien = Equipe._nouveauLien; await _saveNow(); try { const r = await fetch(Equipe.direct(D.meta.equipeLien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } UI.toast('Toujours impossible de récupérer le fichier : vérifie le lien, ou télécharge-le et choisis-le', 'r'); return Equipe.telechargerMaj(); }
+    if (!ok) return null;
     const f = await pickFile('.snetaa,.json'); return f ? readFile(f, 'text') : null;
   },
   async miseAJour() {
