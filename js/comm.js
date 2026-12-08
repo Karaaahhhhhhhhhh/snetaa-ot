@@ -282,12 +282,14 @@ Bonjour {prenom},
   renderEnvoi() {
     const st = Comm.st, ps = st.ps, mo = D.modeles.find(m => m.id === st.mo) || { objet: '', corps: '' };
     if (st.exclAcad === undefined) st.exclAcad = true;
-    const avecMail = ps.filter(p => Comm.adr(p) && !p.emailInvalide), nAcad = st.exclAcad ? ps.filter(p => !p.emailInvalide && !Mails.perso(p) && Mails.toutes(p).length).length : 0, avecTel = ps.filter(p => p.telPortable || isMobile(p.telFixe));
+    const nAcad = st.exclAcad ? ps.filter(p => !p.emailInvalide && !Mails.perso(p) && Mails.toutes(p).length).length : 0;
+    const R = Comm.repartir(), avecMail = R.mail, avecTel = R.sms;
     const cible = st.canal === 'sms' ? avecTel : avecMail;
     const ex = cible[0] || ps[0];
-    const html = `${UI.tabs('cmtab', [['mail', `Mail (${avecMail.length})`], ['sms', `SMS (${avecTel.length})`]], st.canal, '(k=>{Comm.st.canal=k;Comm.st.mo=(D.modeles.find(m=>m.canal===k)||{}).id;Comm.renderEnvoi()})')}
+    const html = `${UI.tabs('cmtab', [['mail', `✉ Mail (${avecMail.length})`], ['sms', `📱 SMS (${avecTel.length})`]], st.canal, '(k=>{Comm.st.canal=k;Comm.st.mo=(D.modeles.find(m=>m.canal===k)||{}).id;Comm.renderEnvoi()})')}
       <div class="frow"><div class="f"><label>Modèle</label><select onchange="Comm.st.mo=this.value;Comm.renderEnvoi()">${Object.entries(Comm.cats()).map(([c, l]) => { const ms = D.modeles.filter(m => m.canal === st.canal && (m.cat || 'general') === c); return ms.length ? `<optgroup label="${esc(l)}">${ms.map(m => `<option value="${m.id}" ${m.id === st.mo ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></div></div>
-      <p class="small">${plural(ps.length, 'personne')} sélectionnée(s), <b>${cible.length}</b> joignable(s) par ${st.canal === 'sms' ? 'SMS (portable connu)' : 'mail (adresse valide)'}.${ps.length - cible.length ? ` <span class="mut">${ps.length - cible.length} sans ${st.canal === 'sms' ? 'portable' : 'mail valide'}.</span>` : ''}</p>
+      ${Comm.panneauRep(R)}
+      <p class="small" id="env_cnt">${plural(ps.length, 'personne')} sélectionnée(s) : <b>${cible.length}</b> recevront ce ${st.canal === 'sms' ? 'SMS' : 'mail'} (répartition ci-dessus).</p>
       ${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').length ? `<details ${(st.pubs || []).length ? 'open' : ''}><summary><b>Ajouter des liens vers des publications</b> (${(st.pubs || []).length} choisie(s))</summary><div style="max-height:160px;overflow:auto;margin:.4rem 0">${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || ((a.date || '') < (b.date || '') ? 1 : -1)).map(x => `<label class="chk"><input type="checkbox" ${(st.pubs || []).includes(x.id) ? 'checked' : ''} onchange="Comm.st.pubs=Comm.st.pubs||[];this.checked?Comm.st.pubs.push('${x.id}'):Comm.st.pubs.splice(Comm.st.pubs.indexOf('${x.id}'),1);Comm.renderEnvoi()"> ${x.epingle ? '📌 ' : ''}${esc(x.titre)} <span class="small mut">${fmtDate(x.date)}</span></label>`).join('')}</div></details>` : ''}
       ${st.canal === 'mail' ? `<label class="chk" style="display:block;margin:.3rem 0"><input type="checkbox" ${st.exclAcad ? 'checked' : ''} onchange="Comm.st.exclAcad=this.checked;Comm.renderEnvoi()"> <b>N'utiliser que les adresses personnelles</b> (jamais d'adresse académique @ac-…fr : interdit pendant les élections)${nAcad ? ` — <span class="mut">${plural(nAcad, 'personne')} écartée(s) : adresse académique seulement</span>` : ''}</label>` : ''}
       <h3>Ce que recevra ${esc(ex ? P.full(ex) : '')}</h3><div id="env_vis" style="background:#eef0f5;padding:12px;border-radius:10px">${Comm.visuel(st.canal, st.canal === 'mail' ? Comm.remplir(mo.objet || '', ex) : '', Comm.corps(ex), ex ? (st.canal === 'sms' ? (ex.telPortable || ex.telFixe || '') : Comm.adr(ex)) : '')}</div>
@@ -302,6 +304,41 @@ Bonjour {prenom},
         <div><b>Copier numéros et texte</b><p class="small mut">Pour un envoi groupé depuis ton téléphone ou un service d'envoi de SMS.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>p.telPortable||p.telFixe).join(', '))">Copier les numéros</button> <button class="btn sm sec" onclick="Comm.csv()">CSV personnalisé</button></div></div>`}`;
     Comm.st.cible = cible;
     UI.modal('Envoyer un ' + (st.canal === 'sms' ? 'SMS' : 'mail') + ' type', html, [{ label: 'Fermer' }, { label: '✓ Noter l\'envoi dans les fiches', onClick: () => { Comm.noter(); } }], { wide: true, nofocus: true });
+  },
+  /* répartition SMS / mail des personnes joignables par les deux canaux (évite les doublons) */
+  repartir() {
+    const st = Comm.st; st.rep = st.rep || {}; if (!st.repDef) st.repDef = 'sms';
+    const m = p => !!(Comm.adr(p) && !p.emailInvalide), t = p => !!(mobileDe(p) || p.telPortable || isMobile(p.telFixe));
+    const R = { deux: [], mailSeul: [], smsSeul: [], aucun: [], mail: [], sms: [] };
+    st.ps.forEach(p => {
+      const a = m(p), b = t(p);
+      if (a && b) { R.deux.push(p); const c = st.rep[p.id] || st.repDef; if (c !== 'sms') R.mail.push(p); if (c !== 'mail') R.sms.push(p); }
+      else if (a) { R.mailSeul.push(p); R.mail.push(p); } else if (b) { R.smsSeul.push(p); R.sms.push(p); } else R.aucun.push(p);
+    });
+    return R;
+  },
+  choixRep(pid, v) { Comm.st.rep[pid] = v; Comm.majRep(); },
+  toutRep(v) { Comm.st.repDef = v; Comm.st.rep = {}; Comm.renderEnvoi(); },
+  majRep() {
+    const st = Comm.st, R = Comm.repartir(); st.cible = st.canal === 'sms' ? R.sms : R.mail;
+    const tb = $$('#cmtab button'); if (tb[0]) tb[0].textContent = `✉ Mail (${R.mail.length})`; if (tb[1]) tb[1].textContent = `📱 SMS (${R.sms.length})`;
+    const c = $('#rep_cnt'); if (c) c.innerHTML = Comm.repResume(R);
+    const e = $('#env_cnt b'); if (e) e.textContent = st.cible.length;
+    R.deux.forEach(p => { const v = st.rep[p.id] || st.repDef; $$(`[data-rep="${p.id}"] button`).forEach(b => b.classList.toggle('on', b.dataset.v === v)); });
+  },
+  repResume(R) {
+    const d = R.deux.filter(p => (Comm.st.rep[p.id] || Comm.st.repDef) === 'deux').length;
+    return `<b>${R.sms.length}</b> recevront un SMS · <b>${R.mail.length}</b> un mail${d ? ` · <span style="color:#C80030">${d} ${d > 1 ? 'recevront' : 'recevra'} les deux (doublon voulu)</span>` : ' · aucun doublon'}`;
+  },
+  panneauRep(R) {
+    const st = Comm.st, nm = l => l.map(p => esc(P.full(p))).join(', ');
+    const btn = (p, v, l) => `<button type="button" data-v="${v}" class="${(st.rep[p.id] || st.repDef) === v ? 'on' : ''}" onclick="Comm.choixRep('${p.id}','${v}')">${l}</button>`;
+    return `<details class="card" ${R.deux.length ? 'open' : ''} style="margin:.4rem 0;padding:.6rem .8rem;border-left:4px solid #601080"><summary style="cursor:pointer"><b>Qui reçoit quoi ?</b> <span class="small" id="rep_cnt">${Comm.repResume(R)}</span></summary>
+      <div class="small" style="margin:.4rem 0">📱 SMS seulement possible : <b>${R.smsSeul.length}</b> · ✉ mail seulement possible : <b>${R.mailSeul.length}</b> · joignables par les deux : <b>${R.deux.length}</b>${R.aucun.length ? ` · <span style="color:#C80030">ni portable ni mail perso : ${R.aucun.length}</span> <span class="mut">(${nm(R.aucun.slice(0, 12))}${R.aucun.length > 12 ? '…' : ''})</span>` : ''}</div>
+      ${R.deux.length ? `<div class="toolbar" style="margin:.3rem 0"><span class="small">Pour les ${R.deux.length} joignables par les deux, tout mettre en :</span>
+        <button class="btn sm ${st.repDef === 'sms' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('sms')">📱 SMS</button><button class="btn sm ${st.repDef === 'mail' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('mail')">✉ Mail</button><button class="btn sm ${st.repDef === 'deux' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('deux')">Les deux</button></div>
+      <div class="tablewrap" style="max-height:240px;overflow:auto"><table data-notx="1"><tbody>${R.deux.map(p => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(mobileDe(p) || p.telPortable || p.telFixe || '')} · ${esc(Comm.adr(p))}</div></td><td class="nowrap"><span class="seg" data-rep="${p.id}">${btn(p, 'sms', '📱 SMS')}${btn(p, 'mail', '✉ Mail')}${btn(p, 'deux', 'Les deux')}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
+      </details>`;
   },
   adr(p) { return Comm.st && Comm.st.exclAcad === false ? (p.email || Mails.toutes(p)[0] || '') : Mails.perso(p); },
   lien(p) {
