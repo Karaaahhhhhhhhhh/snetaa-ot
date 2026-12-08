@@ -167,7 +167,7 @@ const Interv = {
     const vis = l.filter(i => Interv.filtre === 'tout' || (Interv.filtre === 'ouv') === Interv.ouverte(i))
       .sort((a, b) => (Interv.ouverte(b) - Interv.ouverte(a)) || (Interv.derniere(a) < Interv.derniere(b) ? 1 : -1));
     const fb = (k, t) => `<button class="btn sm ${Interv.filtre === k ? '' : 'sec'}" onclick="Interv.filtre='${k}';Adh.fiche('${p.id}')">${t}</button>`;
-    return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center"><h3 style="margin:0;flex:1">Interventions</h3>${fb('ouv', 'En cours (' + nO + ')')}${fb('clo', 'Clôturées (' + (l.length - nO) + ')')}${fb('tout', 'Toutes (' + l.length + ')')}${mod ? `<button class="btn sm" onclick="Interv.nouvelle('${p.id}')">+ Nouvelle intervention</button>` : ''}</div>
+    return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center"><h3 style="margin:0;flex:1">Interventions</h3>${fb('ouv', 'En cours (' + nO + ')')}${fb('clo', 'Clôturées (' + (l.length - nO) + ')')}${fb('tout', 'Toutes (' + l.length + ')')}${mod ? `<button class="btn sm" onclick="Interv.nouvelle('${p.id}')">+ Nouvelle intervention</button><button class="btn sm sec" title="Importer un dossier de conseil préparé avec Claude" onclick="DossImp.ouvrir('${p.id}')">⇪ Importer un dossier</button>` : ''}</div>
       ${vis.map(i => Interv.carte(p, i)).join('') || '<p class="mut">Aucune intervention' + (l.length ? ' dans ce filtre' : '') + '.</p>'}</div>`;
   },
   carte(p, i) {
@@ -227,7 +227,7 @@ const Interv = {
   page() {
     const l = Interv.ouvertes().sort((a, b) => Interv.derniere(a.i) < Interv.derniere(b.i) ? -1 : 1);
     const jours = d => Math.floor((Date.now() - new Date(d + 'T12:00')) / 86400000);
-    $('#main').innerHTML = `<div class="pagehead"><div><h1>Interventions en cours</h1><div class="mut">Toutes les interventions non clôturées, de la plus ancienne dernière nouvelle à la plus récente.</div></div></div>
+    $('#main').innerHTML = `<div class="pagehead"><div><h1>Interventions en cours</h1><div class="mut">Toutes les interventions non clôturées, de la plus ancienne dernière nouvelle à la plus récente.</div></div>${can('adh.modifier') ? '<div><button class="btn" onclick="DossImp.ouvrir()" title="Fichier dossier_….txt préparé avec Claude : il est rangé tout seul sur la fiche du collègue">⇪ Importer un dossier de conseil</button></div>' : ''}</div>
       <div class="card"><div class="tablewrap"><table><thead><tr><th>Collègue</th><th>Objet</th><th>Type</th><th>Contact le</th><th>Dernière étape</th><th>Étapes</th><th>Suivi par</th></tr></thead><tbody>
       ${l.map(({ p, i }) => { const j = jours(Interv.derniere(i)); return `<tr class="click" onclick="Adh.tab='hist';Interv._ouvrir='${i.id}';App.go('fiche/${p.id}')"><td><b>${esc(P.full(p))}</b></td><td>${esc(i.objet || '')}</td><td class="small">${esc(i.type || '')}</td><td>${fmtDate(i.date)}</td><td>${fmtDate(Interv.derniere(i))} <span class="tag ${j > 14 ? 'ko' : j > 7 ? 'w' : ''}">il y a ${plural(j, 'jour')}</span></td><td>${Interv.etapes(i).length}</td><td class="small">${esc(userName(i.auteur))}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Aucune intervention en cours.</td></tr>'}
       </tbody></table></div></div>`;
