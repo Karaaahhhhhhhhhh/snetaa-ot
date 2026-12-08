@@ -163,8 +163,12 @@ const Equipe = {
       if (l == null) return null; if (/^https?:\/\//.test(l.trim())) { lien = D.meta.equipeLien = l.trim(); await _saveNow(); }
     }
     if (lien) { try { const r = await fetch(Equipe.direct(lien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } }
-    const ok = await UI.modal('Récupérer le fichier', `<p>Le fichier n'a pas pu être récupéré automatiquement.</p><ol><li>${lien ? `<a href="${esc(Equipe.direct(lien))}" target="_blank" rel="noopener">Clique ici pour le télécharger</a>` : 'Demande le lien du fichier de mise à jour au secrétaire académique'}</li><li>Puis choisis le fichier téléchargé (mise-a-jour-equipe.snetaa).</li></ol>`, [{ label: 'Annuler', value: false }, { label: 'Choisir le fichier', value: true }]);
-    if (!ok) return null;
+    const ok = await UI.modal('Récupérer le fichier', `<p>${lien ? 'Le fichier n\'a pas pu être récupéré automatiquement avec le lien enregistré.' : '<b>Le lien de mise à jour n\'est pas encore enregistré sur cet appareil.</b>'}</p>
+      <div class="f"><label>Lien de mise à jour (épinglé dans le groupe WhatsApp, commence par https://www.dropbox.com/…)</label><input id="eq_lien" type="url" value="${esc(lien || '')}" placeholder="Colle le lien ici"></div>
+      <p class="small mut">Pas de lien ? Demande-le au secrétaire académique (Sauvegarde → carte Équipe → « 📋 Copier le lien »).</p>
+      ${lien ? `<p class="small">Sinon : <a href="${esc(Equipe.direct(lien))}" target="_blank" rel="noopener">télécharge le fichier</a> puis « Choisir le fichier téléchargé ».</p>` : ''}`,
+      [{ label: 'Annuler', value: false }, { label: 'Choisir le fichier téléchargé', value: 'fichier' }, { label: 'Réessayer avec ce lien', value: 'lien', onClick: m => { const v = m.querySelector('#eq_lien').value.trim(); if (!/^https?:\/\//.test(v)) { UI.toast('Colle un lien commençant par https://', 'r'); return false; } Equipe._nouveauLien = v; return 'lien'; } }]);
+    if (ok === 'lien') { D.meta.equipeLien = Equipe._nouveauLien; await _saveNow(); try { const r = await fetch(Equipe.direct(D.meta.equipeLien)); if (r.ok) { const t = await r.text(); if (/snetaaEnc/.test(t)) return t; } } catch (e) { } UI.toast('Toujours impossible de récupérer le fichier : vérifie le lien, ou télécharge-le et choisis-le', 'r'); return Equipe.telechargerMaj(); }
     const f = await pickFile('.snetaa,.json'); return f ? readFile(f, 'text') : null;
   },
   async miseAJour() {
