@@ -173,7 +173,7 @@ const Sauv = {
     const pass = await Sauv.motDePasse(true, 'Sauvegarde Dropbox — mot de passe obligatoire'); if (!pass) return;
     try {
       UI.toast('Envoi vers Dropbox…');
-      const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': JSON.stringify({ path: '/' + Sauv.nomFichier(), mode: 'add', autorename: true }) }, body: await Sauv.contenu(pass) });
+      const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg({ path: '/' + Sauv.nomFichier(), mode: 'add', autorename: true }) }, body: await Sauv.contenu(pass) });
       if (!r.ok) throw new Error('réponse ' + r.status);
       const meta = await r.json(); await Sauv.marquerSync(meta.name, meta.server_modified);
       UI.toast('Sauvegarde chiffrée envoyée sur Dropbox', 'g'); Sauv.fin('Dropbox', true);
@@ -189,7 +189,7 @@ const Sauv = {
   },
   async _restaurerDbx(path, meta) {
     try {
-      const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': JSON.stringify({ path }) } });
+      const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': dbxArg({ path }) } });
       let m = meta; try { m = m || JSON.parse(r.headers.get('Dropbox-API-Result') || 'null'); } catch (e) { }
       const txt = await r.text(); if (await Params.restaurerTexte(txt) && m) await Sauv.marquerSync(m.name, m.server_modified);
     } catch (e) { UI.toast('Restauration impossible : ' + e.message, 'r'); }

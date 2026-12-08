@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-08 n°104';
+const APP_VERSION = '2026-12-08 n°105';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,6 +31,8 @@ function lienSur(u) { const s = String(u == null ? '' : u).trim(); return /^(htt
 function fichierSur(u) { const s = String(u == null ? '' : u).trim(); return /^(data:(application\/pdf|image\/(png|jpe?g|gif|webp))[;,]|blob:)/i.test(s) ? s : '#'; }
 /* JSON.parse sûr pour tout fichier reçu */
 function jsonSur(txt) { return JSON.parse(txt, (k, v) => (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : Ids.corrige(k, v)); }
+/* en-tête HTTP Dropbox-API-Arg : ASCII obligatoire (é, è… échappés en \\uXXXX), sinon « 409 » sur les noms accentués */
+function dbxArg(o) { return JSON.stringify(o).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); }
 function pad2(n) { return String(n).padStart(2, '0'); }
 function todayISO() { const d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 function nowISO() { return new Date().toISOString(); }

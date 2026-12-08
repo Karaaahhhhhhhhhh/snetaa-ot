@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°103** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°105** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°104-105** : n°104 : Equipe.essayer(lien) donne la cause (HTTP, fichier vide, bloqué), lien de téléchargement www.dropbox.com ?dl=1, bouton secrétaire « ⬇ Fichier à envoyer » (Equipe.fichierPourEnvoi). n°105 : retour de Valérie « lecture refusée (409) » = nom de fichier accentué (le dépôt Dropbox préfixe « Valérie - ») dans l'en-tête Dropbox-API-Arg, qui doit être en ASCII → core `dbxArg(o)` (échappe en \uXXXX) utilisé partout (equipe.js, sauvegarde.js) ; lecture des retours par f.id.
 
 - **n°102-103** : membre « Le fichier n'a pas pu être récupéré » (lien Dropbox absent de son appareil). Fenêtre de récupération : champ pour coller le lien + « Réessayer avec ce lien » / « Choisir le fichier téléchargé ». Lien « 1 clic » : Equipe.lienMaj() = adresse de l'appli + `#/maj/<lien Dropbox en base64url>` ; route `maj` → Equipe.depuisLien (enregistre D.meta.equipeLien si domaine dropbox, nettoie l'adresse, lance Equipe.miseAJour si membre invité). Bouton « 📋 Copier le lien « 1 clic » » dans la carte Équipe ; le message « Afficher / partager » du mot de passe contient ce lien + le mot de passe.
 

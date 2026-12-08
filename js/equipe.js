@@ -32,11 +32,11 @@ const Equipe = {
       return j;
     },
     async deposer(path, txt) {
-      const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': JSON.stringify({ path, mode: 'overwrite', mute: true }) }, body: new Blob([txt]) });
+      const r = await fetch('https://content.dropboxapi.com/2/files/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': dbxArg({ path, mode: 'overwrite', mute: true }) }, body: new Blob([txt]) });
       if (!r.ok) throw new Error('envoi refusé (' + r.status + ')');
     },
     async lire(path) {
-      const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': JSON.stringify({ path }) } });
+      const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': dbxArg({ path }) } });
       if (!r.ok) throw new Error('lecture refusée (' + r.status + ')'); return r.text();
     },
     async lister(path) {
@@ -100,7 +100,7 @@ const Equipe = {
   },
   /* côté secrétaire : récupérer le fichier publié pour l'envoyer par WhatsApp ou mail */
   async fichierPourEnvoi() {
-    try { const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': JSON.stringify({ path: Equipe.FICHIER }) } });
+    try { const r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST', headers: { Authorization: 'Bearer ' + await Sauv.jeton(), 'Dropbox-API-Arg': dbxArg({ path: Equipe.FICHIER }) } });
       if (!r.ok) throw new Error('Dropbox ' + r.status); const t = await r.text(); if (!/snetaaEnc/.test(t)) throw new Error('mise à jour pas encore publiée');
       download('mise-a-jour-equipe.snetaa', t, 'application/octet-stream'); UI.toast('Fichier enregistré dans Téléchargements : envoie-le par WhatsApp ou mail avec le mot de passe d\'équipe', 'g');
     } catch (e) { UI.toast('Impossible : ' + e.message, 'r'); }
@@ -150,7 +150,7 @@ const Equipe = {
       const res = [];
       for (const f of l) {
         try {
-          const o = jsonSur(await Equipe.canal.lire(f.path_display));
+          const o = jsonSur(await Equipe.canal.lire(f.id || f.path_display));
           const { u, r } = o && o.snetaaEnc ? await Equipe.ouvrirRetourMdp(o, f.name) : await Equipe.ouvrirRetour(o);
           if (!r || r.type !== 'retour-militant') throw new Error('contenu inattendu');
           const st = Votants.appliquerRetour(r, u);
