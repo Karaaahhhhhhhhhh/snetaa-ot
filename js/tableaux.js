@@ -129,9 +129,50 @@ const TX = {
     const actif = st.tri.length || fl.length || st.caches.length || st.ajouts.length;
     if (t._txbar) t._txbar.innerHTML = `<span class="small mut">${n < rows.length ? `<b>${n}</b> ligne(s) affichée(s) sur ${rows.length}` : plural(rows.length, 'ligne')} · clic sur un titre de colonne : trier, filtrer, masquer</span>
       ${st.tri.length ? `<span class="small">Tri : ${st.tri.map(([l, s], i) => `${i + 1}. ${esc(l)} ${s > 0 ? '▲' : '▼'}`).join(' puis ')}</span>` : ''}
-      <button class="btn sm sec" data-a="cols">⚙ Colonnes</button>${actif ? '<button class="btn sm ghost" data-a="raz">Réinitialiser le tableau</button>' : ''}`;
-    if (t._txbar) { t._txbar.querySelector('[data-a=cols]').onclick = () => TX.colonnes(t); const z = t._txbar.querySelector('[data-a=raz]'); if (z) z.onclick = () => { TX.set(k, { tri: [], filtres: {}, caches: [], ajouts: [] }); App.route(); }; }
+      <button class="btn sm sec" data-a="cols">⚙ Colonnes</button><button class="btn sm sec" data-a="xls" title="Exactement ce qui est affiché : lignes filtrées, ordre de tri, colonnes choisies">⬇ Excel</button><button class="btn sm sec" data-a="pdf" title="Exactement ce qui est affiché">📄 PDF</button>${actif ? '<button class="btn sm ghost" data-a="raz">Réinitialiser le tableau</button>' : ''}`;
+    if (t._txbar) { t._txbar.querySelector('[data-a=xls]').onclick = () => TX.exporter(t, 'xlsx'); t._txbar.querySelector('[data-a=pdf]').onclick = () => TX.exporter(t, 'pdf'); t._txbar.querySelector('[data-a=cols]').onclick = () => TX.colonnes(t); const z = t._txbar.querySelector('[data-a=raz]'); if (z) z.onclick = () => { TX.set(k, { tri: [], filtres: {}, caches: [], ajouts: [] }); App.route(); }; }
     t.dataset.txactif = fl.length ? '1' : '';
+  },
+  /* ---------- export de la vue affichée (Excel ou PDF) ---------- */
+  texte(td) {
+    if (!td) return ''; if (td.dataset.x != null) return td.dataset.x; const s = td.querySelector('select'); if (s && s.selectedIndex >= 0) return s.options[s.selectedIndex].text.trim();
+    const c = td.cloneNode(true); c.querySelectorAll('button, input, select, .noprint').forEach(x => x.remove());
+    c.querySelectorAll('a[href^="tel:"], a[href^="mailto:"]').forEach(a => { const v = decodeURIComponent(a.getAttribute('href').replace(/^(tel|mailto):/, '').split('?')[0]); a.textContent = ' ' + (a.getAttribute('href').startsWith('tel:') ? v.replace(/^\+33/, '0') : v) + ' '; });
+    c.querySelectorAll('[title]').forEach(x => { if (!(x.textContent || '').replace(/[\s\W]/g, '') && x.title) x.textContent = ' ' + x.title + ' '; });
+    c.querySelectorAll('br, div, li').forEach(x => x.insertAdjacentText('beforebegin', ' · '));
+    return (c.textContent || '').replace(/\s+/g, ' ').replace(/^( · )+|( · )+$/g, '').replace(/( · ){2,}/g, ' · ').trim();
+  },
+  contexte() {
+    const l = [];
+    $$('#main .toolbar select, #main .card select').forEach(s => { if (s.closest('table') || s.closest('.modal')) return; if (s.selectedIndex > 0) l.push(s.options[s.selectedIndex].text.trim()); });
+    $$('#main input[type=search], #main .toolbar input:not([type])').forEach(i => { if (!i.closest('table') && i.value.trim()) l.push('recherche « ' + i.value.trim() + ' »'); });
+    return l;
+  },
+  async exporter(t, fmt) {
+    const hs = [...t.tHead.rows[t.tHead.rows.length - 1].cells], cols = hs.map((th, i) => [th, i]).filter(([th]) => th.style.display !== 'none' && (th.dataset.lib || '').trim());
+    let rows = [...t.tBodies[0].rows].filter(r => r.style.display !== 'none');
+    const coches = rows.filter(r => { const c = r.querySelector('input.rowsel'); return c && c.checked; });
+    if (coches.length && coches.length < rows.length) { const ch = await UI.modal('Quelles lignes ?', `<p>${plural(coches.length, 'ligne cochée', 'lignes cochées')} sur ${rows.length} affichées.</p>`, [{ label: 'Toutes les lignes affichées', value: 'tout' }, { label: 'Seulement les cochées', value: 'coches' }]); if (ch == null) return; if (ch === 'coches') rows = coches; }
+    const head = cols.map(([th]) => th.dataset.lib.trim()), body = rows.map(r => cols.map(([, i]) => TX.texte(r.cells[i])));
+    const h1 = (($('#main h1') || {}).textContent || 'Liste').trim(), k = TX.cle(t), st = TX.get(k);
+    const ctx = [...TX.contexte(), ...Object.entries(st.filtres || {}).filter(([, v]) => v && v.length).map(([c]) => 'filtre sur « ' + c + ' »'), ...(st.tri || []).map(([c, s]) => 'tri ' + c + (s > 0 ? ' ▲' : ' ▼'))];
+    const nom = (h1 + '_' + todayISO()).replace(/[^\wÀ-ÿ-]+/g, '_');
+    log('Export de liste', h1 + ' : ' + rows.length + ' lignes (' + fmt + ')');
+    if (fmt === 'xlsx') {
+      const ws = XLSX.utils.aoa_to_sheet([[h1 + ' — édité le ' + fmtDate(todayISO()) + ' — ' + plural(rows.length, 'ligne')], [ctx.length ? 'Critères : ' + ctx.join(' · ') : 'Critères : aucun (liste complète)'], [], head, ...body]);
+      ws['!cols'] = head.map((h, j) => ({ wch: Math.min(50, Math.max(8, h.length + 2, ...body.slice(0, 300).map(r => String(r[j]).length))) }));
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 3, c: 0 }, e: { r: 3 + body.length, c: head.length - 1 } }) };
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Liste'); XLSX.writeFile(wb, nom + '.xlsx'); return;
+    }
+    const pdfTxt = v => String(v).replace(/✔|✓/g, 'oui').replace(/✗|✕/g, 'non').replace(/[▲]/g, '(croissant)').replace(/[▼]/g, '(décroissant)').replace(/[^\x20-\xFF€’–—…]/g, '').replace(/\s+/g, ' ').trim();
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ orientation: head.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }); const W = doc.internal.pageSize.getWidth();
+    doc.setFillColor(96, 16, 128); doc.rect(0, 0, W, 16, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(pdfTxt('SNETAA-FO ' + (D.meta.syndicat.academie || 'Orléans-Tours') + ' — ' + h1), 10, 10.5);
+    doc.setTextColor(40); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+    doc.text(pdfTxt('Édité le ' + fmtDate(todayISO()) + ' · ' + plural(rows.length, 'ligne') + ' · document interne, données personnelles : ne pas diffuser hors de l\'équipe'), 10, 21);
+    const cl = doc.splitTextToSize(pdfTxt('Critères : ' + (ctx.length ? ctx.join(' · ') : 'aucun (liste complète)')), W - 20); doc.text(cl, 10, 25.5);
+    doc.autoTable({ startY: 27 + cl.length * 3.6, head: [head.map(pdfTxt)], body: body.map(r => r.map(pdfTxt)), margin: { left: 8, right: 8 }, styles: { fontSize: head.length > 9 ? 6.5 : 7.5, cellPadding: 1.2, overflow: 'linebreak' }, headStyles: { fillColor: [96, 16, 128], textColor: 255 }, alternateRowStyles: { fillColor: [246, 242, 250] },
+      didDrawPage: () => { doc.setFontSize(7); doc.setTextColor(120); doc.text('Page ' + doc.internal.getNumberOfPages(), W - 20, doc.internal.pageSize.getHeight() - 5); } });
+    doc.save(nom + '.pdf');
   },
   maj(t, fn) { const k = TX.cle(t), st = TX.get(k); fn(st); TX.set(k, st); TX.appliquer(t); },
   /* ---------- menu d'une colonne ---------- */

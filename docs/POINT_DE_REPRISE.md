@@ -1,6 +1,8 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 08/12/2026 : **version n°105** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 08/12/2026 : **version n°106** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+
+- **n°106** : export de la vue affichée — `TX.exporter(table, 'xlsx'|'pdf')` (tableaux.js) : colonnes visibles (libellé TX), lignes non filtrées dans l'ordre du tri, choix « toutes / seulement les cochées », titre = h1, critères = menus déroulants et recherches de la page + filtres et tris TX ; cellule → TX.texte (td.dataset.x prioritaire, liens tel:/mailto: → numéro/adresse, boutons et champs retirés). Excel : titre, critères, en-têtes avec filtre auto. PDF : jsPDF autoTable A4 (paysage si > 5 colonnes), bandeau violet, mention « document interne », pages numérotées. Boutons ⬇ Excel / 📄 PDF dans la barre de TOUS les tableaux TX + boutons « … de la liste affichée » dans le cahier de votants et le fichier adhérents (colonne Contact exportée avec mail + téléphones).
 
 - **n°104-105** : n°104 : Equipe.essayer(lien) donne la cause (HTTP, fichier vide, bloqué), lien de téléchargement www.dropbox.com ?dl=1, bouton secrétaire « ⬇ Fichier à envoyer » (Equipe.fichierPourEnvoi). n°105 : retour de Valérie « lecture refusée (409) » = nom de fichier accentué (le dépôt Dropbox préfixe « Valérie - ») dans l'en-tête Dropbox-API-Arg, qui doit être en ASCII → core `dbxArg(o)` (échappe en \uXXXX) utilisé partout (equipe.js, sauvegarde.js) ; lecture des retours par f.id.
 

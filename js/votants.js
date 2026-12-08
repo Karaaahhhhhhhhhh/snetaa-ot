@@ -80,6 +80,7 @@ const Votants = {
         <select onchange="Votants.setF('vote',this.value)">${UI.opts([['oui', 'A voté à tout'], ['partiel', 'A voté en partie (scrutin manquant)'], ['non', 'N\'a pas (encore) tout voté'], ['rien', 'N\'a voté à aucun scrutin']], f.vote, 'Vote : tous')}</select>
         ${AnneesAdh.bouton('votants')}
         <button class="btn sm sec" onclick="Rapport.ouvrir()">📄 État des lieux (PDF)</button>
+        <button class="btn sm" onclick="TX.exporter(document.querySelector('#votlist table'),'xlsx')" title="La liste telle qu'elle est affichée : filtres, tri, colonnes">⬇ Excel de la liste affichée</button><button class="btn sm" onclick="TX.exporter(document.querySelector('#votlist table'),'pdf')">📄 PDF de la liste affichée</button>
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.modifier') ? `<button class="btn sm sec" onclick="Votants.bulkIntention()">Intention de vote</button>` : ''}

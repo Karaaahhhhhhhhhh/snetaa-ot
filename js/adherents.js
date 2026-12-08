@@ -140,6 +140,7 @@ const Adh = {
       <div class="toolbar" id="adhchips" style="gap:.4rem;flex-wrap:wrap">${Adh.chipsFonction()}
       </div>
       <div class="toolbar"><span id="selinfo" class="small mut"></span>
+        <button class="btn sm" onclick="TX.exporter(document.querySelector('#adhlist table'),'xlsx')" title="La liste telle qu'elle est affichée : filtres, tri, colonnes">⬇ Excel de la liste affichée</button><button class="btn sm" onclick="TX.exporter(document.querySelector('#adhlist table'),'pdf')">📄 PDF de la liste affichée</button>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Adh.selIds())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.repartir') ? `<button class="btn sm sec" onclick="Adh.bulkMilitant()">⚑ Attribuer un militant</button>` : ''}
         ${can('adh.modifier') ? `<button class="btn sm sec" onclick="Adh.bulkCategorie()">Changer de catégorie</button><button class="btn sm sec" onclick="Adh.bulkStatut()">Statut / classe / échelon</button>` : ''}
@@ -162,7 +163,7 @@ const Adh = {
         <td>${Mandats.tags(p)} ${Adh.badgeAcces(p)}</td>
         <td>${esc(STATUT(p.statut)[1] ? STATUT(p.statut)[0] : '')}${p.discipline ? ' · <span title="' + esc(discLabel(p.discipline)) + '">' + esc(p.discipline) + '</span>' : ''}</td>
         <td>${esc(P.etab(p)) || (p.statut === 'RETR' ? '<span class="mut">retraité·e</span>' : '')}</td><td>${esc(P.dep(p))}</td><td>${P.cotisTag(p)}${p.situationNat ? ' <span class="tag ko">' + esc(p.situationNat.toLowerCase()) + '</span>' : ''}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td>
-        <td class="hide-m small">${p.email ? (p.emailInvalide ? '<span class="tag ko">mail ✗</span>' : '✉') : ''} ${mobileDe(p) ? '📱' : p.telFixe || (p.telsAutres || []).length ? '☎ <span class="tag w" title="Pas de portable">📵</span>' : ''}</td>
+        <td class="hide-m small" data-x="${esc([p.email || '', telsDe(p).map(t => t.n).join(' / ')].filter(Boolean).join(' · '))}">${p.email ? (p.emailInvalide ? '<span class="tag ko">mail ✗</span>' : '✉') : ''} ${mobileDe(p) ? '📱' : p.telFixe || (p.telsAutres || []).length ? '☎ <span class="tag w" title="Pas de portable">📵</span>' : ''}</td>
         <td class="hide-m small">${esc(userName(p.militant))}</td></tr>`).join('')}
       </tbody></table></div>${l.length > lim ? `<p><button class="btn sec" onclick="Adh.setF('lim',${lim + 500})">Afficher plus (${l.length - lim} restantes)</button></p>` : ''}`;
     UI.selInfo();
