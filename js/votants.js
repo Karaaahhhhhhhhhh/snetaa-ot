@@ -5,7 +5,7 @@
 'use strict';
 const Votants = {
   /* Les retraités ne votent pas aux élections professionnelles : ils sont exclus du cahier de votants */
-  ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe'; },
+  ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe); }, // horsListe : retiré(e) du cahier (absent(e) de la liste électorale), voir Controle
   vis() { return P.visibles().filter(Votants.ep); },
   f: { q: '', cat: '', int: '', mil: '', etab: '', dep: '', contact: '', vote: '', lim: 100000 },
   lastContact(p) { const c = p.vote.contacts; return c.length ? c.reduce((a, b) => (a.date || '') > (b.date || '') ? a : b) : null; },
@@ -45,13 +45,14 @@ const Votants = {
   page() {
     const f = Votants.f;
     const paquet = D.meta.paquet;
-    $('#main').innerHTML = `<div class="pagehead"><div><h1>Cahier de votants</h1><div class="mut small">Élections professionnelles du ${fmtDate(D.meta.elections.debut)} au ${fmtDate(D.meta.elections.fin)}</div></div>
+    $('#main').innerHTML = `<div class="pagehead"><div><h1>Cahier de votants</h1><div class="mut small">Élections professionnelles du ${fmtDate(D.meta.elections.debut)} au ${fmtDate(D.meta.elections.fin)}</div>${(() => { const n = typeof Controle !== 'undefined' && LE._idx && LE._idx.length ? Controle.absents().length : 0; return n ? `<div class="small" style="margin-top:.3rem"><a href="#/controle-liste" style="color:var(--bord);font-weight:600">⚠ ${n} personne${n > 1 ? 's' : ''} du cahier absente${n > 1 ? 's' : ''} de la liste électorale : vérifier</a></div>` : ''; })()}</div>
       <div class="actions">${can('vot.modifier') ? `<button class="btn" onclick="Votants.saisieRapide()">+ Saisie rapide d'un sympathisant</button>` : ''}
       <button class="btn sec" onclick="Votants.imprimer()">🖨 Imprimer le cahier</button>
       ${can('adh.exporter') ? `<button class="btn sec" onclick="Votants.exporter()">Exporter</button>` : ''}
       ${paquet ? `<button class="btn red" onclick="${D.meta.invitation && D.meta.invitation.cle ? 'Equipe.envoyerRetour()' : 'Votants.exporterRetour()'}">⇧ Renvoyer mon retour au responsable</button>` : ''}</div></div>
       ${paquet ? `<div class="alert">Paquet reçu le ${fmtDate(paquet.date)} de ${esc(paquet.de || 'la section')}. Quand tu as fait tes appels, clique sur « Renvoyer mon retour » et transmets le fichier obtenu.</div>` : ''}
       <p class="small mut noprint">Les adhérents retraités (${P.visibles().filter(p => p.statut === 'RETR').length}) ne votent pas aux élections professionnelles : ils n'apparaissent pas dans le cahier.</p>
+      <div id="votpart"></div>
       ${Votants.docsFO()}
       <div class="card noprint"><div class="toolbar">
         <input type="search" placeholder="Rechercher…" value="${esc(f.q)}" oninput="Votants.f.q=this.value;Votants.renderDeb()" style="flex:1;min-width:200px">
@@ -68,14 +69,42 @@ const Votants = {
       </div><div class="toolbar"><span id="selinfo" class="small mut"></span>
         ${can('com.envoyer') ? `<button class="btn sm sec" onclick="Comm.envoyerSelection(Votants.ids())">✉ Mail / SMS type</button> <button class="btn sm sec" onclick="Dest.ouvrir()">👥 Choisir par catégories</button>` : ''}
         ${can('vot.modifier') ? `<button class="btn sm sec" onclick="Votants.bulkIntention()">Intention de vote</button>` : ''}
+        ${can('vot.modifier') ? `<button class="btn sm sec" style="color:var(--bord)" onclick="Votants.bulkRetirer()" title="Retirer les personnes cochées du cahier (ne votent pas dans l'académie, retraitées, parties…) : elles ne comptent plus dans le taux et ne sont plus relancées">🚫 Retirer du cahier</button>` : ''}
         ${can('vot.repartir') ? `<button class="btn sm sec" onclick="UI.sel.size||Votants.ids().forEach(id=>UI.sel.add(id));Adh.bulkMilitant()">⚑ Attribuer un militant</button>` : ''}
       </div></div><div id="votlist"></div>`;
     Votants.renderList();
+    if (typeof LE !== 'undefined' && !LE._idx) LE.charger().then(() => { if ($('#votpart')) Votants.renderPart(Votants.filtered()); }).catch(() => { });
   },
   ids() { return UI.sel.size ? Array.from(UI.sel) : TX.garder('votants', Votants.filtered().map(p => p.id)); },
   renderDeb: debounce(() => Votants.renderList(), 200),
+  /* taux de participation du cahier (toutes les personnes du cahier, hors retirées) et de la sélection filtrée */
+  taux(l) { let t = 0, pa = 0, r = 0; l.forEach(p => { if (p.vote.aVote) t++; else if (Scrutins.etat(p).aucun) r++; else pa++; }); return { n: l.length, t, pa, r }; },
+  renderPart(l) {
+    const box = $('#votpart'); if (!box) return;
+    const all = Votants.vis(), T = Votants.taux(all), F = Votants.taux(l), pc = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0, fr = v => String(v).replace('.', ',') + ' %';
+    const filtre = l.length !== all.length;
+    const ret = P.visibles().filter(p => p.vote && p.vote.horsListe).length;
+    const abs = typeof Controle !== 'undefined' && LE._idx && LE._idx.length ? Controle.absents().length : 0;
+    const barre = X => `<div style="display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eee;margin:.35rem 0"><span title="Ont voté à tout" style="width:${pc(X.t, X.n)}%;background:#1a7f37"></span><span title="Ont voté en partie" style="width:${pc(X.pa, X.n)}%;background:#E86800"></span><span title="N'ont voté à rien" style="width:${pc(X.r, X.n)}%;background:#C80030"></span></div>`;
+    const b = (k, n, lib, c) => `<button class="btn sm ${Votants.f.vote === k ? '' : 'sec'}" style="border-left:5px solid ${c}" onclick="Votants.f.vote=Votants.f.vote==='${k}'?'':'${k}';Votants.page()">${n} ${lib}</button>`;
+    box.innerHTML = `<div class="card" style="border-top:4px solid #601080"><div style="display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center">
+      <div><div class="small mut">Participation de notre cahier</div><div style="font-size:2.2rem;font-weight:800;color:#601080;line-height:1.1">${fr(pc(T.t + T.pa, T.n))}</div><div class="small">ont voté au moins une fois · <b>${fr(pc(T.t, T.n))}</b> à tous leurs scrutins</div></div>
+      <div style="flex:1;min-width:260px">${barre(T)}<div class="small"><span style="color:#1a7f37">■</span> ${T.t} ont tout voté · <span style="color:#E86800">■</span> ${T.pa} en partie · <span style="color:#C80030">■</span> ${T.r} rien voté · sur <b>${T.n}</b> personnes du cahier</div>
+      ${filtre ? `<div class="small mut" style="margin-top:.3rem">Sélection affichée : ${F.n} personnes · ${fr(pc(F.t + F.pa, F.n))} ont voté au moins une fois · ${fr(pc(F.t, F.n))} à tout</div>` : ''}</div></div>
+      <div class="toolbar" style="margin-top:.6rem"><span class="small"><b>À mobiliser :</b></span>${b('rien', T.r, 'n\'ont voté à rien', '#C80030')}${b('partiel', T.pa, 'ont un scrutin manquant', '#E86800')}${b('oui', T.t, 'ont tout voté', '#1a7f37')}
+      ${abs ? `<a class="btn sm sec" href="#/controle-liste" style="color:var(--bord)">⚠ ${abs} absent${abs > 1 ? 's' : ''} de la liste électorale</a>` : ''}${ret ? `<a class="btn sm ghost" href="#/controle-liste">${ret} retiré${ret > 1 ? 's' : ''} du cahier</a>` : ''}</div>
+      <p class="small mut" style="margin:.3rem 0 0">Le taux ne compte que les personnes du cahier : coche celles qui ne votent pas dans l'académie (parties, retraitées, absentes de la liste…) puis « 🚫 Retirer du cahier » ; le taux se recalcule aussitôt.</p></div>`;
+  },
+  bulkRetirer() {
+    const ids = UI.sel.size ? Array.from(UI.sel) : []; if (!ids.length) return UI.toast('Coche d\'abord les personnes à retirer', 'r');
+    UI.modal('Retirer du cahier de votants', `<p>${plural(ids.length, 'personne cochée', 'personnes cochées')} : ${ids.slice(0, 8).map(id => esc(P.full(P.get(id)))).join(', ')}${ids.length > 8 ? '…' : ''}</p>
+      <div class="f"><label>Motif</label><input id="rc_m" list="rc_ml" value="" placeholder="Ex. : absent(e) de la liste électorale"><datalist id="rc_ml">${Controle.MOTIFS.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
+      <p class="small mut">Les fiches sont conservées ; elles quittent le cahier, le taux et les relances. On peut les remettre depuis « Contrôle cahier ↔ liste ».</p>`,
+      [{ label: 'Annuler' }, { label: 'Retirer', onClick: m => { const v = m.querySelector('#rc_m').value.trim(); if (!v) { UI.toast('Indique un motif', 'r'); return false; } Controle.retirer(ids, v); } }]);
+  },
   renderList() {
     const l = Votants.filtered(), lim = Votants.f.lim;
+    Votants.renderPart(l);
     const nContact = l.filter(p => p.vote.contacts.length).length, nVote = l.filter(p => p.vote.aVote).length, nSur = l.filter(p => ['sur', 'probable'].includes(p.vote.intention)).length;
     const ed = can('vot.modifier');
     $('#votlist').innerHTML = `<p class="small"><b>${plural(l.length, 'personne')}</b> · ${nContact} contactée(s) · ${nSur} vote FO sûr ou probable · <b>${nVote} ont voté</b></p>

@@ -76,7 +76,7 @@ const LE = {
     await LE.charger();
     const d = LE.d, L = LE._idx, non = LE.aNon(), f = LE.f;
     const tete = `<div class="pagehead"><div><h1>Électeurs et émargement</h1><div class="mut">${L.length ? `${L.length} électeurs · ${d.r.length} inscriptions aux scrutins · mise à jour le ${fmtDT(d.maj)}` : 'Aucune liste importée.'}</div></div>
-      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length && can('vot.modifier') ? '<button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
+      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length ? '<a class="btn sec" href="#/controle-liste">🔎 Contrôle cahier ↔ liste</a>' : ''}${L.length && can('vot.modifier') ? '<button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
       <div class="alert small">Importe ici les fichiers <b>emargement_….csv</b> produits par le favori « 📥 Récupérer la liste » (voir <a href="#/emargement">Qui a voté ?</a>) : <b>une fois la liste « Non émargé »</b> (totalité des électeurs), puis <b>chaque jour la liste « Émargé »</b>. Un vote déjà connu n'est jamais retiré. Ces données nominatives de toute l'académie restent <b>sur cet appareil uniquement</b> (ni sauvegarde, ni mise à jour d'équipe) ; efface-les après les élections.</div>
       ${!non && L.length ? '<div class="alert w small">Seuls les émargés sont connus : les taux ne seront complets qu\'après l\'import de la liste <b>« Non émargé »</b>.</div>' : ''}`;
     if (!L.length) { $('#main').innerHTML = tete; return; }
@@ -135,3 +135,80 @@ const LE = {
   }
 };
 App.routes['liste-electorale'] = () => LE.page();
+
+/* =========================================================
+   Contrôle cahier de votants ↔ liste électorale (n°95)
+   Toute personne du cahier absente de la liste électorale importée
+   est signalée ; on peut la retirer du cahier avec un motif
+   (p.vote.horsListe = { motif, date, par }) pour ne plus la relancer.
+   ========================================================= */
+const Controle = {
+  MOTIFS: ['Absent(e) de la liste électorale', 'Retraité(e)', 'Muté(e) hors académie', 'A quitté l\'Éducation nationale', 'Disponibilité / congé parental', 'Enseignement privé', 'Décédé(e)', 'Doublon d\'une autre fiche', 'Ne vote pas (autre raison)'],
+  sel: new Set(), _ch: false,
+  mots(s) { return norm(s).split(' ').filter(Boolean); },
+  pre1(s) { return Controle.mots(s)[0] || ''; },
+  /* index de la liste électorale par premier prénom */
+  idx() {
+    if (Controle._i && Controle._iFor === LE._idx) return Controle._i;
+    const m = new Map(); (LE._idx || []).forEach(x => { const k = Controle.pre1(x.prenom); (m.get(k) || m.set(k, []).get(k)).push(x); });
+    Controle._i = m; Controle._iFor = LE._idx; return m;
+  },
+  noms(p) { return [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean).map(n => Controle.mots(n)).filter(a => a.length); },
+  /* correspondance large (pour ne jamais signaler à tort) : même 1er prénom, et nom identique ou inclus (nom composé, nom d'usage + naissance) */
+  trouve(p) {
+    const cands = Controle.idx().get(Controle.pre1(p.prenom)) || []; if (!cands.length) return null;
+    const ns = Controle.noms(p);
+    return cands.find(x => { const a = Controle.mots(x.nom); return ns.some(b => b.every(w => a.includes(w)) || a.every(w => b.includes(w))); }) || null;
+  },
+  dist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; },
+  /* électeurs proches (homonyme de nom, ou même prénom et nom à 1-2 lettres près) */
+  proches(p) {
+    const n = norm(p.nom), pr = Controle.pre1(p.prenom), r = [];
+    (LE._idx || []).forEach(x => { const xn = norm(x.nom); if (xn === n || (Controle.pre1(x.prenom) === pr && Controle.dist(xn, n) <= 2)) r.push(x); });
+    return r.slice(0, 4);
+  },
+  cahier() { return P.visibles().filter(p => !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe)); },
+  absents() { if (!LE._idx || !LE._idx.length) return []; return Controle.cahier().filter(p => !Controle.trouve(p)); },
+  retires() { return P.visibles().filter(p => p.vote && p.vote.horsListe); },
+  badge() {
+    if (!LE._idx) { if (!Controle._ch) { Controle._ch = true; LE.charger().then(() => UI.renderNav()).catch(() => { }); } return 0; }
+    return Controle.absents().length;
+  },
+  retirer(ids, motif) {
+    motif = String(motif || '').trim(); if (!motif) { UI.toast('Indique un motif', 'r'); return; }
+    let n = 0; ids.forEach(id => { const p = P.get(id); if (!p) return; p.vote = p.vote || { contacts: [] }; p.vote.horsListe = { motif, date: nowISO(), par: ME ? ME.id : '' }; P.touch(p); n++; });
+    if (n) { log('Retrait du cahier de votants', n + ' fiche(s) : ' + motif); D.meta.equipeModif = nowISO(); }
+    Controle.sel.clear(); UI.toast(plural(n, 'personne retirée', 'personnes retirées') + ' du cahier', 'g'); UI.renderNav(); App.route();
+  },
+  retirerUn(id) { const i = document.querySelector(`[data-motif="${id}"]`); Controle.retirer([id], i ? i.value : ''); },
+  retirerSel() { if (!Controle.sel.size) return UI.toast('Coche au moins une personne', 'r'); Controle.retirer([...Controle.sel], $('#ctl_motif').value); },
+  remettre(id) { const p = P.get(id); if (!p || !p.vote) return; delete p.vote.horsListe; P.touch(p); D.meta.equipeModif = nowISO(); log('Remis dans le cahier de votants', P.full(p)); UI.renderNav(); App.route(); },
+  exporter() {
+    exportXLSX('Cahier_absents_liste_electorale_' + todayISO() + '.xlsx', { Absents: Controle.absents().map(p => ({ Nom: p.nom, Prénom: p.prenom, 'Nom de naissance': p.nomNaissance || '', Catégorie: p.categorie, Statut: STATUT(p.statut)[1], Établissement: P.etab(p), Militant: userName(p.militant), 'Électeurs proches': Controle.proches(p).map(x => x.nom + ' ' + x.prenom + ' (' + x.et + ')').join(' ; ') })) });
+  },
+  async page() {
+    await LE.charger();
+    const L = LE._idx, non = LE.aNon(), mod = can('vot.modifier');
+    let h = `<div class="pagehead"><div><h1>Contrôle cahier ↔ liste électorale</h1><div class="mut">Les personnes du cahier de votants qui n'apparaissent pas dans la liste électorale importée</div></div>
+      <div class="toolbar"><a class="btn sec" href="#/liste-electorale">🗳 Électeurs & émargement</a></div></div>`;
+    if (!L.length) { $('#main').innerHTML = h + `<div class="alert w">Aucune liste électorale importée sur cet appareil : importe d'abord les fichiers <b>emargement_….csv</b> (« Non émargé » et « Émargé ») dans <a href="#/liste-electorale">Électeurs & émargement</a>.</div>`; return; }
+    if (!non) h += `<div class="alert r"><b>Attention : seuls les émargés ont été importés.</b> Une personne absente peut simplement ne pas avoir encore voté. Importe la liste <b>« Non émargé »</b> avant de retirer qui que ce soit.</div>`;
+    const ab = Controle.absents(), re = Controle.retires();
+    const dl = `<datalist id="ctl_motifs">${Controle.MOTIFS.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
+    h += dl + `<div class="tiles"><div class="tile" style="cursor:default"><div class="n">${Controle.cahier().length}</div><div class="l">personnes dans le cahier</div></div><div class="tile" style="cursor:default;border-top-color:var(--bord)"><div class="n">${ab.length}</div><div class="l">absentes de la liste électorale</div></div><div class="tile" style="cursor:default"><div class="n">${re.length}</div><div class="l">déjà retirées du cahier</div></div><div class="tile" style="cursor:default"><div class="n">${L.length}</div><div class="l">électeurs dans la liste importée</div></div></div>
+      <div class="alert small">Correspondance volontairement large : même premier prénom et même nom (nom d'usage, nom de naissance ou autre nom connu, nom composé accepté). Les « électeurs proches » signalent une faute de frappe ou un changement de nom possible : <b>dans ce cas, corrige plutôt la fiche</b> que de la retirer. Une personne retirée disparaît du cahier, des relances et des envois, mais sa fiche est conservée et peut être remise à tout moment.</div>`;
+    if (ab.length) {
+      h += `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><h3 style="margin:0;flex:1">${plural(ab.length, 'personne absente', 'personnes absentes')} de la liste électorale</h3><button class="btn sm sec" onclick="Controle.exporter()">Exporter (Excel)</button></div>
+        ${mod ? `<div class="toolbar" style="margin:.6rem 0"><label class="small"><input type="checkbox" onchange="Controle.sel.clear();if(this.checked)Controle.absents().forEach(p=>Controle.sel.add(p.id));document.querySelectorAll('input.ctlsel').forEach(c=>c.checked=this.checked);document.getElementById('ctl_n').textContent=Controle.sel.size"> tout cocher</label> <input id="ctl_motif" list="ctl_motifs" placeholder="Motif pour la sélection" style="min-width:260px" value="Absent(e) de la liste électorale"> <button class="btn sm" onclick="Controle.retirerSel()">Retirer la sélection (<span id="ctl_n">0</span>)</button></div>` : ''}
+        <div class="tablewrap"><table data-tx="controle-liste"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Statut</th><th>Établissement</th><th>Militant</th><th>Électeurs proches dans la liste</th>${mod ? '<th>Motif</th><th></th>' : ''}</tr></thead><tbody>${ab.map(p => {
+          const pr = Controle.proches(p);
+          return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="ctlsel" ${Controle.sel.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.sel.add('${p.id}'):Controle.sel.delete('${p.id}');document.getElementById('ctl_n').textContent=Controle.sel.size"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a>${p.nomNaissance ? `<br><span class="small mut">né(e) ${esc(p.nomNaissance)}</span>` : ''}</td><td>${esc(p.prenom)}</td><td class="small">${esc(p.categorie || '')}</td><td class="small">${esc(STATUT(p.statut)[1])}</td><td class="small">${esc(P.etab(p))}</td><td class="small">${esc(userName(p.militant))}</td>
+            <td class="small">${pr.length ? pr.map(x => `${esc(x.nom)} ${esc(x.prenom)}<br><span class="mut">${esc(x.et)} ${esc(x.cp)} · ${esc(x.st)}</span>`).join('<hr style="margin:.2rem 0;border:0;border-top:1px dashed var(--line)">') : '<span class="mut">aucun</span>'}</td>
+            ${mod ? `<td><input data-motif="${p.id}" list="ctl_motifs" placeholder="Motif" style="min-width:190px" value="Absent(e) de la liste électorale"></td><td><button class="btn sm" onclick="Controle.retirerUn('${p.id}')">Retirer</button></td>` : ''}</tr>`;
+        }).join('')}</tbody></table></div></div>`;
+    } else h += `<div class="alert g">✔ Toutes les personnes du cahier de votants figurent dans la liste électorale importée.</div>`;
+    if (re.length) h += `<div class="card"><h3 style="margin-top:0">Retirées du cahier de votants (${re.length})</h3><div class="tablewrap"><table data-tx="controle-retires"><thead><tr><th>Nom</th><th>Prénom</th><th>Établissement</th><th>Motif</th><th>Retiré(e) le</th><th>Par</th><th>Dans la liste ?</th>${mod ? '<th></th>' : ''}</tr></thead><tbody>${re.map(p => { const t = Controle.trouve(p); return `<tr data-pid="${p.id}"><td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a></td><td>${esc(p.prenom)}</td><td class="small">${esc(P.etab(p))}</td><td>${esc(p.vote.horsListe.motif)}</td><td class="small">${fmtDT(p.vote.horsListe.date)}</td><td class="small">${esc(userName(p.vote.horsListe.par))}</td><td class="small">${t ? `<span class="tag w">⚠ trouvé(e) : ${esc(t.et)}</span>` : 'non'}</td>${mod ? `<td><button class="btn sm sec" onclick="Controle.remettre('${p.id}')">↶ Remettre</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
+    $('#main').innerHTML = h;
+  }
+};
+App.routes['controle-liste'] = () => Controle.page();
