@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-02 n°91';
+const APP_VERSION = '2026-12-08 n°92';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -274,7 +274,7 @@ function defaultDB() {
     users: [], personnes: [], etablissements: [], disciplines: REF.disciplines.slice(),
     bareme: [], imports: [], lastSnapshot: null, emargements: [], modeles: [], reunions: [], frais: [], fraisFiches: [],
     treso: { comptes: [], categories: [], ecritures: [], budgets: {} },
-    validations: [], sections: [], national: null, dpe: null, contacts: null, contactsProp: [],
+    validations: [], sections: [], national: null, dpe: null, contacts: null, contactsProp: [], reclassements: [],
     journal: []
   };
 }
@@ -653,6 +653,7 @@ const UI = {
     n.push(['adhesions-attente', 'Adhésions en attente', '⏳', 'adh.voir', 'Adhérents', () => typeof SuiviAdh !== 'undefined' ? SuiviAdh.dus().length : 0]);
     n.push(['interventions', 'Interventions en cours', '🗂', 'adh.historique', 'Adhérents', () => typeof Interv !== 'undefined' ? Interv.ouvertes().length : 0]);
     n.push(['mutations', 'Suivi des mutations', '⇆', 'adh.voir', 'Adhérents']);
+    n.push(['reclassement', 'Reclassement (estimation)', '⚖', 'adh.voir', 'Adhérents']);
     n.push(['votants', 'Cahier de votants', '☑', 'vot.voir', 'Élections 2026']);
     n.push(['repartition', 'Répartition militants', '⚑', 'vot.repartir', 'Élections 2026']);
     n.push(['relais', 'Relais de vote', '🤝', 'vot.voir', 'Élections 2026']);
