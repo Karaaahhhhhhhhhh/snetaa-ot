@@ -104,6 +104,11 @@ objet: …
     if (x.choix && x.choix !== '_new') opt(P.get(x.choix), '');
     return `<option value="" ${!x.choix ? 'selected' : ''}>— choisir la fiche —</option>${o.join('')}<option value="_new" ${x.choix === '_new' ? 'selected' : ''}>➕ Créer une fiche ${esc(REF.categories[x.d.categorie].toLowerCase())} : ${esc((x.d.nom.toUpperCase() + ' ' + x.d.prenom).trim() || '(nom manquant)')}</option>`;
   },
+  optsInterv(x) {
+    const p = x.choix && x.choix !== '_new' && P.get(x.choix), own = DossImp.iid(x.d);
+    const l = p ? (p.interventions || []).filter(v => v.id !== own).sort((a, b) => (Interv.ouverte(b) - Interv.ouverte(a)) || (Interv.derniere(a) < Interv.derniere(b) ? 1 : -1)) : [];
+    return `<option value="">${p && (p.interventions || []).some(v => v.id === own) ? '↻ Son intervention déjà importée (mise à jour)' : '➕ Une nouvelle intervention'}</option>` + l.map(v => `<option value="${v.id}" ${x.cible === v.id ? 'selected' : ''}>↳ Incorporer à : ${Interv.ouverte(v) ? '[en cours] ' : '[clôturée] '}${esc(v.objet || v.type || 'Intervention')} (${fmtDate(v.date)})</option>`).join('');
+  },
   chercher(i, q) {
     const x = DossImp._l[i]; q = norm(q); if (q.length < 2) { x.trouves = []; } else x.trouves = P.visibles().filter(p => p.categorie !== 'externe' && norm(P.full(p) + ' ' + (p.nomNaissance || '') + ' ' + (p.email || '') + ' ' + P.etab(p)).includes(q)).slice(0, 15);
     const s = document.getElementById('dc_s' + i); if (s) s.innerHTML = DossImp.optsPersonne(x);
@@ -111,15 +116,17 @@ objet: …
   apercu() {
     const l = DossImp._l;
     UI.modal(plural(l.length, 'dossier') + ' à importer', l.map((x, i) => {
-      const d = x.d, iid = DossImp.iid(d);
+      const d = x.d, iid = Interv.alias(DossImp.iid(d));
       const deja = D.personnes.find(p => (p.interventions || []).some(v => v.id === iid));
       if (deja && !x.choix) x.choix = deja.id;
+      if (deja && x.cible === undefined && iid !== DossImp.iid(d)) x.cible = iid;
       const iv = deja && deja.interventions.find(v => v.id === iid), connues = new Set(((iv && iv.etapes) || []).map(e => e.id));
       const nNew = d.etapes.filter(e => !connues.has(DossImp.emp(e))).length;
       return `<div class="card" style="margin:.4rem 0"><div><b>${esc(d.objet || d.type)}</b> <span class="tag ${d.suivi === 'en cours' ? 'w' : 'ok'}">${d.suivi === 'en cours' ? 'En cours' : 'Clôturée'}</span> <span class="small mut">${esc(d.type)} · contact le ${fmtDate(d.date)} · ${plural(d.etapes.length, 'étape')}</span></div>
         <div class="small mut">Collègue indiqué : <b>${esc((d.nom.toUpperCase() + ' ' + d.prenom).trim() || '—')}</b>${d.mail ? ' · ' + esc(d.mail) : ''}${d.tel ? ' · ' + esc(d.tel) : ''}${d.etab ? ' · ' + esc(d.etab) : ''}</div>
         ${iv ? `<div class="small"><span class="tag v">déjà importé sur la fiche de ${esc(P.full(deja))}</span> → mise à jour : ${nNew ? '<b>' + plural(nNew, 'nouvelle étape', 'nouvelles étapes') + '</b>' : 'aucune nouvelle étape'}${iv.statut !== d.suivi ? ', suivi → ' + esc(d.suivi) : ''}</div>` : ''}
-        <div class="frow" style="margin-top:.3rem"><div class="f" style="flex:2"><label>Fiche du collègue</label><select id="dc_s${i}" onchange="DossImp._l[${i}].choix=this.value">${DossImp.optsPersonne(x)}</select></div>
+        <div class="frow" style="margin-top:.3rem"><div class="f" style="flex:2"><label>Fiche du collègue</label><select id="dc_s${i}" onchange="DossImp._l[${i}].choix=this.value;DossImp._l[${i}].cible='';document.getElementById('dc_i${i}').innerHTML=DossImp.optsInterv(DossImp._l[${i}])">${DossImp.optsPersonne(x)}</select></div>
+        <div class="f" style="flex:2"><label>Ranger le dossier dans</label><select id="dc_i${i}" onchange="DossImp._l[${i}].cible=this.value">${DossImp.optsInterv(x)}</select></div>
         <div class="f"><label>Chercher une autre fiche</label><input placeholder="nom, mail, établissement…" oninput="DossImp.chercher(${i},this.value)"></div></div>
         <details><summary class="small">Voir les étapes</summary><div class="timeline">${d.etapes.map(e => `<div class="it"><b>${fmtDate(e.date)} — ${esc(e.quoi)}</b>${connues.has(DossImp.emp(e)) ? ' <span class="tag">déjà là</span>' : ''}<div class="msg">${esc(e.texte)}</div></div>`).join('') || '<p class="mut small">Aucune étape.</p>'}</div></details></div>`;
     }).join('') + `<p class="small mut">Un dossier sans fiche choisie n'est pas importé. Une fiche créée ici est marquée « ajoutée depuis un dossier de conseil » ; complète-la ensuite si besoin.</p>`,
@@ -139,6 +146,18 @@ objet: …
       const iid = DossImp.iid(d);
       /* un dossier déjà importé sur une autre fiche y est retiré (correction du rattachement) */
       D.personnes.forEach(o => { if (o !== p && (o.interventions || []).some(v => v.id === iid)) { o.interventions = o.interventions.filter(v => v.id !== iid); P.touch(o); } });
+      /* incorporation à une intervention existante de la fiche : les étapes rejoignent ce dossier, les réimports suivants aussi */
+      const cible = x.cible && p.interventions.find(v => v.id === x.cible);
+      if (cible) {
+        D.meta.intervFusionnees = D.meta.intervFusionnees || {}; D.meta.intervFusionnees[iid] = cible.id;
+        const ancien = p.interventions.find(v => v.id === iid); if (ancien) { Interv.absorber(cible, ancien); p.interventions = p.interventions.filter(v => v !== ancien); }
+        const et = Interv.versEtapes(cible); let n0 = 0;
+        d.etapes.forEach(e => { const id = DossImp.emp(e); if (et.some(y => y.id === id)) return; et.push({ id, date: e.date, quoi: e.quoi, texte: e.texte, pieces: [], auteur: ME.id, origine: 'dossier ' + (d.ref || d.objet || '') }); nE++; n0++; });
+        et.sort((a, b) => (a.date || '') < (b.date || '') ? -1 : 1);
+        if (d.suivi === 'en cours' && !Interv.ouverte(cible)) { cible.statut = 'en cours'; cible.dateCloture = ''; }
+        cible.dossiers = Array.from(new Set([...(cible.dossiers || []), d.ref || iid])); cible.majImport = todayISO();
+        P.touch(p); log('Dossier de conseil incorporé', P.full(p) + ' — « ' + (cible.objet || cible.type) + ' » (' + n0 + ' étape(s))'); nD++; dernier = { p, i: cible }; return;
+      }
       let i = p.interventions.find(v => v.id === iid);
       if (!i) { i = { id: iid, ref: d.ref, auteur: ME.id, etapes: [], source: 'dossier importé', importeLe: todayISO() }; p.interventions.push(i); }
       Object.assign(i, { date: i.date && i.date < d.date ? i.date : d.date, type: d.type, canal: d.canal, objet: d.objet || i.objet || '' });

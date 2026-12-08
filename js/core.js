@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-08 n°106';
+const APP_VERSION = '2026-12-08 n°107';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -488,6 +488,7 @@ const P = {
   fix(p) {
     p.affectations = p.affectations || []; p.cotisations = p.cotisations || []; p.interventions = p.interventions || []; p.messages = p.messages || [];
     p.vote = p.vote || { intention: '', contacts: [] }; p.vote.contacts = p.vote.contacts || []; p.vote.scrutins = p.vote.scrutins || {}; p.mutations = p.mutations || [];
+    if (typeof Interv !== 'undefined' && D && D.meta && D.meta.intervFusionnees && p.interventions.length > 1) Interv.nettoyer(p);
     p.localEdits = p.localEdits || {}; p.mandats = p.mandats || []; p.extra = p.extra || {}; p.signale = p.signale || {};
     p.calendrier = p.calendrier || 'scolaire'; p.categorie = p.categorie || 'adherent';
     return p;

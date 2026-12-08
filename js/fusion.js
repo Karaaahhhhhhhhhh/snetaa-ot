@@ -32,6 +32,7 @@ const Fusion = {
     r.nomsAutres = Array.from(new Set([...(r.nomsAutres || []), ...(o.nomsAutres || [])])); if (!r.nomsAutres.length) delete r.nomsAutres;
     if (r.suiviAdhesion && o.suiviAdhesion) r.suiviAdhesion.relances = Fusion.parId((r.suiviAdhesion.relances || []).map(x => Object.assign({ id: x.date + (x.canal || '') }, x)), (o.suiviAdhesion.relances || []).map(x => Object.assign({ id: x.date + (x.canal || '') }, x)));
     if (typeof Scrutins !== 'undefined' && Object.keys(r.vote.scrutins || {}).length) Scrutins.sync(r);
+    if (typeof Interv !== 'undefined') Interv.nettoyer(r);
     return r;
   },
   lotSMS(a, b) {
@@ -66,7 +67,7 @@ const Fusion = {
       if (a && typeof a === 'object' && b && typeof b === 'object' && !Array.isArray(a)) Object.keys(b).forEach(k2 => { if (a[k2] == null) a[k2] = Fusion.clone(b[k2]); else if (Array.isArray(a[k2]) && Array.isArray(b[k2]) && b[k2].every(x => x && typeof x === 'object' && x.id != null)) a[k2] = Fusion.parId(a[k2], b[k2]); });
     });
     const M = R.meta = R.meta || {}, DM = dist.meta || {};
-    M.majFaites = Object.assign({}, DM.majFaites || {}, M.majFaites || {}); M.supprimes = supp; M.contactsRetires = [...retires];
+    M.majFaites = Object.assign({}, DM.majFaites || {}, M.majFaites || {}); M.intervFusionnees = Object.assign({}, DM.intervFusionnees || {}, M.intervFusionnees || {}); M.supprimes = supp; M.contactsRetires = [...retires];
     M.backups = Fusion.parId((M.backups || []).map(x => Object.assign({ id: (x.date || '') + (x.dest || '') }, x)), (DM.backups || []).map(x => Object.assign({ id: (x.date || '') + (x.dest || '') }, x))).sort((x, y) => (x.date || '') < (y.date || '') ? 1 : -1).slice(0, 50);
     Object.keys(DM).forEach(k => { if (M[k] == null) M[k] = Fusion.clone(DM[k]); });
     if ((DM.lastBackup || '') > (M.lastBackup || '')) M.lastBackup = DM.lastBackup;
