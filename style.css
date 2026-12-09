@@ -542,3 +542,27 @@ tr.relais>td:first-child{box-shadow:inset 5px 0 0 #1a7f37}
 tr.relais{outline:2px solid #1a7f37;outline-offset:-2px}
 .relaistag{background:#1a7f37;color:#fff;border:0;cursor:pointer;font:inherit;font-size:.75rem;font-weight:600;border-radius:10px;padding:.1rem .5rem}
 @media print{tr.relais>td{background:#eefaf1!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+/* récapitulatif de reclassement à remettre au collègue (v109) — couleurs en filets, pas d'aplats foncés */
+@media print{
+  .rp.recap h2{font-size:12.5pt;margin:12px 0 5px}
+  .rp.recap .kpis{gap:8px}
+  .rp.recap .k{text-align:center;padding:7px 6px;border-top-width:5px}
+  .rp.recap .k .ic{font-size:15pt;line-height:1}.rp.recap .k .v{font-size:22pt;color:#601080}.rp.recap .k.g .v{color:#2e7d32}
+  .rp.recap .k .l{font-size:8.5pt}
+  .rp .echelle{display:flex;gap:3px;margin:8px 0 2px}
+  .rp .echelle .niv{flex:1;border:1px solid #d8c8e6;border-radius:5px;padding:3px 2px;text-align:center;font-size:7.5pt;color:#555;break-inside:avoid}
+  .rp .echelle .nn{font-weight:700;color:#1f3a5f}.rp .echelle .im{font-size:9pt;color:#1d1d2b}.rp .echelle .ex{font-size:6.8pt}
+  .rp .echelle .act{border:2px solid #E86800;background:#fff4ea}
+  .rp .echelle .estA,.rp .echelle .estB{border:2px solid #601080;background:#f6eefb}
+  .rp .echelle .m1{color:#E86800;font-weight:700}.rp .echelle .m2{color:#601080;font-weight:700}
+  .rp .cle{margin:6px 0;padding:5px 8px;border-left:4px solid #601080;background:#faf6fd}
+  .rp .pill{display:inline-block;border-radius:9px;padding:0 6px;font-size:8pt;white-space:nowrap;border:1px solid}
+  .rp .pill.ok{color:#2e7d32;border-color:#2e7d32}.rp .pill.ko{color:#C80030;border-color:#C80030}.rp .pill.w{color:#b35c00;border-color:#E86800}
+  .rp tr.non td{color:#777}
+  .rp.recap table.liste td{overflow:visible;text-overflow:clip;white-space:normal}.rp.recap table.liste td.nw{white-space:nowrap}
+  .rp.recap table.liste td{padding:2px 4px}
+  .rp ul.coches{list-style:none;padding-left:0;margin:2px 0}.rp ul.coches li{margin:2px 0;break-inside:avoid}
+  .rp ol.etapes{margin:2px 0 4px 18px;padding:0}.rp ol.etapes li{margin:3px 0;break-inside:avoid}
+  .rp .alerte{margin-top:8px;border:1px solid #E86800;border-radius:6px;padding:5px 8px;font-size:8.5pt;color:#7a3d00;break-inside:avoid}
+}

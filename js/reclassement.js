@@ -210,17 +210,20 @@ const Reclass = {
   cur: null, onglet: 'lau',
   nouveau(pid) {
     const p = pid ? P.get(pid) : null;
-    Reclass.cur = { id: uid(), pid: pid || '', nomLibre: '', corps: 'PLP', concours: 'externe', disciplinePro: true, dateNaissance: p && p.dateNaissance || '', srcNaissance: p && p.dateNaissance ? 'piece' : 'declare', dateEffet: Reclass.anneeScol(), reglePrive: 'public', indiceContr: '', srcIndice: 'declare', notifie: { ech: '', a: '', m: '', j: '', date: '', source: 'declare' }, categorieContr: '1', dateRecrutement: '', periodes: [], notes: '', cree: nowISO(), par: ME.id };
-    Reclass.onglet = 'lau'; App.go('reclassement');
+    Reclass.cur = { id: uid(), pid: pid || '', nomLibre: '', corps: 'PLP', concours: 'externe', disciplinePro: true, dateNaissance: p && p.dateNaissance || '', srcNaissance: p && p.dateNaissance ? 'piece' : 'declare', dateEffet: Reclass.anneeScol(), reglePrive: 'public', indiceContr: '', srcIndice: 'declare', notifie: { ech: '', a: '', m: '', j: '', date: '', source: 'declare' }, categorieContr: '1', dateRecrutement: '', periodes: [], notes: '', mode: 'lau', cree: nowISO(), par: ME.id };
+    Reclass.onglet = 'lau'; Reclass.aller();
   },
-  ouvrir(id) { const r = (D.reclassements || []).find(x => x.id === id); if (!r) return; Reclass.cur = JSON.parse(JSON.stringify(r)); App.go('reclassement'); },
+  ouvrir(id) { const r = (D.reclassements || []).find(x => x.id === id); if (!r) return; Reclass.cur = JSON.parse(JSON.stringify(r)); Reclass.onglet = r.mode === 'contr' ? 'contr' : 'lau'; Reclass.aller(); },
+  aller() { if (location.hash === '#/reclassement') App.route(); else App.go('reclassement'); },
+  figerMode() { if (Reclass.cur && (Reclass.onglet === 'lau' || Reclass.onglet === 'contr')) Reclass.cur.mode = Reclass.onglet; },
+  resumeDe(d) { if (d.mode === 'contr') { const r = Reclass.calcContr(d, false); return r.erreur ? '' : `contractuel : niveau ${r.niveau} (IM ${r.md ? r.im : r.im5}), ${Reclass.amj(r.total)} d'expérience`; } const r = Reclass.calc(d, false); return r.erreur ? '' : `${r.final.ech}e échelon, reliquat ${Reclass.amj(r.final.reliquat)} (IM ${r.final.im})`; },
   fermer() { Reclass.cur = null; App.route(); },
   page() {
     if (!Reclass.cur) return Reclass.liste();
     const d = Reclass.cur, p = d.pid ? P.get(d.pid) : null, ed = can('adh.modifier');
     const src = (k) => `<select class="rc-src" onchange="Reclass.cur.${k}=this.value;Reclass.maj()">${UI.opts([['declare', '🗣 déclaré par l\'agent'], ['piece', '📎 justifié par une pièce']], d[k])}</select>`;
     $('#main').innerHTML = `<div class="ph"><div><h1>Reclassement — estimation</h1><p class="sub">${p ? 'Fiche : <a href="#/fiche/' + esc(p.id) + '">' + esc(P.full(p)) + '</a>' : esc(d.nomLibre || 'Simulation sans fiche')} · règles vérifiées le ${Reclass.VERIFIE}</p></div>
-      <div class="actions"><button class="btn sec" onclick="Reclass.fermer()">← Liste</button>${ed ? '<button class="btn" onclick="Reclass.enregistrer()">💾 Enregistrer</button>' : ''}<button class="btn sec" onclick="Reclass.imprimer()">📄 Fiche PDF</button></div></div>
+      <div class="actions"><button class="btn sec" onclick="Reclass.fermer()">← Liste</button>${ed ? '<button class="btn" onclick="Reclass.enregistrer()">💾 Enregistrer</button>' : ''}<button class="btn sec" onclick="Reclass.imprimer()" title="Fiche technique (interne)">📄 Fiche PDF</button><button class="btn" onclick="ReclassIO.recap()" title="Document clair à remettre au collègue">🧾 Récapitulatif pour le collègue</button><button class="btn sec" onclick="ReclassIO.exporter()" title="Fichier texte réimportable">⇩ Exporter</button></div></div>
       <div class="card" style="border-left:4px solid #E86800"><b>Estimation, pas une décision.</b> <span class="small">Le calcul applique les textes tels que nous les comprenons ; le rectorat peut retenir d'autres périodes ou d'autres justificatifs. Chaque donnée porte son origine : <b>🗣 déclarée</b> par l'agent ou <b>📎 justifiée</b> par une pièce reçue. Deux résultats sont donnés : pièces seules, et pièces + déclarations.</span></div>
       ${UI.tabs('rctabs', [['lau', 'Classement du lauréat (titularisation)'], ['contr', 'Indice de contractuel'], ['regles', 'Règles & sources']], Reclass.onglet, '(k=>{Reclass.onglet=k;App.route()})')}
       <div id="rcbody"></div>`;
@@ -258,7 +261,7 @@ const Reclass = {
     const d = Reclass.cur, el = $('#rcper'); if (!el) return; const lau = Reclass.onglet === 'lau';
     el.innerHTML = d.periodes.length ? `<div class="tablewrap"><table><thead><tr><th>Nature</th><th>Employeur / fonction</th><th>Du</th><th>Au</th><th>Quotité %</th><th>Précision</th><th>Origine</th><th></th></tr></thead><tbody>${d.periodes.map((x, i) => `<tr>
       <td><select onchange="Reclass.setP(${i},'type',this.value,true)" style="max-width:190px">${UI.opts(Reclass.TYPES.map(t => [t[0], Reclass.court(t[0])]), x.type)}</select></td>
-      <td><input value="${esc(x.employeur || '')}" oninput="Reclass.setP(${i},'employeur',this.value)" style="min-width:130px"></td>
+      <td><input value="${esc(x.employeur || '')}" oninput="Reclass.setP(${i},'employeur',this.value)" style="min-width:130px"><input class="small" value="${esc(x.remarque || '')}" oninput="Reclass.cur.periodes[${i}].remarque=this.value" placeholder="remarque interne (doute, quotité inconnue…)" style="min-width:130px;margin-top:.2rem;font-size:.78rem"></td>
       <td><input type="date" value="${esc(x.debut || '')}" onchange="Reclass.setP(${i},'debut',this.value)"></td>
       <td><input type="date" value="${esc(x.fin || '')}" onchange="Reclass.setP(${i},'fin',this.value)"></td>
       <td><input inputmode="numeric" value="${esc(x.quotite || 100)}" oninput="Reclass.setP(${i},'quotite',this.value)" style="width:60px"></td>
@@ -378,7 +381,7 @@ const Reclass = {
   enregistrer() {
     if (!can('adh.modifier')) return; const d = Reclass.cur; D.reclassements = D.reclassements || [];
     d.maj = nowISO(); d.majPar = ME.id;
-    const r = Reclass.calc(d, false); d.resume = r.erreur ? '' : `${r.final.ech}e échelon, reliquat ${Reclass.amj(r.final.reliquat)} (IM ${r.final.im})`;
+    Reclass.figerMode(); d.resume = Reclass.resumeDe(d);
     const i = D.reclassements.findIndex(x => x.id === d.id); const c = JSON.parse(JSON.stringify(d));
     if (i >= 0) D.reclassements[i] = c; else D.reclassements.push(c);
     save(); log('Simulation de reclassement enregistrée', Reclass.nom(d)); UI.toast('Simulation enregistrée', 'g');
@@ -388,16 +391,16 @@ const Reclass = {
   liste() {
     const l = (D.reclassements || []).slice().sort((a, b) => (b.maj || b.cree || '').localeCompare(a.maj || a.cree || ''));
     $('#main').innerHTML = `<div class="ph"><div><h1>Reclassement</h1><p class="sub">Estimer le classement d'un lauréat de concours (titularisation) ou l'indice d'un contractuel, à partir de ses services antérieurs. Règles vérifiées le ${Reclass.VERIFIE}.</p></div>
-      <div class="actions">${can('adh.modifier') ? '<button class="btn" onclick="Reclass.nouveau()">+ Nouvelle simulation</button>' : ''}<button class="btn sec" onclick="Reclass.voirRegles()">Règles & sources</button></div></div>
+      <div class="actions">${can('adh.modifier') ? '<button class="btn" onclick="Reclass.nouveau()">+ Nouvelle simulation</button><button class="btn sec" onclick="ReclassIO.ouvrir()">⇪ Importer une simulation</button>' : ''}<button class="btn sec" onclick="Reclass.voirRegles()">Règles & sources</button></div></div>
       <div class="tablewrap"><table><thead><tr><th>Agent</th><th>Concours / date d'effet</th><th>Estimation</th><th>Périodes</th><th>Modifiée le</th><th></th></tr></thead><tbody>
-      ${l.map(d => `<tr class="click" onclick="Reclass.ouvrir('${d.id}')"><td><b>${esc(Reclass.nom(d))}</b></td><td class="small">${esc(d.corps || '')} ${esc(d.concours || '')} · ${fmtDate(d.dateEffet)}</td><td>${esc(d.resume || '')}</td><td class="small">${(d.periodes || []).length} (${(d.periodes || []).filter(x => x.source === 'piece').length} 📎)</td><td class="small">${fmtDate(d.maj || d.cree)}</td><td>${can('adh.modifier') ? `<button class="btn sm ghost" onclick="event.stopPropagation();Reclass.suppr('${d.id}')">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune simulation enregistrée.</td></tr>'}</tbody></table></div>
+      ${l.map(d => `<tr class="click" onclick="Reclass.ouvrir('${d.id}')"><td><b>${esc(Reclass.nom(d))}</b></td><td class="small">${d.mode === 'contr' ? 'Indice de contractuel · recrutement ' + fmtDate(d.dateRecrutement) : esc(d.corps || '') + ' ' + esc(d.concours || '') + ' · ' + fmtDate(d.dateEffet)}</td><td>${esc(d.resume || '')}</td><td class="small">${(d.periodes || []).length} (${(d.periodes || []).filter(x => x.source === 'piece').length} 📎)</td><td class="small">${fmtDate(d.maj || d.cree)}</td><td>${can('adh.modifier') ? `<button class="btn sm ghost" onclick="event.stopPropagation();Reclass.suppr('${d.id}')">✕</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">Aucune simulation enregistrée.</td></tr>'}</tbody></table></div>
       <p class="small mut">Les simulations restent sur cet appareil et dans la sauvegarde chiffrée ; elles ne sont pas transmises aux membres de l'équipe.</p>`;
   },
   voirRegles() { Reclass.cur = { periodes: [], notifie: {} }; Reclass.onglet = 'regles'; $('#main').innerHTML = `<div class="ph"><div><h1>Reclassement — règles & sources</h1></div><div class="actions"><button class="btn sec" onclick="Reclass.cur=null;App.route()">← Liste</button></div></div>` + Reclass.regles(); Reclass.cur = null; },
   tabFiche(p) {
     const l = (D.reclassements || []).filter(x => x.pid === p.id);
-    return `<div class="toolbar">${can('adh.modifier') ? `<button class="btn" onclick="Reclass.nouveau('${p.id}')">+ Nouvelle simulation de reclassement</button>` : ''}</div>
-      ${l.map(d => `<div class="card" style="margin-top:1rem;cursor:pointer" onclick="Reclass.ouvrir('${d.id}')"><b>${esc(d.corps || '')} · ${esc(d.concours || '')} · effet ${fmtDate(d.dateEffet)}</b><div>${esc(d.resume || 'non calculée')}</div><div class="small mut">${(d.periodes || []).length} période(s), dont ${(d.periodes || []).filter(x => x.source === 'piece').length} justifiée(s) · modifiée le ${fmtDate(d.maj || d.cree)}</div></div>`).join('') || '<p class="mut" style="margin-top:1rem">Aucune simulation.</p>'}`;
+    return `<div class="toolbar">${can('adh.modifier') ? `<button class="btn" onclick="Reclass.nouveau('${p.id}')">+ Nouvelle simulation de reclassement</button> <button class="btn sec" onclick="ReclassIO.ouvrir('${p.id}')">⇪ Importer une simulation</button>` : ''}</div>
+      ${l.map(d => `<div class="card" style="margin-top:1rem;cursor:pointer" onclick="Reclass.ouvrir('${d.id}')"><b>${d.mode === 'contr' ? 'Indice de contractuel · recrutement ' + fmtDate(d.dateRecrutement) : esc(d.corps || '') + ' · ' + esc(d.concours || '') + ' · effet ' + fmtDate(d.dateEffet)}</b><div>${esc(d.resume || 'non calculée')}</div><div class="small mut">${(d.periodes || []).length} période(s), dont ${(d.periodes || []).filter(x => x.source === 'piece').length} justifiée(s) · modifiée le ${fmtDate(d.maj || d.cree)}</div></div>`).join('') || '<p class="mut" style="margin-top:1rem">Aucune simulation.</p>'}`;
   },
 
   /* ---------- Fiche imprimable (PDF) ---------- */
