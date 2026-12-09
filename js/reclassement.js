@@ -343,7 +343,7 @@ const Reclass = {
       <div class="card"><h3 style="margin-top:0">Niveau qui devrait être atteint aujourd'hui</h3>
         <div class="frow"><div class="f" style="max-width:220px"><label>À la date du</label><input type="date" value="${esc(ref)}" onchange="Reclass.cur.dateRef=this.value;Reclass.maj()"></div></div>
         ${C && !C.erreur ? `<p>En comptant aussi les services faits depuis le recrutement (à saisir comme périodes de contractuel), l'expérience atteint <b>${esc(Reclass.amj(C.total))}</b> : <b>niveau ${C.niveau}</b>, IM ${C.im}${C.im5 !== C.im ? ` (${C.im5} avec les 5 points de 2024)` : ''}.</p><p class="small mut">Suppose que chaque réévaluation (au moins tous les 3 ans) a été favorable ; un avis défavorable de l'inspection maintient 3 ans de plus au même niveau.</p>` : '<p class="small mut">Date postérieure au recrutement nécessaire.</p>'}
-        ${act ? `<p>Indice actuel ${d.srcIndice === 'piece' ? '📎' : '🗣'} : <b>${act}</b>. ${C && !C.erreur && act < Math.min(C.im, C.im5) ? `<span style="color:#C80030">Inférieur à l'indice attendu (${C.im}) : demander au rectorat le calcul de l'expérience reprise et la date des réévaluations.</span>` : 'Cohérent avec le niveau attendu.'}</p>` : ''}</div>`;
+        ${act ? `<p>Indice actuel ${d.srcIndice === 'piece' ? '📎' : '🗣'} : <b>${act}</b>. ${C && !C.erreur && act < Math.min(C.im, C.im5) ? `<span style="color:#C80030">Inférieur à l'indice attendu (${C.md ? C.im : C.im5}) : demander au rectorat le calcul de l'expérience reprise et la date des réévaluations.</span>` : 'Cohérent avec le niveau attendu.'}</p>` : ''}</div>`;
   },
   regles() {
     return `<div class="card"><h3 style="margin-top:0">Lauréat de concours : ce qui est repris (classement prenant effet depuis le 01/09/2023)</h3>
