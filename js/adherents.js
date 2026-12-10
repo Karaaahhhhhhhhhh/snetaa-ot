@@ -605,6 +605,7 @@ const National = {
       <div class="actions"><button class="btn sec" onclick="National.exporter()">Exporter le récapitulatif (Excel)</button><button class="btn" onclick="National.mail()">✉ Préparer le mail au national</button></div></div>
       ${!D.lastSnapshot ? '<div class="alert w">Aucun fichier national importé pour l\'instant : seules les fiches ajoutées à la main, les changements d\'académie et les mails en erreur apparaissent.</div>' : ''}
       ${!M.mailNational ? '<div class="alert w">L\'adresse du national n\'est pas renseignée : <a href="#/params">Paramètres</a>.</div>' : ''}
+      ${National.carteAbsents()}
       <p><b>${plural(l.length, 'fiche')}</b> à signaler.${(() => { const m = D.meta.majLE; if (!m) return ''; const ids = new Set(m.modifs.filter(x => !x.annule).map(x => x.pid)); const n = l.filter(r => ids.has(r.p.id)).length; return ` <span class="small mut">Dont ${n} fiche(s) d'adhérents modifiée(s) d'après la liste électorale du ${fmtDate(m.date)} (${ids.size} fiche(s) modifiée(s) au total, adhérents, sympathisants et contacts compris : seules les fiches d'adhérents présentes dans le fichier national donnent une différence).</span>`; })()}</p>
       <div class="tablewrap"><table><thead><tr><th>Adhérent</th><th>Nature</th><th>Fichier national</th><th>Valeur corrigée</th></tr></thead><tbody>
       ${l.map(r => {
@@ -638,10 +639,31 @@ const National = {
     });
     return out;
   },
-  exporter() { const l = National.lignes(); exportXLSX(`SNETAA-FO_${D.meta.syndicat.academie.replace(/\W/g, '')}_mises-a-jour_${todayISO()}.xlsx`, { 'Mises à jour': l }); log('Export récapitulatif national', plural(l.length, 'ligne')); },
+  joindre: false,
+  /* adhérents à jour de cotisation qui n'apparaissent pas dans la liste électorale importée (Contrôle cahier ↔ liste) */
+  absentsLE() {
+    if (typeof LE === 'undefined' || !LE._idx || !LE._idx.length) return null;
+    return D.personnes.filter(p => p.categorie === 'adherent' && !p.archive && !p.radiation && P.cotis(p) === 'ajour' && !Controle.trouve(p)).sort((a, b) => P.full(a).localeCompare(P.full(b)));
+  },
+  lignesAbsents() {
+    return (National.absentsLE() || []).map(p => { const a = p.affectations.find(x => x.principal) || p.affectations[0] || {}; return { 'N° adhérent': p.numAdherent || '', Nom: p.nom, Prénom: p.prenom, 'Nom de famille': p.nomNaissance || '', 'Date de naissance': fmtDate(p.dateNaissance), 'Statut / corps': STATUT(p.statut)[1], 'Établissement': a.nom || '', UAI: a.uai || '', 'Dernière cotisation': P.derniere(p) || '', 'Retiré(e) du cahier': p.vote && p.vote.horsListe ? p.vote.horsListe.motif : '' }; });
+  },
+  carteAbsents() {
+    if (typeof LE !== 'undefined' && !LE._idx) { LE.charger().then(() => { if (location.hash.startsWith('#/national')) National.page(); }).catch(() => { }); return ''; }
+    const l = National.absentsLE();
+    if (l === null) return `<div class="card small"><b>Adhérents absents de la liste électorale</b> : aucune liste électorale importée sur cet appareil.</div>`;
+    return `<div class="card"><label class="chk" style="font-weight:600"><input type="checkbox" ${National.joindre ? 'checked' : ''} onchange="National.joindre=this.checked;National.page()"> Joindre la liste des <b>${plural(l.length, 'adhérent à jour de cotisation', 'adhérents à jour de cotisation')}</b> absent${l.length > 1 ? 's' : ''} de la liste électorale</label>
+      <div class="small mut" style="margin:.2rem 0 0 1.6rem">Option facultative : ajoute une feuille au fichier Excel et un paragraphe au mail. Rapprochement fait comme dans « 🔎 Contrôle cahier ↔ liste » (fautes, nom de naissance, prénom composé…).</div>
+      ${National.joindre && l.length ? `<details style="margin:.4rem 0 0 1.6rem"><summary class="small">Voir la liste</summary><div class="small">${l.map(p => `<a href="#/fiche/${p.id}">${esc(P.full(p))}</a> (${esc(P.etab(p) || '—')})`).join(' · ')}</div></details>` : ''}</div>`;
+  },
+  exporter() {
+    const l = National.lignes(), f = { 'Mises à jour': l };
+    if (National.joindre) { const a = National.lignesAbsents(); if (a.length) f['Absents liste électorale'] = a; }
+    exportXLSX(`SNETAA-FO_${D.meta.syndicat.academie.replace(/\W/g, '')}_mises-a-jour_${todayISO()}.xlsx`, f); log('Export récapitulatif national', plural(l.length, 'ligne') + (f['Absents liste électorale'] ? ' + ' + f['Absents liste électorale'].length + ' absent(s) de la liste électorale' : ''));
+  },
   mail() {
     const l = National.lignes(); const n = new Set(l.map(x => x.Nom + x.Prénom)).size; const M = D.meta;
-    const body = `Bonjour,\n\nVeuillez trouver ci-joint le récapitulatif des mises à jour du fichier des adhérents de l'académie ${M.syndicat.academie} (${plural(n, 'adhérent')}, ${plural(l.length, 'modification')}), établi le ${fmtDate(todayISO())}.\n\nEn résumé :\n${l.slice(0, 40).map(x => `- ${x.Nom} ${x.Prénom} : ${x.Nature} → ${x['Valeur corrigée']}`).join('\n')}${l.length > 40 ? '\n- … (voir le fichier joint)' : ''}\n\nMerci de bien vouloir mettre à jour le fichier national.\n\nBien cordialement,\n\n${M.syndicat.signature}`;
+    const body = `Bonjour,\n\nVeuillez trouver ci-joint le récapitulatif des mises à jour du fichier des adhérents de l'académie ${M.syndicat.academie} (${plural(n, 'adhérent')}, ${plural(l.length, 'modification')}), établi le ${fmtDate(todayISO())}.\n\nEn résumé :\n${l.slice(0, 40).map(x => `- ${x.Nom} ${x.Prénom} : ${x.Nature} → ${x['Valeur corrigée']}`).join('\n')}${l.length > 40 ? '\n- … (voir le fichier joint)' : ''}${(() => { if (!National.joindre) return ''; const a = National.lignesAbsents(); return a.length ? `\n\nPar ailleurs, ${plural(a.length, 'adhérent à jour de cotisation n\'apparaît', 'adhérents à jour de cotisation n\'apparaissent')} pas sur la liste électorale de l'académie (élections professionnelles 2026) : voir la feuille « Absents liste électorale » du fichier joint.\n${a.slice(0, 40).map(x => `- ${x.Nom} ${x.Prénom}${x['Établissement'] ? ' (' + x['Établissement'] + ')' : ''}`).join('\n')}${a.length > 40 ? '\n- … (voir le fichier joint)' : ''}` : ''; })()}\n\nMerci de bien vouloir mettre à jour le fichier national.\n\nBien cordialement,\n\n${M.syndicat.signature}`;
     UI.modal('Mail au national', `${M.syndicat.mailContact ? `<div class="alert small">À envoyer depuis la boîte <b>${esc(M.syndicat.mailContact)}</b> (relations avec le national et le rectorat).</div>` : ''}<div class="alert">1) Exporte le récapitulatif Excel · 2) ouvre le mail · 3) joins le fichier exporté · 4) envoie, puis « Marquer tout comme signalé ».</div>
       <div class="f"><label>À</label><input id="n_to" value="${esc(M.mailNational)}"></div><div class="f"><label>Objet</label><input id="n_s" value="[SNETAA-FO] ${esc(M.syndicat.academie)} — mises à jour du fichier adhérents (${fmtDate(todayISO())})"></div><div class="f"><label>Message</label><textarea id="n_b" style="min-height:280px">${esc(body)}</textarea></div>`,
       [{ label: 'Fermer' }, { label: 'Exporter le fichier', onClick: () => { National.exporter(); return false; } }, { label: 'Copier', onClick: m => { copyText(m.querySelector('#n_b').value); return false; } }, { label: 'Ouvrir dans ma messagerie', onClick: m => { openLink(mailto(m.querySelector('#n_to').value, m.querySelector('#n_s').value, m.querySelector('#n_b').value, M.ccNational)); return false; } }], { wide: true });
