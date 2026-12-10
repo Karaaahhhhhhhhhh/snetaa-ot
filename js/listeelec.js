@@ -52,6 +52,10 @@ const LE = {
       ${votants.length ? '<p>Cocher aussi « a voté » pour nos collègues du cahier de votants ?</p>' : '<p class="small">Aucun vote dans ce fichier : le cahier de votants n\'est pas modifié (seules les fiches sont mises à jour).</p>'}`, votants.length ? [{ label: 'Plus tard', value: false }, { label: 'Mettre à jour le cahier', value: true }] : [{ label: 'OK', value: false }]);
     if (ch && votants.length) await Votants.croiser(votants, { fichier: fs.map(f => f.name).join(', ') }, 'votants');
     // mise à jour des fiches (affectation, statut, civilité) : la liste d'émargement est la source la plus récente → appliquée d'office
+    if (can('vot.modifier')) {
+      const reint = Controle.reintegrer(), nRep = Controle.reporterTous();
+      if (reint.length || nRep) await UI.modal('Cahier de votants remis à jour', `${reint.length ? `<p><b>${plural(reint.length, 'personne retirée du cahier a été réintégrée', 'personnes retirées du cahier ont été réintégrées')}</b> : elles figurent dans la liste importée${reint.some(p => p.vote.aVote || Object.keys(p.vote.scrutins || {}).length) ? ', et leurs votes ont été repris' : ''}.</p><p class="small">${reint.slice(0, 30).map(p => esc(P.full(p)) + ' <span class="mut">(retirée pour : ' + esc(p.vote.reintegre.motifRetrait) + ')</span>').join('<br>')}${reint.length > 30 ? '<br>…' : ''}</p>` : ''}${nRep ? `<p>${plural(nRep, 'fiche retrouvée par rapprochement a reçu ses votes', 'fiches retrouvées par rapprochement ont reçu leurs votes')} de la liste.</p>` : ''}`, [{ label: 'OK', value: true }]);
+    }
     if (can('adh.modifier')) {
       const R = MajLE.analyser(); MajLE.majElec(R); const r = MajLE.appliquer(true);
       if (r.modifs || R.ambigus.length) { await UI.modal('Fiches mises à jour', `<p><b>${plural(r.fiches, 'fiche mise à jour', 'fiches mises à jour')}</b> d'après la liste électorale (la plus récente) : ${R.etab.length} affectation(s), ${R.statut.length} statut(s), ${R.civ.length} civilité(s).</p>${R.ambigus.length ? `<p class="small">${plural(R.ambigus.length, 'homonyme')} à vérifier à la main (plusieurs électeurs du même nom).</p>` : ''}<p class="small mut">Chaque modification peut être annulée une à une dans « 🔄 Mettre à jour les fiches ».</p>`, [{ label: 'OK', value: false }, { label: 'Voir le détail', value: true }]) && App.go('maj-fiches-liste'); }
@@ -304,6 +308,13 @@ const Controle = {
     log('Électeurs validés à la main', plural(n, 'personne')); D.meta.equipeModif = nowISO(); Controle.sel.clear(); save();
     UI.toast(plural(n, 'personne validée', 'personnes validées') + ' comme électeur', 'g'); UI.renderNav(); App.route();
   },
+  /* personnes retirées du cahier mais présentes dans la liste importée : remises d'office (et leurs votes repris) */
+  reintegrer() {
+    Controle.invalider(); const l = Controle.retires().filter(p => { const x = Controle.trouve(p); return x && !x.manuel; });
+    l.forEach(p => { p.vote.reintegre = { date: nowISO(), motifRetrait: p.vote.horsListe.motif }; delete p.vote.horsListe; const x = Controle.trouve(p); if (x && x.nv) Controle.reporterVotes(p, x); P.touch(p); });
+    if (l.length) { log('Réintégrées dans le cahier (présentes dans la liste électorale)', l.map(p => P.full(p)).join(', ')); D.meta.equipeModif = nowISO(); save(); }
+    return l;
+  },
   verifierSel() { Controle.verifier([...Controle.sel]); },
   annulerVerif(id) { Controle.invalider(); const p = P.get(id); if (!p) return; delete p.leVerifie; P.touch(p); save(); App.route(); },
   cocherAge() {
@@ -337,7 +348,8 @@ const Controle = {
       <div class="toolbar"><a class="btn sec" href="#/liste-electorale">🗳 Électeurs & émargement</a></div></div>`;
     if (!L.length) { $('#main').innerHTML = h + `<div class="alert w">Aucune liste électorale importée sur cet appareil : importe d'abord les fichiers <b>emargement_….csv</b> (« Non émargé » et « Émargé ») dans <a href="#/liste-electorale">Électeurs & émargement</a>.</div>`; return; }
     if (!non) h += `<div class="alert r"><b>Attention : seuls les émargés ont été importés.</b> Une personne absente peut simplement ne pas avoir encore voté. Importe la liste <b>« Non émargé »</b> avant de retirer qui que ce soit.</div>`;
-    Controle.invalider(); const nRep = Controle.reporterTous(); if (nRep) UI.toast(plural(nRep, 'fiche retrouvée par rapprochement', 'fiches retrouvées par rapprochement') + ' : votes de la liste reportés', 'g');
+    Controle.invalider(); const reint = Controle.reintegrer(); if (reint.length) UI.toast(plural(reint.length, 'personne retirée réintégrée', 'personnes retirées réintégrées') + ' dans le cahier : elles figurent dans la liste électorale', 'g');
+    const nRep = Controle.reporterTous(); if (nRep) UI.toast(plural(nRep, 'fiche retrouvée par rapprochement', 'fiches retrouvées par rapprochement') + ' : votes de la liste reportés', 'g');
     const ab = Controle.absents(), re = Controle.retires();
     const dl = `<datalist id="ctl_motifs">${Controle.MOTIFS.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
     h += dl + `<div class="tiles"><div class="tile" style="cursor:default"><div class="n">${Controle.cahier().length}</div><div class="l">personnes dans le cahier</div></div><div class="tile" style="cursor:default;border-top-color:var(--bord)"><div class="n">${ab.length}</div><div class="l">absentes de la liste électorale</div></div><div class="tile" style="cursor:default;border-top-color:#E86800"><div class="n">${ab.filter(p => National.retraite(p) || (National.age(p) || 0) >= National.AGE_RETRAITE).length}</div><div class="l">dont retraité·es ou ${National.AGE_RETRAITE} ans et plus (retraite probable)</div></div><div class="tile" style="cursor:default"><div class="n">${re.length}</div><div class="l">déjà retirées du cahier</div></div><div class="tile" style="cursor:default"><div class="n">${L.length}</div><div class="l">électeurs dans la liste importée</div></div></div>
