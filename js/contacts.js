@@ -230,7 +230,7 @@ const Contacts = {
   carte(c, enAtt) {
     const ed = Contacts.peutModifier();
     return `<div class="ct-fiche" style="border-top:1px solid #eee;padding:.55rem 0;display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:flex-start">
-      <div style="flex:1 1 230px;min-width:0"><b>${esc(Contacts.titre(c))}</b>${Contacts.full(c) && c.fonction ? `<div class="small">${esc(c.fonction)}</div>` : ''}${c.service ? `<div class="small mut">${esc(c.service)}</div>` : ''}${c.uai ? `<div class="small mut">UAI ${esc(c.uai)}${c.adresse ? ' · ' + esc(c.adresse) : ''}</div>` : (c.adresse && !c.std ? `<div class="small mut">${esc(c.adresse)}</div>` : '')}</div>
+      <div style="flex:1 1 230px;min-width:0"><b>${esc(Contacts.titre(c))}</b>${Contacts.full(c) && c.fonction ? `<div class="small">${esc(c.fonction)}</div>` : ''}${c.service ? `<div class="small mut">${esc(c.service)}</div>` : ''}${c.uai ? `<div class="small mut">UAI ${esc(c.uai)}${c.adresse ? ' · ' + GPS.lien(c.adresse) : ''}</div>` : (c.adresse && !c.std ? `<div class="small mut">${GPS.lien(c.adresse)}</div>` : '')}</div>
       <div class="small" style="flex:1 1 210px;min-width:0;overflow-wrap:anywhere">${Contacts.coords(c) || '<span class="mut">pas de coordonnées directes</span>'}</div>
       <div class="small" style="flex:1 1 220px;min-width:0">${Contacts.badge(c)}${c.majLe ? `<div class="mut">✎ modifiée le ${fmtDate(c.majLe)}${c.majPar ? ' par ' + esc(c.majPar) : ''}</div>` : ''}${enAtt ? '<div><span class="tag v">proposition en attente de validation</span></div>' : ''}${c.note ? `<div class="mut">${esc(c.note)}</div>` : ''}<div class="mut" style="font-size:.72rem">Source : ${esc(c.source || 'non précisée')}</div></div>
       ${ed ? `<div class="nowrap"><button class="btn sm sec" title="Modifier / mettre à jour" onclick="Contacts.editer('${c.id}')">✎</button> <button class="btn sm ghost" title="Je viens de vérifier : information à jour" onclick="Contacts.verifier('${c.id}')">✔</button></div>` : ''}</div>`;
@@ -260,7 +260,7 @@ const Contacts = {
     const vis = l.slice(0, Contacts.lim); let grp = '', html = '';
     vis.forEach(c => {
       const g = f.tri === 'cat' ? c.cat + ' — ' + (c.entite || '') : '';
-      if (g !== grp) { if (grp) html += '</div>'; html += `<div class="card"><h3 style="margin:0 0 .3rem;color:#601080">${esc(c.entite || c.cat)}</h3><div class="small mut">${esc(c.cat)}${c.dep ? ' · ' + esc(c.dep) : ''}${c.std && f.tri === 'cat' ? ' · standard <a href="tel:' + esc(phoneIntl(c.std)) + '">' + esc(c.std) + '</a>' : ''}${c.adresse && !c.uai ? ' · ' + esc(c.adresse) : ''}</div>`; grp = g || 'x'; }
+      if (g !== grp) { if (grp) html += '</div>'; html += `<div class="card"><h3 style="margin:0 0 .3rem;color:#601080">${esc(c.entite || c.cat)}</h3><div class="small mut">${esc(c.cat)}${c.dep ? ' · ' + esc(c.dep) : ''}${c.std && f.tri === 'cat' ? ' · standard <a href="tel:' + esc(phoneIntl(c.std)) + '">' + esc(c.std) + '</a>' : ''}${c.adresse && !c.uai ? ' · ' + GPS.lien(c.adresse) : ''}</div>`; grp = g || 'x'; }
       html += Contacts.carte(c, enAtt.has(c.id));
     });
     if (grp) html += '</div>';

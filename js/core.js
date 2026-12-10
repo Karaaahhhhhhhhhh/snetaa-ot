@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-10 n°127';
+const APP_VERSION = '2026-12-10 n°128';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -628,6 +628,31 @@ const Auth = {
     ['click', 'keydown', 'touchstart'].forEach(e => document.addEventListener(e, reset, { passive: true })); reset();
   },
   async importPaquet() { if ((typeof Votants !== "undefined" && Votants)) Votants.ouvrirPaquetDepuisLogin(); }
+};
+
+/* ---------- n°128 : adresse cliquable → application GPS ---------- */
+const GPS = {
+  lien(adr, txt) { if (!adr) return ''; return `<a href="#" class="gps" data-adr="${esc(adr)}" onclick="GPS.ouvrir(this.dataset.adr);return false" title="Itinéraire dans une application GPS">📍 ${esc(txt || adr)}</a>`; },
+  urls(adr) {
+    const q = encodeURIComponent(adr);
+    return {
+      google: 'https://www.google.com/maps/dir/?api=1&destination=' + q,
+      waze: 'https://waze.com/ul?q=' + q + '&navigate=yes',
+      apple: 'https://maps.apple.com/?daddr=' + q,
+      geo: 'geo:0,0?q=' + q
+    };
+  },
+  ios() { return /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  android() { return /Android/i.test(navigator.userAgent); },
+  ouvrir(adr) {
+    const u = GPS.urls(adr), b = (h, t, sub) => `<a class="btn sec" style="display:block;text-align:left;margin:.35rem 0;text-decoration:none" href="${h}" target="_blank" rel="noopener" onclick="setTimeout(()=>UI.close(),300)">${t}${sub ? `<span class="small mut" style="display:block">${sub}</span>` : ''}</a>`;
+    const html = `<p class="small mut" style="margin-top:0">${esc(adr)}</p>` +
+      (GPS.android() ? b(u.geo, '📱 Choisir mon application GPS', 'Le téléphone propose les applis installées') : '') +
+      b(u.google, '🗺 Google Maps') + b(u.waze, '🚗 Waze') +
+      (GPS.ios() ? b(u.apple, '🍎 Plans (Apple)') : '') +
+      `<button class="btn sec" style="display:block;width:100%;text-align:left;margin:.35rem 0" onclick="UI.close();copyText(${esc(JSON.stringify(adr))})">📋 Copier l'adresse</button>`;
+    UI.modal('Itinéraire vers…', html, [{ label: 'Fermer' }], { nofocus: true });
+  }
 };
 
 /* ---------- Interface ---------- */
