@@ -120,6 +120,10 @@ function ptLabel(p,u=ME){if(!p)return "";if(p.k==="dom"){const a=prof(u).adresse
   if(p.k==="etab"){const e=etabDe(p.ref);return e?e.nom+(e.ville?" ("+e.ville+")":""):(p.label||p.ref)}
   if(p.k==="lieu"){const l=lieux().find(x=>x.id===p.ref);return l?l.nom+(l.ville?" ("+l.ville+")":""):(p.label||"")}
   return p.adr||p.label||"";}
+/* escale de covoiturage : libellé « Covoiturage : Prénom NOM (ville) » (l'adresse complète ne sert qu'au calcul des km) */
+const ptLabelBase=ptLabel;
+ptLabel=function(p,u){const b=p&&p.k==="adr"&&p.nomCovoit?p.nomCovoit:ptLabelBase(p,u);return p&&p.covoit?"Covoiturage : "+b:b};
+function adhAdresse(x){return [x.adresse,[x.cp,x.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
 function lieux(){return typeof ReuDocs!=="undefined"?ReuDocs.lieux():(conf().lieux=conf().lieux||[])}
 async function coordPt(p){
   if(p.k==="etab"){const e=etabDe(p.ref);if(e&&Geo.coordOk(e))return{lat:+e.lat,lon:+e.lon};if(e){const g=await Geo.etab(e);e.lat=g.lat;e.lon=g.lon;return g}}
@@ -641,6 +645,7 @@ function page(){
     <input type="file" id="fileIn" accept="image/*,application/pdf" multiple hidden>
     <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
     <input type="file" id="restoreIn" accept=".json,application/json" hidden>
+    <datalist id="frAdh">${P.visibles().filter(x=>!x.archive&&adhAdresse(x)).sort((a,b)=>P.full(a).localeCompare(P.full(b))).map(x=>`<option value="${esc(P.full(x)+" — "+(x.ville||P.etab(x)||"")+" #"+x.id)}">`).join("")}</datalist>
     <datalist id="frEtabs">${D.etablissements.filter(e=>!e.service).map(e=>`<option value="${esc(e.nom+" — "+(e.ville||"")+" · "+e.uai)}">`).join("")}</datalist>
   </div>`;
   renderView();
@@ -691,8 +696,11 @@ function ptSelect(d,idx,p,placeholder){
     ${lieux().length?`<optgroup label="Lieux de réunion">${lieux().map(l=>`<option value="lieu:${esc(l.id)}" ${v==="lieu:"+l.id?"selected":""}>${esc(l.nom+(l.ville?" ("+l.ville+")":""))}</option>`).join("")}</optgroup>`:""}
     ${serv.length?`<optgroup label="Rectorat et DSDEN">${serv.map(e=>`<option value="etab:${esc(e.uai)}" ${v==="etab:"+e.uai?"selected":""}>${esc(e.nom)}</option>`).join("")}</optgroup>`:""}
     ${autreEtab?`<option value="etab:${esc(p.ref)}" selected>${esc(ptLabel(p))}</option>`:""}
-    <option value="autreEtab">Autre établissement…</option><option value="adr" ${v==="adr"?"selected":""}>Autre adresse…</option></select>
-    ${p&&p.k==="adr"?`<input type="text" data-ptadr="${d.id}|${idx}" value="${esc(p.adr||"")}" placeholder="N°, rue, code postal, ville" style="margin-top:6px">`:""}
+    <option value="autreEtab">Autre établissement…</option><option value="adh" ${p&&p.k==="adr"&&p.pid?"selected":""}>Domicile d'un adhérent ou collègue (covoiturage)…</option><option value="adr" ${v==="adr"&&!(p&&p.pid)?"selected":""}>Autre adresse…</option></select>
+    ${p&&p._adh?`<input list="frAdh" data-ptadh="${d.id}|${idx}" placeholder="Tape le nom de la personne prise en covoiturage" style="margin-top:6px">`:""}
+    ${p&&p.k==="adr"&&p.pid?`<div class="small mut" style="margin-top:4px">📍 ${esc(p.adr)}</div>`:""}
+    ${p&&idx!==0&&idx!=="0"&&idx!=="ret"?`<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" data-ptcovoit="${d.id}|${idx}" ${p.covoit?"checked":""}> escale de covoiturage (prise ou dépose d'un collègue)</label>`:""}
+    ${p&&p.k==="adr"&&!p.pid&&!p._adh?`<input type="text" data-ptadr="${d.id}|${idx}" value="${esc(p.adr||"")}" placeholder="N°, rue, code postal, ville" style="margin-top:6px">`:""}
     ${p&&p._choix?`<input list="frEtabs" data-ptetab="${d.id}|${idx}" placeholder="Tape le nom ou la ville de l'établissement" style="margin-top:6px">`:""}`;
 }
 function legsHtml(f,d){
@@ -1094,9 +1102,14 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="cutMode"){st.cutMode=t.value;try{localStorage.setItem("fs-cut",t.value)}catch(_){}return}
   if(t.dataset.assign){assignPiece(t.dataset.assign,t.value);return}
   if(t.dataset.pt&&f){const [id,idx]=t.dataset.pt.split("|");const d=f.deps.find(x=>x.id===id);if(!d)return;const v=t.value;
+    if(v==="adh"){const p={k:"adr",adr:"",_adh:1,covoit:true};if(idx==="ret")d.retour=p;else{d.pts=d.pts||[];d.pts[+idx]=p}renderView();const i=document.querySelector(`[data-ptadh="${id}|${idx}"]`);i&&i.focus();return}
     if(v==="autreEtab"){const p={k:"etab",ref:"",_choix:1};if(idx==="ret")d.retour=p;else{d.pts=d.pts||[];d.pts[+idx]=p}renderView();const i=document.querySelector(`[data-ptetab="${id}|${idx}"]`);i&&i.focus();return}
     const p=!v?null:v==="dom"?{k:"dom"}:v==="monetab"?{k:"etab",ref:pr.uai}:v==="adr"?{k:"adr",adr:""}:v.startsWith("lieu:")?{k:"lieu",ref:v.slice(5)}:{k:"etab",ref:v.slice(5)};
     setPt(f,d,idx,p);return}
+  if(t.dataset.ptadh&&f){const [id,idx]=t.dataset.ptadh.split("|");const d=f.deps.find(x=>x.id===id);const m=t.value.match(/#(\w+)\s*$/);const x=m&&P.get(m[1]);
+    if(!d||!x){UI.toast("Choisis la personne dans la liste proposée","r");return}const a=adhAdresse(x);if(!a){UI.toast("Pas d'adresse sur la fiche de "+P.full(x)+" : choisis « Autre adresse… »","r");return}
+    setPt(f,d,idx,{k:"adr",adr:a,pid:x.id,nomCovoit:(x.prenom+" "+x.nom).trim()+(x.ville?" ("+x.ville+")":""),covoit:true});return}
+  if(t.dataset.ptcovoit&&f){const [id,idx]=t.dataset.ptcovoit.split("|");const d=f.deps.find(x=>x.id===id);const p=d&&(idx==="ret"?d.retour:(d.pts||[])[+idx]);if(p){p.covoit=t.checked;rebuildLegs(d);touch(f);renderView()}return}
   if(t.dataset.ptadr&&f){const [id,idx]=t.dataset.ptadr.split("|");const d=f.deps.find(x=>x.id===id);if(d)setPt(f,d,idx,{k:"adr",adr:t.value.trim()});return}
   if(t.dataset.ptetab&&f){const [id,idx]=t.dataset.ptetab.split("|");const d=f.deps.find(x=>x.id===id);const m=t.value.match(/·\s*(\w{7,8})\s*$/);if(d&&m)setPt(f,d,idx,{k:"etab",ref:m[1]});else UI.toast("Choisis l'établissement dans la liste proposée","r");return}
   if(t.dataset.ret&&f){const d=f.deps.find(x=>x.id===t.dataset.ret);if(!d)return;if(t.value==="autre"){d.retour=d.retour||{k:"dom"}}else d.retour=null;rebuildLegs(d);touch(f);renderView();autoCalc(f,d);return}
