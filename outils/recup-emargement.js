@@ -27,15 +27,24 @@
   document.body.appendChild(box); box.querySelector('#__re_s').onclick = () => { stop = true; };
   const info = t => { box.querySelector('#__re_i').textContent = t; };
   // revenir à la page 1 si on est plus loin (liste « Pages : [n] de N »)
-  const selPage = [...document.querySelectorAll('select')].find(x => x.options.length > 1 && [...x.options].every(o => /^\d+$/.test(o.text.trim())) && (() => { let e = x; for (let i = 0; i < 4 && e; i++, e = e.parentElement) if (/Pages?\s*:/i.test(e.innerText || '')) return true; return false; })());
-  if (selPage && selPage.selectedIndex > 0) {
-    info('Retour à la page 1…');
-    const av = (table() ? donnees(table()).map(txt).join('|') : ''); selPage.selectedIndex = 0; selPage.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); if (tt && donnees(tt).map(txt).join('|') !== av) break; }
+  const selPage = [...document.querySelectorAll('select')].find(x => x.options.length > 1 && [...x.options].every((o, i) => +o.text.trim() === i + 1) && (() => { let e = x; for (let i = 0; i < 4 && e; i++, e = e.parentElement) if (/Pages?\s*:/i.test(e.innerText || '')) return true; return false; })());
+  const attendreChangement = async av => { for (let i = 0; i < 300; i++) { await pause(200); const tt = table(); if (tt && donnees(tt).map(txt).join('|') !== av) return true; } return false; };
+  const contenu = () => (table() ? donnees(table()).map(txt).join('|') : '');
+  /* nombre de lignes par page : le plus grand proposé (moins de pages = plus rapide et plus sûr) */
+  const selTaille = [...document.querySelectorAll('select')].find(x => x !== selPage && x.options.length > 1 && x.options.length <= 10 && [...x.options].every(o => [5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 500, 1000].includes(+o.text.trim())) && Math.max(...[...x.options].map(o => +o.text.trim())) >= 25);
+  if (selTaille) { let mi = 0; [...selTaille.options].forEach((o, i) => { if (+o.text.trim() > +selTaille.options[mi].text.trim()) mi = i; }); if (selTaille.selectedIndex !== mi) { info('Affichage du maximum de lignes par page…'); const av = contenu(); selTaille.selectedIndex = mi; selTaille.dispatchEvent(new Event('change', { bubbles: true })); await attendreChangement(av); } }
+  /* page de départ : page 1, ou reprise là où une lecture précédente s'est arrêtée */
+  const selP = () => [...document.querySelectorAll('select')].find(x => x.options.length > 1 && [...x.options].every((o, i) => +o.text.trim() === i + 1) && (() => { let e = x; for (let i = 0; i < 4 && e; i++, e = e.parentElement) if (/Pages?\s*:/i.test(e.innerText || '')) return true; return false; })());
+  let sp = selP(); const suite = window.__recupSuite || 0;
+  if (sp && suite > 1 && suite <= sp.options.length && confirm('La lecture précédente s\'est arrêtée avant la fin. Reprendre à la page ' + suite + ' sur ' + sp.options.length + ' ?\n(OK = reprendre, Annuler = tout relire depuis la page 1)')) {
+    info('Aller à la page ' + suite + '…'); const av = contenu(); sp.selectedIndex = suite - 1; sp.dispatchEvent(new Event('change', { bubbles: true })); await attendreChangement(av);
+  } else if (sp && sp.selectedIndex > 0) {
+    info('Retour à la page 1…'); const av = contenu(); sp.selectedIndex = 0; sp.dispatchEvent(new Event('change', { bubbles: true })); await attendreChangement(av);
   }
+  sp = selP(); const pageDebut = sp ? sp.selectedIndex + 1 : 1;
   const t0 = table(); if (!t0) { box.remove(); window.__recupEmarg = 0; alert('Aucun tableau « Nom / Prénom » trouvé. Lance d\'abord la recherche (case « Emargé » cochée), attends l\'affichage du tableau, puis reclique sur le favori.'); return; }
   let entetes = null; const vues = new Map(); let page = 0; let incomplet = '';
-  const nbPages = selPage ? selPage.options.length : 0;
+  const nbPages = sp ? sp.options.length : 0; const derniere = () => pageDebut + page - 1;
   while (true) {
     page++;
     const t = table(); if (!t) break;
@@ -49,11 +58,8 @@
     const avant = ls.map(txt).join('|');
     n.click();
     let ok = false;
-    for (let essai = 0; essai < 2 && !ok; essai++) {
-      if (essai) { info(`Page ${page + 1} lente à venir : nouvel essai…`); const n2 = suivant(); if (n2 && !inactif(n2)) n2.click(); }
-      for (let i = 0; i < 300; i++) { await pause(150 + Math.random() * 100); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } if (!stop && i % 20 === 19) info(`Page ${page} lue · ${vues.size} personnes · attente de la page ${page + 1}…`); }
-    }
-    if (!ok) { if (nbPages && page < nbPages) incomplet = `arrêt page ${page} sur ${nbPages} (le portail ne répondait plus)`; break; }
+    for (let i = 0; i < 400; i++) { await pause(150 + Math.random() * 100); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } if (stop) break; if (i % 20 === 19) info(`Page ${derniere()} lue · ${vues.size} personnes · le portail est lent, attente de la page ${derniere() + 1}…`); }
+    if (!ok) { if (nbPages && derniere() < nbPages) incomplet = `arrêt page ${derniere()} sur ${nbPages} (le portail ne répondait plus)`; break; }
     if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
     const att = Math.round(3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0)); // en millisecondes // 3 à 7 s, et une pause plus longue de temps en temps
     const fin = performance.now() + att; // durée au millième près (ex. 3,256 s), sans arrondi
@@ -63,13 +69,14 @@
   }
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
   const csv = '﻿' + [entetes, ...vues.values()].map(r => r.map(q).join(';')).join('\r\n');
-  if (!incomplet && nbPages && page < nbPages && !stop) incomplet = `${page} pages lues sur ${nbPages}`;
-  if (stop && nbPages && page < nbPages) incomplet = `interrompu à la page ${page} sur ${nbPages}`;
+  if (!incomplet && nbPages && derniere() < nbPages && !stop) incomplet = `lu jusqu'à la page ${derniere()} sur ${nbPages}`;
+  if (stop && nbPages && derniere() < nbPages) incomplet = `interrompu à la page ${derniere()} sur ${nbPages}`;
+  window.__recupSuite = incomplet ? derniere() + 1 : 0;
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'emargement_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0') + (incomplet ? '_INCOMPLET' : '') + '.csv';
+  a.download = 'emargement_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0') + (pageDebut > 1 || incomplet ? '_p' + pageDebut + '-' + derniere() : '') + (incomplet ? '_INCOMPLET' : '') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
-  info(incomplet ? `⚠ LISTE INCOMPLÈTE (${incomplet}) : ${vues.size} personnes. Fichier téléchargé, mais relance le favori plus tard pour avoir tout le monde.` : `Terminé : ${vues.size} personnes sur ${page} page(s)${nbPages ? ' (toutes les pages)' : ''}. Fichier téléchargé.`);
+  info(incomplet ? `⚠ LISTE INCOMPLÈTE (${incomplet}) : ${vues.size} personnes. Fichier téléchargé. Reclique sur le favori : il proposera de reprendre à la page ${derniere() + 1}, puis importe les deux fichiers ensemble.` : `Terminé : ${vues.size} lignes, pages ${pageDebut} à ${derniere()}${nbPages ? ' sur ' + nbPages + (pageDebut === 1 ? ' (liste complète)' : ' (fin de la liste)') : ''}. Fichier téléchargé.`);
   box.querySelector('#__re_s').textContent = 'Fermer'; box.querySelector('#__re_s').onclick = () => box.remove();
   window.__recupEmarg = 0;
 })();
