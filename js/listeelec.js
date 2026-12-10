@@ -53,8 +53,8 @@ const LE = {
     if (ch && votants.length) await Votants.croiser(votants, { fichier: fs.map(f => f.name).join(', ') }, 'votants');
     // mise à jour des fiches (affectation, statut, civilité) : la liste d'émargement est la source la plus récente → appliquée d'office
     if (can('vot.modifier')) {
-      const reint = Controle.reintegrer(), nRep = Controle.reporterTous();
-      if (reint.length || nRep) await UI.modal('Cahier de votants remis à jour', `${reint.length ? `<p><b>${plural(reint.length, 'personne retirée du cahier a été réintégrée', 'personnes retirées du cahier ont été réintégrées')}</b> : elles figurent dans la liste importée${reint.some(p => p.vote.aVote || Object.keys(p.vote.scrutins || {}).length) ? ', et leurs votes ont été repris' : ''}.</p><p class="small">${reint.slice(0, 30).map(p => esc(P.full(p)) + ' <span class="mut">(retirée pour : ' + esc(p.vote.reintegre.motifRetrait) + ')</span>').join('<br>')}${reint.length > 30 ? '<br>…' : ''}</p>` : ''}${nRep ? `<p>${plural(nRep, 'fiche retrouvée par rapprochement a reçu ses votes', 'fiches retrouvées par rapprochement ont reçu leurs votes')} de la liste.</p>` : ''}`, [{ label: 'OK', value: true }]);
+      const nRep = Controle.reporterTous(), ret = Controle.retrouvees();
+      if (nRep || ret.length) await UI.modal('Cahier de votants', `${nRep ? `<p>${plural(nRep, 'fiche retrouvée par rapprochement a reçu ses votes', 'fiches retrouvées par rapprochement ont reçu leurs votes')} de la liste.</p>` : ''}${ret.length ? `<p class="small">${plural(ret.length, 'personne que tu as retirée du cahier figure', 'personnes que tu as retirées du cahier figurent')} dans la liste importée : <b>elles restent retirées</b>. Pour en remettre, va dans « 🔎 Contrôle cahier ↔ liste », tableau des personnes retirées.</p>` : ''}`, [{ label: 'OK', value: true }]);
     }
     if (can('adh.modifier')) {
       const R = MajLE.analyser(); MajLE.majElec(R); const r = MajLE.appliquer(true);
@@ -308,13 +308,8 @@ const Controle = {
     log('Électeurs validés à la main', plural(n, 'personne')); D.meta.equipeModif = nowISO(); Controle.sel.clear(); save();
     UI.toast(plural(n, 'personne validée', 'personnes validées') + ' comme électeur', 'g'); UI.renderNav(); App.route();
   },
-  /* personnes retirées du cahier mais présentes dans la liste importée : remises d'office (et leurs votes repris) */
-  reintegrer() {
-    Controle.invalider(); const l = Controle.retires().filter(p => { const x = Controle.trouve(p); return x && !x.manuel; });
-    l.forEach(p => { p.vote.reintegre = { date: nowISO(), motifRetrait: p.vote.horsListe.motif }; delete p.vote.horsListe; const x = Controle.trouve(p); if (x && x.nv) Controle.reporterVotes(p, x); P.touch(p); });
-    if (l.length) { log('Réintégrées dans le cahier (présentes dans la liste électorale)', l.map(p => P.full(p)).join(', ')); D.meta.equipeModif = nowISO(); save(); }
-    return l;
-  },
+  /* personnes que l'utilisateur a retirées du cahier mais qui figurent dans la liste importée : JAMAIS remises d'office (choix de l'utilisateur respecté) */
+  retrouvees() { Controle.invalider(); return Controle.retires().filter(p => { const x = Controle.trouve(p); return x && !x.manuel; }); },
   verifierSel() { Controle.verifier([...Controle.sel]); },
   annulerVerif(id) { Controle.invalider(); const p = P.get(id); if (!p) return; delete p.leVerifie; P.touch(p); save(); App.route(); },
   cocherAge() {
@@ -348,7 +343,7 @@ const Controle = {
       <div class="toolbar"><a class="btn sec" href="#/liste-electorale">🗳 Électeurs & émargement</a></div></div>`;
     if (!L.length) { $('#main').innerHTML = h + `<div class="alert w">Aucune liste électorale importée sur cet appareil : importe d'abord les fichiers <b>emargement_….csv</b> (« Non émargé » et « Émargé ») dans <a href="#/liste-electorale">Électeurs & émargement</a>.</div>`; return; }
     if (!non) h += `<div class="alert r"><b>Attention : seuls les émargés ont été importés.</b> Une personne absente peut simplement ne pas avoir encore voté. Importe la liste <b>« Non émargé »</b> avant de retirer qui que ce soit.</div>`;
-    Controle.invalider(); const reint = Controle.reintegrer(); if (reint.length) UI.toast(plural(reint.length, 'personne retirée réintégrée', 'personnes retirées réintégrées') + ' dans le cahier : elles figurent dans la liste électorale', 'g');
+    Controle.invalider();
     const nRep = Controle.reporterTous(); if (nRep) UI.toast(plural(nRep, 'fiche retrouvée par rapprochement', 'fiches retrouvées par rapprochement') + ' : votes de la liste reportés', 'g');
     const ab = Controle.absents(), re = Controle.retires();
     const dl = `<datalist id="ctl_motifs">${Controle.MOTIFS.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
