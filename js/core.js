@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-10 n°122';
+const APP_VERSION = '2026-12-10 n°123';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -68,8 +68,12 @@ function normPhone(v) {
 function phoneIntl(v) { const s = String(v || '').replace(/\D/g, ''); return /^0\d{9}$/.test(s) ? '+33' + s.slice(1) : s; }
 function isMobile(v) { let d = String(v || '').replace(/\D/g, ''); if (/^33\d{9}$/.test(d)) d = '0' + d.slice(2); else if (/^0033\d{9}$/.test(d)) d = '0' + d.slice(4); return /^0[67]\d{8}$/.test(d); }
 /* tous les numéros d'une personne (portable, fixe, autres), sans doublon, portables d'abord */
-function telsDe(p) {
-  const l = [], vu = new Set(), add = (n, src) => { n = String(n || '').trim(); const k = n.replace(/\D/g, '').slice(-9); if (!n || !k || vu.has(k)) return; vu.add(k); l.push({ n, mobile: isMobile(n), src }); };
+/* informations déclarées fausses sur une fiche : p.faux[clé] = { champ, valeur, date, par, note, signale } */
+function cleFaux(type, v) { return type === 'tel' ? 'tel:' + String(v || '').replace(/\D/g, '').slice(-9) : type === 'mail' ? 'mail:' + normEmail(v) : 'adr:' + norm(v); }
+function estFaux(p, type, v) { return !!(p && p.faux && v && p.faux[cleFaux(type, v)]); }
+function fauxListe(p) { return Object.entries((p && p.faux) || {}).map(([k, x]) => Object.assign({ k }, x)); }
+function telsDe(p, avecFaux) {
+  const l = [], vu = new Set(), add = (n, src) => { n = String(n || '').trim(); const k = n.replace(/\D/g, '').slice(-9); if (!n || !k || vu.has(k) || (!avecFaux && estFaux(p, 'tel', n))) return; vu.add(k); l.push({ n, mobile: isMobile(n), src }); };
   add(p.telPortable, 'portable'); add(p.telFixe, 'fixe'); (p.telsAutres || []).forEach(t => add(t, 'autre'));
   return l.sort((a, b) => b.mobile - a.mobile);
 }
@@ -443,7 +447,7 @@ function majPonctuelles() {
    Pendant les élections, la propagande syndicale ne peut pas être envoyée sur l'adresse professionnelle (ac-xxx.fr). */
 const Mails = {
   acad(m) { return /@(ac-[a-z0-9-]+\.fr|education\.gouv\.fr|ac-[a-z0-9-]+\.education\.fr)\s*$/i.test(String(m || '').trim()); },
-  toutes(p) { return Array.from(new Set([p.email, p.emailPro, ...String(p.emailsAutres || '').split(/[;,\s]+/)].join(' ').split(/[;,\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x)))); },
+  toutes(p, avecFaux) { return Array.from(new Set([p.email, p.emailPro, ...String(p.emailsAutres || '').split(/[;,\s]+/)].join(' ').split(/[;,\s]+/).map(x => x.trim()).filter(x => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x) && (avecFaux || !estFaux(p, 'mail', x))))); },
   perso(p) { return Mails.toutes(p).find(m => !Mails.acad(m)) || ''; },
   type(p) { const l = Mails.toutes(p); return !l.length ? 'aucun' : l.some(m => !Mails.acad(m)) ? 'perso' : 'acad'; }
 };
@@ -826,7 +830,8 @@ App.routes[''] = function () {
     <div class="tile o" onclick="App.go('adhesions-attente')"><div class="n">${SuiviAdh.liste().length}</div><div class="l">adhésions en attente${SuiviAdh.dus().length ? ' (' + SuiviAdh.dus().length + ' à relancer)' : ''}</div></div>
     ${can('adh.historique') ? `<div class="tile b" onclick="App.go('interventions')"><div class="n">${Interv.ouvertes().length}</div><div class="l">interventions en cours</div></div>` : ''}
     <div class="tile v" onclick="App.go('votants')"><div class="n">${vis.filter(p => p.categorie === 'sympathisant').length}</div><div class="l">sympathisants</div></div>
-    <div class="tile b" onclick="Adh.filtreRapide('emailInvalide')"><div class="n">${vis.filter(p => p.emailInvalide).length}</div><div class="l">adresses mail en erreur</div></div>`;
+    <div class="tile b" onclick="Adh.filtreRapide('emailInvalide')"><div class="n">${vis.filter(p => p.emailInvalide).length}</div><div class="l">adresses mail en erreur</div></div>
+    ${(() => { const n = vis.filter(p => fauxListe(p).length).length; return n ? `<div class="tile r" onclick="Adh.filtreRapide('faux')"><div class="n">${n}</div><div class="l">fiches avec des données déclarées fausses (à recontacter autrement)</div></div>` : ''; })()}`;
   if (can('adh.national')) h += `<div class="tile" onclick="App.go('national')"><div class="n">${Adh.countDiffs()}</div><div class="l">fiches modifiées à signaler au national</div></div>`;
   if (can('vot.voir')) h += `<div class="tile g" onclick="App.go('bilan')"><div class="n">${votes}</div><div class="l">de nos contacts ont voté</div></div>`;
   if (can('frais.valider')) h += `<div class="tile o" onclick="App.go('frais')"><div class="n">${Frais.aTraiter()}</div><div class="l">déclarations de frais à traiter</div></div>`;

@@ -25,7 +25,7 @@ const Votants = {
       <p>${telsHtml(p, ' · ') || '<span class="mut">pas de téléphone sur la fiche</span>'}</p>`, [{ label: 'Fermer' }, ...(can('vot.modifier') ? [{ label: '+ Noter le contact', onClick: () => { setTimeout(() => Votants.contact(pid), 50); } }] : [])], { wide: true });
   },
   /* ni portable ni adresse mail personnelle valide : à contacter autrement (fixe, établissement, collègue, S1…) */
-  injoignable(p) { return !(mobileDe(p) || p.telPortable || isMobile(p.telFixe)) && !(Mails.perso(p) && !p.emailInvalide); },
+  injoignable(p) { return !(mobileDe(p)) && !(Mails.perso(p) && !p.emailInvalide); },
   voirInjoignables(ids) {
     const ps = (ids ? ids.map(P.get).filter(Boolean) : Votants.vis()).filter(Votants.injoignable);
     if (!ps.length) return UI.toast('Tout le monde a un portable ou une adresse mail personnelle', 'g');

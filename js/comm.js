@@ -305,14 +305,14 @@ Bonjour {prenom},
         <div><b>Copier les adresses</b><p class="small mut">Pour les coller dans ta messagerie.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>Comm.adr(p)).join(', '))">Copier ${cible.length} adresses</button></div></div>`
         : `<div class="grid g2"><div><b>Un par un depuis le téléphone</b><p class="small mut">Sur mobile, chaque bouton ouvre l'application SMS avec le texte personnalisé.</p><button class="btn sm" onclick="Comm.unParUn()">Voir la liste</button></div>
         <div><b>📲 Préparer pour le téléphone</b><p class="small mut">Prépare ici tous les SMS personnalisés ; tu les envoies ensuite depuis ton téléphone (via la sauvegarde Dropbox).</p><button class="btn sm" onclick="SmsPrep.preparer()">Préparer ${cible.length} SMS</button></div>
-        <div><b>Copier numéros et texte</b><p class="small mut">Pour un envoi groupé depuis ton téléphone ou un service d'envoi de SMS.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>p.telPortable||p.telFixe).join(', '))">Copier les numéros</button> <button class="btn sm sec" onclick="Comm.csv()">CSV personnalisé</button></div></div>`}`;
+        <div><b>Copier numéros et texte</b><p class="small mut">Pour un envoi groupé depuis ton téléphone ou un service d'envoi de SMS.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>mobileDe(p)||(telsDe(p)[0]||{}).n||'').join(', '))">Copier les numéros</button> <button class="btn sm sec" onclick="Comm.csv()">CSV personnalisé</button></div></div>`}`;
     Comm.st.cible = cible;
     UI.modal('Envoyer un ' + (st.canal === 'sms' ? 'SMS' : 'mail') + ' type', html, [{ label: 'Fermer' }, { label: '✓ Noter l\'envoi dans les fiches', onClick: () => { Comm.noter(); } }], { wide: true, nofocus: true });
   },
   /* répartition SMS / mail des personnes joignables par les deux canaux (évite les doublons) */
   repartir() {
     const st = Comm.st; st.rep = st.rep || {}; if (!st.repDef) st.repDef = 'sms';
-    const m = p => !!(Comm.adr(p) && !p.emailInvalide), t = p => !!(mobileDe(p) || p.telPortable || isMobile(p.telFixe));
+    const m = p => !!(Comm.adr(p) && !p.emailInvalide), t = p => !!(mobileDe(p));
     const R = { deux: [], mailSeul: [], smsSeul: [], aucun: [], mail: [], sms: [] };
     st.ps.forEach(p => {
       const a = m(p), b = t(p);
@@ -341,24 +341,24 @@ Bonjour {prenom},
       <div class="small" style="margin:.4rem 0">📱 SMS seulement possible : <b>${R.smsSeul.length}</b> · ✉ mail seulement possible : <b>${R.mailSeul.length}</b> · joignables par les deux : <b>${R.deux.length}</b>${R.aucun.length ? ` · <a href="#" style="color:#C80030;font-weight:600" onclick="event.preventDefault();Votants.voirInjoignables(${esc(JSON.stringify(R.aucun.map(p => p.id)))})">📵 ni portable ni mail perso : ${R.aucun.length} → voir la liste</a>` : ''}</div>
       ${R.deux.length ? `<div class="toolbar" style="margin:.3rem 0"><span class="small">Pour les ${R.deux.length} joignables par les deux, tout mettre en :</span>
         <button class="btn sm ${st.repDef === 'sms' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('sms')">📱 SMS</button><button class="btn sm ${st.repDef === 'mail' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('mail')">✉ Mail</button><button class="btn sm ${st.repDef === 'deux' && !Object.keys(st.rep).length ? '' : 'sec'}" onclick="Comm.toutRep('deux')">Les deux</button></div>
-      <div class="tablewrap" style="max-height:240px;overflow:auto"><table data-notx="1"><tbody>${R.deux.map(p => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(mobileDe(p) || p.telPortable || p.telFixe || '')} · ${esc(Comm.adr(p))}</div></td><td class="nowrap"><span class="seg" data-rep="${p.id}">${btn(p, 'sms', '📱 SMS')}${btn(p, 'mail', '✉ Mail')}${btn(p, 'deux', 'Les deux')}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="tablewrap" style="max-height:240px;overflow:auto"><table data-notx="1"><tbody>${R.deux.map(p => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(mobileDe(p) || (telsDe(p)[0] || {}).n || '' || '')} · ${esc(Comm.adr(p))}</div></td><td class="nowrap"><span class="seg" data-rep="${p.id}">${btn(p, 'sms', '📱 SMS')}${btn(p, 'mail', '✉ Mail')}${btn(p, 'deux', 'Les deux')}</span></td></tr>`).join('')}</tbody></table></div>` : ''}
       </details>`;
   },
   adr(p) { return Comm.st && Comm.st.exclAcad === false ? (p.email || Mails.toutes(p)[0] || '') : Mails.perso(p); },
   lien(p) {
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {};
-    if (Comm.st.canal === 'sms') { const t = phoneIntl(mobileDe(p) || p.telPortable || p.telFixe); return 'sms:' + t + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(Comm.corps(p)); }
+    if (Comm.st.canal === 'sms') { const t = phoneIntl(mobileDe(p) || (telsDe(p)[0] || {}).n || ''); return 'sms:' + t + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(Comm.corps(p)); }
     return mailto(Comm.adr(p), Comm.remplir(mo.objet, p), Comm.corps(p));
   },
   unParUn() {
     Comm.memoriser('un par un');
     const l = Comm.st.cible;
-    UI.modal('Envoi un par un', `<div class="tablewrap" style="max-height:60vh"><table><tbody>${l.map((p, i) => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(Comm.st.canal === 'sms' ? (p.telPortable || p.telFixe) : Comm.adr(p))}</div></td><td class="right"><a class="btn sm" href="${esc(Comm.lien(p))}" target="_blank" rel="noopener" onclick="Comm.noter(['${p.id}']);this.textContent='✓ envoyé';this.classList.add('ok')">${Comm.st.canal === 'sms' ? 'SMS' : 'Mail'}</a></td></tr>`).join('')}</tbody></table></div>`, [{ label: 'Fermer' }], { wide: true });
+    UI.modal('Envoi un par un', `<div class="tablewrap" style="max-height:60vh"><table><tbody>${l.map((p, i) => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(Comm.st.canal === 'sms' ? (mobileDe(p) || (telsDe(p)[0] || {}).n || '') : Comm.adr(p))}</div></td><td class="right"><a class="btn sm" href="${esc(Comm.lien(p))}" target="_blank" rel="noopener" onclick="Comm.noter(['${p.id}']);this.textContent='✓ envoyé';this.classList.add('ok')">${Comm.st.canal === 'sms' ? 'SMS' : 'Mail'}</a></td></tr>`).join('')}</tbody></table></div>`, [{ label: 'Fermer' }], { wide: true });
   },
   csv() {
     Comm.memoriser('publipostage CSV');
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {};
-    exportCSV((Comm.st.canal === 'sms' ? 'sms_' : 'publipostage_') + todayISO() + '.csv', Comm.st.cible.map(p => Comm.st.canal === 'sms' ? { Telephone: phoneIntl(p.telPortable || p.telFixe), Prenom: p.prenom, Nom: p.nom, Texte: Comm.corps(p) } : { Email: Comm.adr(p), Prenom: p.prenom, Nom: p.nom, Objet: Comm.remplir(mo.objet, p), Texte: Comm.corps(p) }), ',');
+    exportCSV((Comm.st.canal === 'sms' ? 'sms_' : 'publipostage_') + todayISO() + '.csv', Comm.st.cible.map(p => Comm.st.canal === 'sms' ? { Telephone: phoneIntl(mobileDe(p) || (telsDe(p)[0] || {}).n || ''), Prenom: p.prenom, Nom: p.nom, Texte: Comm.corps(p) } : { Email: Comm.adr(p), Prenom: p.prenom, Nom: p.nom, Objet: Comm.remplir(mo.objet, p), Texte: Comm.corps(p) }), ',');
   },
   cci() {
     Comm.memoriser('copie cachée');
@@ -386,7 +386,7 @@ Bonjour {prenom},
   retirerLot(id) { D.envoisANoter = Comm.aNoter().filter(e => e.id !== id); save(); App.route(); },
   voirLot(id) {
     const e = Comm.aNoter().find(x => x.id === id); if (!e) return; const ps = e.ids.map(P.get).filter(Boolean);
-    UI.modal(e.nom || 'Envoi', `<p class="small">${e.canal === 'sms' ? 'SMS' : 'Mail'} préparé le ${fmtDT(e.date)} (${esc(e.mode)}) pour ${plural(ps.length, 'personne')} :</p><div style="max-height:55vh;overflow:auto">${ps.map(p => `<div class="small" style="padding:.15rem 0;border-bottom:1px solid #eee"><b>${esc(P.full(p))}</b> <span class="mut">${esc(e.canal === 'sms' ? (p.telPortable || p.telFixe || '') : Mails.perso(p) || p.email || '')}</span></div>`).join('')}</div>`,
+    UI.modal(e.nom || 'Envoi', `<p class="small">${e.canal === 'sms' ? 'SMS' : 'Mail'} préparé le ${fmtDT(e.date)} (${esc(e.mode)}) pour ${plural(ps.length, 'personne')} :</p><div style="max-height:55vh;overflow:auto">${ps.map(p => `<div class="small" style="padding:.15rem 0;border-bottom:1px solid #eee"><b>${esc(P.full(p))}</b> <span class="mut">${esc(e.canal === 'sms' ? (mobileDe(p) || (telsDe(p)[0] || {}).n || '') : Mails.perso(p) || p.email || '')}</span></div>`).join('')}</div>`,
       [{ label: 'Fermer' }, ...(e.note ? [] : [{ label: '✓ Noter comme envoyé', onClick: () => { Comm.noterLot(id); } }]), { label: 'Renvoyer à cette liste', onClick: () => { setTimeout(() => Comm.envoyerSelection(ps.map(p => p.id), e.canal, e.modele), 50); } }]);
   },
   blocANoter() {
@@ -423,7 +423,7 @@ Bonjour {prenom},
   noter(ids) {
     const mo = D.modeles.find(m => m.id === Comm.st.mo) || {}; const l = ids ? ids.map(P.get) : Comm.st.cible;
     l.forEach(p => {
-      p.messages.push({ id: uid(), canal: Comm.st.canal, sens: 'envoye', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), de: Comm.st.canal === 'sms' ? (p.telPortable || p.telFixe) : p.email, objet: 'Modèle : ' + (mo.nom || ''), contenu: Comm.corps(p), par: ME.id });
+      p.messages.push({ id: uid(), canal: Comm.st.canal, sens: 'envoye', date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16), de: Comm.st.canal === 'sms' ? (mobileDe(p) || (telsDe(p)[0] || {}).n || '') : p.email, objet: 'Modèle : ' + (mo.nom || ''), contenu: Comm.corps(p), par: ME.id });
       if (mo.cat === 'elections') p.vote.contacts.push({ id: uid(), date: todayISO(), canal: Comm.st.canal, resultat: (Comm.st.canal === 'sms' ? 'SMS' : 'Mail') + ' type envoyé : ' + mo.nom, par: ME.id });
       P.touch(p);
     });
