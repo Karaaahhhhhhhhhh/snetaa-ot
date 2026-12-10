@@ -77,6 +77,12 @@ const LE = {
     });
     return b;
   },
+  /* repartir de zéro : efface la liste importée puis réimporte plusieurs fichiers d'un coup (ex. ancien « Non émargé » + « Émargé » du jour) */
+  async repartir() {
+    if (!await UI.confirm(`<p><b>Repartir de zéro avec tes fichiers</b></p><ol class="small" style="margin:.3rem 0 0 1.1rem"><li>la liste électorale de cet appareil est effacée (les votes cochés dans le cahier, les personnes retirées et les rapprochements confirmés sont conservés) ;</li><li>tu choisis <b>tous tes fichiers d'un coup</b> (Ctrl + clic) : par exemple l'ancien « Non émargé » et l'« Émargé » de ce matin ;</li><li>pour chacun, tu indiques s'il s'agit d'une liste « Émargé » ou « Non émargé » ; ils sont fusionnés sans doublon ;</li><li>le contrôle cahier ↔ liste est refait.</li></ol>`, 'Choisir les fichiers')) return;
+    LE.d = LE.vide(); await Store.set(LE.K, LE.d); LE.index(); if (typeof Controle !== 'undefined') Controle.invalider(); log('Liste électorale effacée (repartir de zéro)', '');
+    await LE.importer(); if ((LE._idx || []).length) App.go('controle-liste'); else App.route();
+  },
   async vider() {
     if (!await UI.confirm('Effacer de cet appareil toute la liste électorale importée ? (les votes déjà cochés dans le cahier de votants sont conservés)', 'Effacer')) return;
     LE.d = LE.vide(); await Store.set(LE.K, LE.d); LE.index(); log('Liste électorale effacée', ''); App.route();
@@ -94,7 +100,7 @@ const LE = {
     await LE.charger();
     const d = LE.d, L = LE._idx, non = LE.aNon(), f = LE.f;
     const tete = `<div class="pagehead"><div><h1>Électeurs et émargement</h1><div class="mut">${L.length ? `${L.length} électeurs · ${d.r.length} inscriptions aux scrutins · mise à jour le ${fmtDT(d.maj)}` : 'Aucune liste importée.'}</div></div>
-      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length ? '<a class="btn sec" href="#/controle-liste">🔎 Contrôle cahier ↔ liste</a>' : ''}${L.length && can('adh.modifier') ? '<a class="btn sec" href="#/maj-fiches-liste">🔄 Mettre à jour les fiches</a>' : ''}${L.length && can('vot.modifier') ? '<button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
+      <div class="toolbar">${can('vot.modifier') ? '<button class="btn" onclick="LE.importer()">⇪ Importer une liste d\'émargement (CSV)</button>' : ''}${L.length ? '<button class="btn sec" onclick="LE.exporter()">Exporter (Excel)</button>' : ''}${L.length ? '<a class="btn sec" href="#/controle-liste">🔎 Contrôle cahier ↔ liste</a>' : ''}${L.length && can('adh.modifier') ? '<a class="btn sec" href="#/maj-fiches-liste">🔄 Mettre à jour les fiches</a>' : ''}${L.length && can('vot.modifier') ? '<button class="btn sec" onclick="LE.repartir()" title="Efface la liste puis réimporte plusieurs fichiers d\'un coup">♻ Repartir de zéro avec mes fichiers</button><button class="btn ghost" onclick="LE.vider()">Effacer la liste</button>' : ''}</div></div>
       <div class="alert small">Importe ici les fichiers <b>emargement_….csv</b> produits par le favori « 📥 Récupérer la liste » (voir <a href="#/emargement">Qui a voté ?</a>) : <b>une fois la liste « Non émargé »</b> (totalité des électeurs), puis <b>chaque jour la liste « Émargé »</b>. Un vote déjà connu n'est jamais retiré. Ces données nominatives de toute l'académie restent <b>sur cet appareil uniquement</b> (ni sauvegarde, ni mise à jour d'équipe) ; efface-les après les élections.</div>
       ${!non && L.length ? '<div class="alert w small">Seuls les émargés sont connus : les taux ne seront complets qu\'après l\'import de la liste <b>« Non émargé »</b>.</div>' : ''}`;
     if (!L.length) { $('#main').innerHTML = tete; return; }
