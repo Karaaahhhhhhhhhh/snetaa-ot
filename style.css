@@ -513,13 +513,13 @@ th.txh .txc{opacity:.35;font-size:.75em}th.txh:hover .txc{opacity:1}.txi{color:#
 /* Menu par catégories (grand écran) */
 .catbar{display:none}
 @media (min-width:901px){
-  .catbar{display:flex;position:sticky;top:58px;z-index:16;gap:.15rem;align-items:stretch;background:var(--navy);padding:0 .5rem 0 230px;overflow-x:auto;min-height:42px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+  .catbar{display:flex;position:sticky;top:var(--topH,52px);z-index:16;gap:.15rem;align-items:stretch;background:var(--navy);padding:0 .5rem 0 230px;overflow-x:auto;min-height:42px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
   .catbar button{display:flex;align-items:center;gap:.4rem;border:0;background:none;color:#cfd8ea;font:inherit;font-size:.9rem;padding:.55rem .85rem;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
   .catbar button:hover{background:var(--navy2);color:#fff}
   .catbar button.on{color:#fff;font-weight:600;border-bottom-color:var(--bord);background:var(--navy2)}
   .catbar .badge{background:var(--bord);color:#fff;border-radius:9px;padding:0 .45rem;font-size:.72rem}
   .catbar .catmode{margin-left:auto;font-size:.8rem;opacity:.8}
-  .nav{top:100px}
+  .nav{top:calc(var(--topH,52px) + var(--catH,42px))}
   body.withcat .nav .horscat{display:none}
   body.withcat .nav .grp{padding-top:.6rem}
 }

@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-10 n°110';
+const APP_VERSION = '2026-12-10 n°111';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -713,7 +713,13 @@ const UI = {
     UI._grp = g; const items = UI.navItems().filter(i => i[4] === g);
     UI.renderNav(); if (items.length === 1 || !items.some(i => i[0] === App.courant())) App.go(items[0][0]);
   },
+  /* hauteur réelle de l'en-tête : la barre des catégories se colle juste dessous (aucune bande où le texte défile) */
+  ajusterEntete() {
+    const t = document.querySelector('.topbar'), c = $('#catbar'); if (!t) return;
+    const r = document.documentElement.style; r.setProperty('--topH', t.offsetHeight + 'px'); r.setProperty('--catH', (c && c.offsetParent !== null ? c.offsetHeight : 0) + 'px');
+  },
   renderNav() {
+    setTimeout(UI.ajusterEntete, 0);
     const items = UI.navItems(); const cat = UI.navMode() === 'categories';
     const cur = App.courant(); const gCur = UI.grpDe(cur);
     if (!UI._grp || !items.some(i => i[4] === UI._grp)) UI._grp = gCur || 'Général';
@@ -867,3 +873,5 @@ const Liens = {
       <p><button class="btn sm sec" onclick="Liens.liste().push({id:uid(),nom:'Nouveau lien',url:'https://'});save();App.route()">+ Ajouter un lien</button></p></div>`;
   }
 };
+
+window.addEventListener('resize', () => { if (typeof UI !== 'undefined' && UI.ajusterEntete) UI.ajusterEntete(); });

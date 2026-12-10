@@ -605,7 +605,7 @@ const National = {
       <div class="actions"><button class="btn sec" onclick="National.exporter()">Exporter le récapitulatif (Excel)</button><button class="btn" onclick="National.mail()">✉ Préparer le mail au national</button></div></div>
       ${!D.lastSnapshot ? '<div class="alert w">Aucun fichier national importé pour l\'instant : seules les fiches ajoutées à la main, les changements d\'académie et les mails en erreur apparaissent.</div>' : ''}
       ${!M.mailNational ? '<div class="alert w">L\'adresse du national n\'est pas renseignée : <a href="#/params">Paramètres</a>.</div>' : ''}
-      <p><b>${plural(l.length, 'fiche')}</b> à signaler.</p>
+      <p><b>${plural(l.length, 'fiche')}</b> à signaler.${(() => { const m = D.meta.majLE; if (!m) return ''; const ids = new Set(m.modifs.filter(x => !x.annule).map(x => x.pid)); const n = l.filter(r => ids.has(r.p.id)).length; return ` <span class="small mut">Dont ${n} fiche(s) d'adhérents modifiée(s) d'après la liste électorale du ${fmtDate(m.date)} (${ids.size} fiche(s) modifiée(s) au total, adhérents, sympathisants et contacts compris : seules les fiches d'adhérents présentes dans le fichier national donnent une différence).</span>`; })()}</p>
       <div class="tablewrap"><table><thead><tr><th>Adhérent</th><th>Nature</th><th>Fichier national</th><th>Valeur corrigée</th></tr></thead><tbody>
       ${l.map(r => {
       const rows = [];
