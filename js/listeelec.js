@@ -179,7 +179,29 @@ const Controle = {
     const ns = Controle.noms(p);
     const x = cands.find(x => { const a = Controle.mots(x.nom); return ns.some(b => b.every(w => a.includes(w)) || a.every(w => b.includes(w))); });
     if (x) return x;
+    const sq = Controle.sqIdx(), sp = Controle.sq(p.prenom), sp1 = Controle.sq(Controle.pre1(p.prenom));
+    for (const n of [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean)) { const k = Controle.sq(n); const y = sq.get(k + '|' + sp) || sq.get(k + '|1:' + sp1); if (y) return y; }
     const r = Controle.rapprocher(p); return r.sur || null;
+  },
+  /* comparaison « écrasée » : sans espaces, tirets, apostrophes ni caractères invisibles (DE LA FONTAINE = DELAFONTAINE, Jean Marc = Jean-Marc = JEANMARC) */
+  sq(s) { return norm(s).replace(/ /g, ''); },
+  sqIdx() {
+    if (Controle._sq && Controle._sqFor === LE._idx) return Controle._sq;
+    const m = new Map(); (LE._idx || []).forEach(x => { const k = Controle.sq(x.nom); m.set(k + '|' + Controle.sq(x.prenom), x); if (!m.has(k + '|1:' + Controle.sq(Controle.pre1(x.prenom)))) m.set(k + '|1:' + Controle.sq(Controle.pre1(x.prenom)), x); });
+    Controle._sq = m; Controle._sqFor = LE._idx; return m;
+  },
+  /* « Pourquoi absent ? » : ce que contient la liste pour ce nom, caractère par caractère */
+  pourquoi(pid) {
+    const p = P.get(pid), L = LE._idx || [], k = Controle.sq(p.nom), kn = p.nomNaissance ? Controle.sq(p.nomNaissance) : '';
+    const memeNom = L.filter(x => { const a = Controle.sq(x.nom); return a === k || (kn && a === kn) || a.includes(k) || k.includes(a) && a.length >= 4; }).slice(0, 12);
+    const memePre = L.filter(x => Controle.sq(x.prenom) === Controle.sq(p.prenom)).length;
+    const code = s => [...String(s || '')].map(c => /[A-Za-zÀ-ÿ0-9 \-']/.test(c) ? '' : `<span class="tag ko" title="caractère spécial">U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}</span>`).join('');
+    const srcs = (LE.d.sources || []).map(s => `${esc(s.fichier)} (${s.type === 'non' ? 'non émargés' : 'émargés'}, ${s.lignes} lignes, reçu le ${fmtDT(s.recu)})`).join('<br>');
+    UI.modal('Pourquoi « ' + P.full(p) + ' » est absent(e) ?', `<p>Fiche : nom <b>« ${esc(p.nom)} »</b>${code(p.nom)}${p.nomNaissance ? `, nom de naissance <b>« ${esc(p.nomNaissance)} »</b>${code(p.nomNaissance)}` : ''}, prénom <b>« ${esc(p.prenom)} »</b>${code(p.prenom)}.</p>
+      <p>Électeurs de la liste importée sur cet appareil avec ce nom (ou un nom qui le contient) : ${memeNom.length ? '' : '<b>aucun</b>.'}</p>
+      ${memeNom.length ? `<div class="tablewrap"><table data-notx="1"><tbody>${memeNom.map(x => `<tr><td><b>${esc(x.nom)}</b>${code(x.nom)} <b>${esc(x.prenom)}</b>${code(x.prenom)}</td><td class="small">${esc(x.et)} ${esc(x.cp)} · ${esc(x.co || x.st)}</td>${can('vot.modifier') ? `<td><button class="btn sm" onclick="UI.close();Controle.lier('${p.id}','${esc(norm(x.nom) + '|' + norm(x.prenom)).replace(/'/g, "\\'")}')">✔ C'est lui / elle</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="small">${memePre} électeur(s) portent exactement ce prénom. Liste importée : ${L.length} électeurs, à partir de :<br>${srcs || 'aucun fichier'}</p>
+      <p class="small mut">Si la personne figure dans ton fichier d'émargement mais pas ici, c'est que ce fichier n'a pas été importé sur cet appareil (ou a été ignoré à l'import) : réimporte-le dans « Électeurs & émargement ».</p>`, [{ label: 'Fermer' }], { wide: true });
   },
   /* index de rapprochement : mots du nom, 1er prénom, établissement */
   ridx() {
@@ -308,7 +330,7 @@ const Controle = {
         <div class="tablewrap"><table data-tx="controle-liste"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Âge</th><th>Catégorie</th><th>Statut</th><th>Établissement</th><th>Militant</th><th>Électeurs proches dans la liste</th>${mod ? '<th>Motif</th><th></th>' : ''}</tr></thead><tbody>${ab.map(p => {
           const pr = Controle.rapprocher(p).cands;
           const ag = National.age(p), retr = National.retraite(p), prob = !retr && (ag || 0) >= National.AGE_RETRAITE;
-          return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="ctlsel" ${Controle.sel.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.sel.add('${p.id}'):Controle.sel.delete('${p.id}');document.getElementById('ctl_n').textContent=Controle.sel.size"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a>${p.nomNaissance ? `<br><span class="small mut">né(e) ${esc(p.nomNaissance)}</span>` : ''}</td><td>${esc(p.prenom)}</td><td class="num" data-v="${ag == null ? '' : ag}">${ag == null ? '<span class="mut small">?</span>' : ag}${retr ? '<br><span class="tag ko small">retraité·e</span>' : prob ? '<br><span class="tag w small" title="' + National.AGE_RETRAITE + ' ans ou plus : retraite probable">retraite ?</span>' : ''}</td><td class="small">${esc(REF.categories[p.categorie] || p.categorie || '')}${p.categorie === 'adherent' ? '<br>' + P.cotisTag(p) : ''}</td><td class="small">${esc(STATUT(p.statut)[1])}</td><td class="small">${esc(P.etab(p))}</td><td class="small">${esc(userName(p.militant))}</td>
+          return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="ctlsel" ${Controle.sel.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.sel.add('${p.id}'):Controle.sel.delete('${p.id}');document.getElementById('ctl_n').textContent=Controle.sel.size"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a>${p.nomNaissance ? `<br><span class="small mut">né(e) ${esc(p.nomNaissance)}</span>` : ''}<br><button class="btn sm ghost" style="padding:.05rem .4rem" onclick="Controle.pourquoi('${p.id}')">🔍 Pourquoi ?</button></td><td>${esc(p.prenom)}</td><td class="num" data-v="${ag == null ? '' : ag}">${ag == null ? '<span class="mut small">?</span>' : ag}${retr ? '<br><span class="tag ko small">retraité·e</span>' : prob ? '<br><span class="tag w small" title="' + National.AGE_RETRAITE + ' ans ou plus : retraite probable">retraite ?</span>' : ''}</td><td class="small">${esc(REF.categories[p.categorie] || p.categorie || '')}${p.categorie === 'adherent' ? '<br>' + P.cotisTag(p) : ''}</td><td class="small">${esc(STATUT(p.statut)[1])}</td><td class="small">${esc(P.etab(p))}</td><td class="small">${esc(userName(p.militant))}</td>
             <td class="small">${pr.length ? pr.map(c => { const x = c.x, k = norm(x.nom) + '|' + norm(x.prenom); return `<div style="padding:.15rem 0"><b>${esc(x.nom)} ${esc(x.prenom)}</b> <span class="mut">${esc(x.et)} ${esc(x.cp)} · ${esc(x.co || x.st)}${x.nv ? ' · a voté' : ''}</span><br><span class="mut">${esc(Controle.raison(c))}</span>${mod ? ` <button class="btn sm" onclick="Controle.lier('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✔ C'est lui / elle</button> <button class="btn sm ghost" onclick="Controle.pasLui('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✗</button>` : ''}</div>`; }).join('<hr style="margin:.2rem 0;border:0;border-top:1px dashed var(--line)">') : '<span class="mut">aucun électeur ressemblant</span>'}</td>
             ${mod ? `<td><input data-motif="${p.id}" list="ctl_motifs" placeholder="Motif" style="min-width:190px" value="${retr || prob ? 'Retraité(e)' : 'Absent(e) de la liste électorale'}"></td><td><button class="btn sm" onclick="Controle.retirerUn('${p.id}')">Retirer</button></td>` : ''}</tr>`;
         }).join('')}</tbody></table></div></div>`;
