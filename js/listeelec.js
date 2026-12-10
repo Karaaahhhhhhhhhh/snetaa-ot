@@ -181,6 +181,7 @@ const Controle = {
   /* correspondance large (pour ne jamais signaler à tort) : même 1er prénom, et nom identique ou inclus (nom composé, nom d'usage + naissance) */
   /* correspondance : lien confirmé à la main (p.leCle), puis nom + 1er prénom (large), puis rapprochement sûr (fautes, inversion, prénom composé…) */
   trouve(p) {
+    if (p.leVerifie) return { manuel: true, nom: p.nom, prenom: p.prenom, et: 'vérifié à la main', cp: '', st: '', co: '', sc: [], nv: 0 };
     if (p.leCle) { const x = (LE._idx || []).find(y => norm(y.nom) + '|' + norm(y.prenom) === p.leCle); if (x) return x; }
     const cands = Controle.idx().get(Controle.pre1(p.prenom)) || [];
     const ns = Controle.noms(p);
@@ -295,6 +296,16 @@ const Controle = {
   retirerUn(id) { const i = document.querySelector(`[data-motif="${id}"]`); Controle.retirer([id], i ? i.value : ''); },
   retirerSel() { if (!Controle.sel.size) return UI.toast('Coche au moins une personne', 'r'); Controle.retirer([...Controle.sel], $('#ctl_motif').value); },
   remettre(id) { Controle.remettreIds([id]); },
+  /* « est bien électeur » : vérifié un à un par le secrétaire, la fiche n'est plus signalée absente */
+  verifier(ids) {
+    Controle.invalider(); let n = 0;
+    ids.forEach(id => { const p = P.get(id); if (!p || p.leVerifie) return; p.leVerifie = { date: nowISO(), par: ME.id }; P.touch(p); n++; });
+    if (!n) return UI.toast('Aucune personne cochée', 'r');
+    log('Électeurs validés à la main', plural(n, 'personne')); D.meta.equipeModif = nowISO(); Controle.sel.clear(); save();
+    UI.toast(plural(n, 'personne validée', 'personnes validées') + ' comme électeur', 'g'); UI.renderNav(); App.route();
+  },
+  verifierSel() { Controle.verifier([...Controle.sel]); },
+  annulerVerif(id) { Controle.invalider(); const p = P.get(id); if (!p) return; delete p.leVerifie; P.touch(p); save(); App.route(); },
   cocherAge() {
     const l = Controle.absents().filter(p => National.retraite(p) || (National.age(p) || 0) >= National.AGE_RETRAITE);
     Controle.sel = new Set(l.map(p => p.id)); $$('input.ctlsel').forEach(c => { const id = c.closest('tr').dataset.pid; c.checked = Controle.sel.has(id); });
@@ -333,13 +344,13 @@ const Controle = {
       <div class="alert small">Rapprochement automatique : même nom et même prénom (nom d'usage, de naissance ou autre nom connu, noms et prénoms composés), puis fautes de frappe, nom et prénom inversés, prénom composé, même établissement. Les cas sûrs sont reconnus d'office (et leurs votes reportés) ; pour les autres, les électeurs ressemblants sont proposés : <b>« ✔ C'est lui / elle »</b> lie la fiche à l'électeur (et reporte ses votes), « ✗ » écarte la proposition. Une personne retirée disparaît du cahier, des relances et des envois, mais sa fiche est conservée et peut être remise à tout moment.</div>`;
     if (ab.length) {
       h += `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><h3 style="margin:0;flex:1">${plural(ab.length, 'personne absente', 'personnes absentes')} de la liste électorale</h3><button class="btn sm sec" onclick="Controle.exporter()">Exporter (Excel)</button></div>
-        ${mod ? `<div class="toolbar" style="margin:.6rem 0"><button class="btn sm sec" onclick="Controle.cocherAge()" title="Coche les absents retraités connus ou de ${National.AGE_RETRAITE} ans ou plus">☑ Cocher les retraités et retraites probables (${ab.filter(p => National.retraite(p) || (National.age(p) || 0) >= National.AGE_RETRAITE).length})</button> <label class="small"><input type="checkbox" onchange="Controle.sel.clear();if(this.checked)Controle.absents().forEach(p=>Controle.sel.add(p.id));document.querySelectorAll('input.ctlsel').forEach(c=>c.checked=this.checked);document.getElementById('ctl_n').textContent=Controle.sel.size"> tout cocher</label> <input id="ctl_motif" list="ctl_motifs" placeholder="Motif pour la sélection" style="min-width:260px" value="Absent(e) de la liste électorale"> <button class="btn sm" onclick="Controle.retirerSel()">Retirer la sélection (<span id="ctl_n">0</span>)</button></div>` : ''}
+        ${mod ? `<div class="toolbar" style="margin:.6rem 0"><button class="btn sm sec" onclick="Controle.cocherAge()" title="Coche les absents retraités connus ou de ${National.AGE_RETRAITE} ans ou plus">☑ Cocher les retraités et retraites probables (${ab.filter(p => National.retraite(p) || (National.age(p) || 0) >= National.AGE_RETRAITE).length})</button> <label class="small"><input type="checkbox" onchange="Controle.sel.clear();if(this.checked)Controle.absents().forEach(p=>Controle.sel.add(p.id));document.querySelectorAll('input.ctlsel').forEach(c=>c.checked=this.checked);document.getElementById('ctl_n').textContent=Controle.sel.size"> tout cocher</label> <input id="ctl_motif" list="ctl_motifs" placeholder="Motif pour la sélection" style="min-width:260px" value="Absent(e) de la liste électorale"> <button class="btn sm" style="background:#1a7f37" onclick="Controle.verifierSel()" title="Les personnes cochées sont bien sur la liste électorale (vérifié)">✔ Électeurs vérifiés (sélection)</button> <button class="btn sm" onclick="Controle.retirerSel()">Retirer la sélection (<span id="ctl_n">0</span>)</button></div>` : ''}
         <div class="tablewrap"><table data-tx="controle-liste"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Âge</th><th>Catégorie</th><th>Statut</th><th>Établissement</th><th>Militant</th><th>Électeurs proches dans la liste</th>${mod ? '<th>Motif</th><th></th>' : ''}</tr></thead><tbody>${ab.map(p => {
           const pr = Controle.rapprocher(p).cands;
           const ag = National.age(p), retr = National.retraite(p), prob = !retr && (ag || 0) >= National.AGE_RETRAITE;
           return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="ctlsel" ${Controle.sel.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.sel.add('${p.id}'):Controle.sel.delete('${p.id}');document.getElementById('ctl_n').textContent=Controle.sel.size"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a>${p.nomNaissance ? `<br><span class="small mut">né(e) ${esc(p.nomNaissance)}</span>` : ''}<br><button class="btn sm ghost" style="padding:.05rem .4rem" onclick="Controle.pourquoi('${p.id}')">🔍 Pourquoi ?</button></td><td>${esc(p.prenom)}</td><td class="num" data-v="${ag == null ? '' : ag}">${ag == null ? '<span class="mut small">?</span>' : ag}${retr ? '<br><span class="tag ko small">retraité·e</span>' : prob ? '<br><span class="tag w small" title="' + National.AGE_RETRAITE + ' ans ou plus : retraite probable">retraite ?</span>' : ''}</td><td class="small">${esc(REF.categories[p.categorie] || p.categorie || '')}${p.categorie === 'adherent' ? '<br>' + P.cotisTag(p) : ''}</td><td class="small">${esc(STATUT(p.statut)[1])}</td><td class="small">${esc(P.etab(p))}</td><td class="small">${esc(userName(p.militant))}</td>
             <td class="small">${pr.length ? pr.map(c => { const x = c.x, k = norm(x.nom) + '|' + norm(x.prenom); return `<div style="padding:.15rem 0"><b>${esc(x.nom)} ${esc(x.prenom)}</b> <span class="mut">${esc(x.et)} ${esc(x.cp)} · ${esc(x.co || x.st)}${x.nv ? ' · a voté' : ''}</span><br><span class="mut">${esc(Controle.raison(c))}</span>${mod ? ` <button class="btn sm" onclick="Controle.lier('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✔ C'est lui / elle</button> <button class="btn sm ghost" onclick="Controle.pasLui('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✗</button>` : ''}</div>`; }).join('<hr style="margin:.2rem 0;border:0;border-top:1px dashed var(--line)">') : '<span class="mut">aucun électeur ressemblant</span>'}</td>
-            ${mod ? `<td><input data-motif="${p.id}" list="ctl_motifs" placeholder="Motif" style="min-width:190px" value="${retr || prob ? 'Retraité(e)' : 'Absent(e) de la liste électorale'}"></td><td><button class="btn sm" onclick="Controle.retirerUn('${p.id}')">Retirer</button></td>` : ''}</tr>`;
+            ${mod ? `<td><input data-motif="${p.id}" list="ctl_motifs" placeholder="Motif" style="min-width:190px" value="${retr || prob ? 'Retraité(e)' : 'Absent(e) de la liste électorale'}"></td><td class="nowrap"><button class="btn sm" style="background:#1a7f37" onclick="Controle.verifier(['${p.id}'])" title="J'ai vérifié : cette personne est bien sur la liste électorale">✔ Électeur vérifié</button> <button class="btn sm" onclick="Controle.retirerUn('${p.id}')">Retirer</button></td>` : ''}</tr>`;
         }).join('')}</tbody></table></div></div>`;
     } else h += `<div class="alert g">✔ Toutes les personnes du cahier de votants figurent dans la liste électorale importée.</div>`;
     if (re.length) {
@@ -355,6 +366,8 @@ const Controle = {
           <p class="small mut" style="margin:.2rem 0">Clique sur un titre de colonne pour trier ou filtrer (établissement, date, motif…) ; « Tout cocher » ne coche que les lignes affichées.</p>` : ''}
         <div class="tablewrap"><table data-tx="controle-retires"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Établissement</th><th>Motif</th><th>Retiré(e) le</th><th>Par</th><th>Dans la liste ?</th>${mod ? '<th></th>' : ''}</tr></thead><tbody>${reV.map(p => { const t = Controle.trouve(p); return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="retsel" value="${p.id}" ${Controle.selR.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.selR.add(this.value):Controle.selR.delete(this.value);Controle.majNR()"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a></td><td>${esc(p.prenom)}</td><td class="small">${esc(REF.categories[p.categorie] || p.categorie || '')}</td><td class="small">${esc(P.etab(p))}</td><td>${esc(p.vote.horsListe.motif)}</td><td class="small">${fmtDT(p.vote.horsListe.date)}</td><td class="small">${esc(userName(p.vote.horsListe.par))}</td><td class="small">${t ? `<span class="tag w">⚠ trouvé(e) : ${esc(t.et)}</span>` : 'non'}</td>${mod ? `<td><button class="btn sm sec" onclick="Controle.remettre('${p.id}')">↶ Remettre</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
     }
+    const ver = Controle.cahier().filter(p => p.leVerifie);
+    if (ver.length) h += `<details class="card"><summary><b>Validées à la main comme électeurs (${ver.length})</b> <span class="small mut">absentes de la liste importée, mais vérifiées une à une</span></summary><div class="tablewrap"><table data-notx="1"><tbody>${ver.map(p => `<tr><td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a></td><td class="small">${esc(P.etab(p))}</td><td class="small">validé le ${fmtDT(p.leVerifie.date)} par ${esc(userName(p.leVerifie.par))}</td>${mod ? `<td><button class="btn sm sec" onclick="Controle.annulerVerif('${p.id}')">↶ Annuler</button></td>` : ''}</tr>`).join('')}</tbody></table></div></details>`;
     $('#main').innerHTML = h;
   }
 };
@@ -400,7 +413,7 @@ const MajLE = {
     D.personnes.filter(p => !p.archive && p.statut !== 'RETR').forEach(p => {
       const noms = [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean);
       let c = Array.from(new Set(noms.flatMap(n => byN.get(norm(n) + '|' + norm(p.prenom)) || [])));
-      if (!c.length) { const x = Controle.trouve(p); if (!x) return; c = [x]; }
+      if (!c.length) { const x = Controle.trouve(p); if (!x || x.manuel) return; c = [x]; }
       const racines = P.uais(p), uaiDe = x => { const u = Partic.uaiDe(x.et, String(x.cp || '')); return u ? SEP.racine(u) : ''; };
       const dejaLa = u => !!u && (p.affectations || []).some(a => MajLE.memeEtab(a.uai, u));
       if (c.length > 1) { const c2 = c.filter(x => dejaLa(uaiDe(x))); if (c2.length) c = c2; }
