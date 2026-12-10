@@ -93,6 +93,19 @@ function scrutinsDepart() {
   return t;
 }
 
+
+/* Résultats nationaux du CSA ministériel MEN 2026 (relevé du 10/12/2026), ajoutés sans toucher à la saisie existante */
+const CSAMEN_NAT = [['FSU', 'FSU', 143459, 6, 34.05, 6], ['UNSA', 'UNSA Éducation', 85829, 3, 19.37, 3], ['FO', 'FNEC FP-FO', 57735, 2, 14.05, 2], ['CGT', "CGT Éduc'action", 32479, 1, 6.64, 1], ['SNALC', 'SNALC', 30413, 1, 6.21, 1], ['CFDT', 'SGEN-CFDT', 26927, 1, 7.80, 1], ['SUD', 'SUD Éducation', 24463, 1, 5.09, 1],
+  ['SNE', 'SNE-CSEN', 9239, 0, 2.41, 0], ['S2DE', "S2DE (directeurs d'école)", 7593, 0, null, null], ['AD', 'Action & Démocratie CFE-CGC', 3632, 0, 1.47, 0], ['SNCL', 'SNCL-SIES-SAGES (nom à confirmer)', 3388, 0, 0.89, 0], ['CFTC', 'CFTC', 3358, 0, 0.49, 0],
+  ['STC', 'STC Éducation', 1341, 0, 0.37, 0], ['SENRES', 'SENRES', 1232, 0, 0.22, 0], ['SNAPEN', 'SNAPEN', 1208, 0, 0.34, 0], ['SPEG', 'SPEG', 1182, 0, 0.32, 0], ['ULDC', 'ULDC', 906, 0, null, null], ['FENUAPE', 'FEN-UAPE', 718, 0, 0.03, 0], ['UDAS', 'UDAS', 642, 0, 0.15, 0], ['ASAMEN', 'ASAMEN (nom à confirmer)', 239, 0, 0.08, 0], ['EIL', 'EIL Convergence', 94, 0, 0.03, 0]];
+function majDonnees() {
+  if (ST.scrutins.some(s => s.id === 'csamen-nat') || (ST.ajouts || []).includes('csamen-nat')) return;
+  ST.scrutins.push({ id: 'csamen-nat', court: 'CSA ministériel MEN : résultat national', nom: "Comité social d'administration ministériel de l'Éducation nationale : résultats nationaux", type: 'CSA', groupe: 'National', sieges: 15, sansSieges: false, inscrits: null, votants: null, blancs: null, exprimes: 436077,
+    listes: CSAMEN_NAT.map(([id, nom, voix, so, p22, s22]) => ({ id, nom, present: true, voix, pct: null, siegesOff: so, candidats: null, p22, s22 })),
+    verifie: false, note: "Relevé du tableau du bureau de vote électronique le 10/12/2026, sous réserve de la proclamation officielle. Exprimés = somme des voix des listes. SGEN-CFDT lu 26 927 (cohérent avec 6,17 %). Deux noms illisibles déduits de 2022.", maj: now(), fo: null });
+  (ST.ajouts = ST.ajouts || []).push('csamen-nat'); saveNow();
+}
+
 let ST;
 function load() { try { ST = JSON.parse(localStorage.getItem(KEY)); } catch (e) { ST = null; } if (!ST || !ST.scrutins) ST = { v: 1, scrutins: scrutinsDepart(), cree: now() }; }
 let saveT; function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) { toast('⚠ Enregistrement impossible : mémoire pleine ?'); } }, 150); }
@@ -457,7 +470,7 @@ function aide() {
   <p>Source : circulaire du 17 avril 2026, BO n° 20 du 14 mai 2026 (annexe 12). En cas d'écart, saisis les sièges officiels : ils priment et l'écart est signalé.</p></div>
   <button class="btn big" onclick="closeSheet()">Fermer</button>`);
 }
-function toutEffacer() { if (!confirm('Effacer TOUS les résultats saisis ?')) return; if (!confirm('Vraiment ? Pense à enregistrer une sauvegarde avant.')) return; ST = { v: 1, scrutins: scrutinsDepart(), cree: now() }; saveNow(); closeSheet(); go('home'); }
+function toutEffacer() { if (!confirm('Effacer TOUS les résultats saisis ?')) return; if (!confirm('Vraiment ? Pense à enregistrer une sauvegarde avant.')) return; ST = { v: 1, scrutins: scrutinsDepart(), cree: now() }; majDonnees(); saveNow(); closeSheet(); go('home'); }
 
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
@@ -470,7 +483,7 @@ async function installer() {
     : '<p>Sur Android, dans <b>Chrome</b> :</p><p>1. Touche les <b>⋮</b> en haut à droite.</p><p>2. Choisis <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.</p><p>Si tu es dans l\'application Claude ou un autre navigateur intégré, ouvre d\'abord le lien dans Chrome (⋮ → « Ouvrir dans Chrome »).</p>'}
     <p>L\'icône « Résultats 2026 » apparaît ensuite sur ton écran d\'accueil.</p></div><button class="btn big" onclick="closeSheet()">Compris</button>`);
 }
-load(); history.replaceState(route, ''); render();
+load(); majDonnees(); history.replaceState(route, ''); render();
 window.addEventListener('pagehide', () => { try { saveNow(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) try { saveNow(); } catch (e) { } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
