@@ -33,9 +33,10 @@ const LE = {
       const ci = { civ: c(/^civilite/), nom: c(/^nom$/), pre: c(/^prenom/), st: c(/^statut/), co: c(/^corps/), sc: c(/scrutin/), et: c(/^etablissement/), cp: c(/code postal/), dt: dti };
       if (ci.nom < 0 || ci.pre < 0 || ci.sc < 0) { UI.toast(f.name + ' : colonnes Nom, Prénom, Scrutin introuvables', 'r'); continue; }
       const re = /(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2})/, nDates = ci.dt < 0 ? 0 : rows.filter(r => re.test(r[ci.dt] || '')).length;
-      const type = await UI.modal('Quelle liste ?', `<p><b>${esc(f.name)}</b> : ${rows.length} lignes, dont <b>${nDates}</b> avec une date et une heure d'émargement${ci.dt >= 0 ? ` (colonne « ${esc(h[ci.dt])} »)` : ' (aucune colonne de date d\'émargement trouvée)'}.</p>
+      const nPers = new Set(rows.map(r => norm(r[ci.nom]) + '|' + norm(r[ci.pre]))).size;
+      const type = await UI.modal('Quelle liste ?', `${/INCOMPLET/i.test(f.name) ? '<div class="alert r"><b>Fichier incomplet</b> : le favori n\'a pas pu lire toutes les pages du portail. Importe-le quand même, puis relance une extraction complète.</div>' : ''}<p><b>${esc(f.name)}</b> : ${rows.length} lignes (<b>${nPers} personnes</b>), dont <b>${nDates}</b> avec une date et une heure d'émargement${ci.dt >= 0 ? ` (colonne « ${esc(h[ci.dt])} »)` : ' (aucune colonne de date d\'émargement trouvée)'}.</p>
         <p>Ce fichier est la liste :</p><div class="pill-select" style="display:grid;gap:.4rem">
-        <label class="chk"><input type="radio" name="le_t" value="emarge" ${nDates ? 'checked' : ''}> <b>« Émargé »</b> : des personnes qui ont voté (les dates d'émargement sont enregistrées)</label>
+        <label class="chk"><input type="radio" name="le_t" value="emarge" ${nDates ? 'checked' : ''}> <b>« Émargé »</b> ou <b>« Émargé + Non émargé »</b> : les dates d'émargement présentes sont enregistrées comme votes, les lignes sans date restent « pas encore voté »</label>
         <label class="chk"><input type="radio" name="le_t" value="non" ${nDates ? '' : 'checked'}> <b>« Non émargé »</b> : des personnes qui n'ont PAS encore voté (aucun vote enregistré, sert seulement à connaître tous les électeurs et à mettre à jour les fiches)</label></div>
         ${!nDates ? '' : '<p class="small mut">Une liste « Non émargé » ne contient normalement aucune date d\'émargement.</p>'}`,
         [{ label: 'Ignorer ce fichier', value: null }, { label: 'Importer', onClick: m => (m.querySelector('input[name=le_t]:checked') || {}).value || null }]);

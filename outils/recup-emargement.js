@@ -34,7 +34,8 @@
     for (let i = 0; i < 40; i++) { await pause(250); const tt = table(); if (tt && donnees(tt).map(txt).join('|') !== av) break; }
   }
   const t0 = table(); if (!t0) { box.remove(); window.__recupEmarg = 0; alert('Aucun tableau « Nom / Prénom » trouvé. Lance d\'abord la recherche (case « Emargé » cochée), attends l\'affichage du tableau, puis reclique sur le favori.'); return; }
-  let entetes = null; const vues = new Map(); let page = 0;
+  let entetes = null; const vues = new Map(); let page = 0; let incomplet = '';
+  const nbPages = selPage ? selPage.options.length : 0;
   while (true) {
     page++;
     const t = table(); if (!t) break;
@@ -47,8 +48,12 @@
     const n = suivant(); if (!n || inactif(n)) break;
     const avant = ls.map(txt).join('|');
     n.click();
-    let ok = false; for (let i = 0; i < 50; i++) { await pause(120 + Math.random() * 160); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } }
-    if (!ok) break;           // la page ne change plus : c'était la dernière
+    let ok = false;
+    for (let essai = 0; essai < 2 && !ok; essai++) {
+      if (essai) { info(`Page ${page + 1} lente à venir : nouvel essai…`); const n2 = suivant(); if (n2 && !inactif(n2)) n2.click(); }
+      for (let i = 0; i < 300; i++) { await pause(150 + Math.random() * 100); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } if (!stop && i % 20 === 19) info(`Page ${page} lue · ${vues.size} personnes · attente de la page ${page + 1}…`); }
+    }
+    if (!ok) { if (nbPages && page < nbPages) incomplet = `arrêt page ${page} sur ${nbPages} (le portail ne répondait plus)`; break; }
     if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
     const att = Math.round(3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0)); // en millisecondes // 3 à 7 s, et une pause plus longue de temps en temps
     const fin = performance.now() + att; // durée au millième près (ex. 3,256 s), sans arrondi
@@ -58,11 +63,13 @@
   }
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
   const csv = '﻿' + [entetes, ...vues.values()].map(r => r.map(q).join(';')).join('\r\n');
+  if (!incomplet && nbPages && page < nbPages && !stop) incomplet = `${page} pages lues sur ${nbPages}`;
+  if (stop && nbPages && page < nbPages) incomplet = `interrompu à la page ${page} sur ${nbPages}`;
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'emargement_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0') + '.csv';
+  a.download = 'emargement_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '_' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0') + (incomplet ? '_INCOMPLET' : '') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
-  info(`Terminé : ${vues.size} personnes sur ${page} page(s). Fichier téléchargé.`);
+  info(incomplet ? `⚠ LISTE INCOMPLÈTE (${incomplet}) : ${vues.size} personnes. Fichier téléchargé, mais relance le favori plus tard pour avoir tout le monde.` : `Terminé : ${vues.size} personnes sur ${page} page(s)${nbPages ? ' (toutes les pages)' : ''}. Fichier téléchargé.`);
   box.querySelector('#__re_s').textContent = 'Fermer'; box.querySelector('#__re_s').onclick = () => box.remove();
   window.__recupEmarg = 0;
 })();
