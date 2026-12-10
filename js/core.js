@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-10 n°128';
+const APP_VERSION = '2026-12-10 n°129';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -690,6 +690,7 @@ const UI = {
   navItems() {
     const n = [];
     n.push(['', 'Accueil', '⌂', null, 'Général']);
+    n.push(['resultats', 'Résultats élections 2026', '🗳', null, 'Général']);
     n.push(['adherents', 'Fichier adhérents', '👥', 'adh.voir', 'Adhérents']);
     n.push(['import', 'Import & assainissement', '⇪', 'adh.importer', 'Adhérents']);
     if (ME && ME.role === 'admin') n.push(['validations', 'Modifications à valider', '✓', null, 'Adhérents', () => Valid.attente().length]);
@@ -905,3 +906,13 @@ const Liens = {
 };
 
 window.addEventListener('resize', () => { if (typeof UI !== 'undefined' && UI.ajusterEntete) UI.ajusterEntete(); });
+
+/* n°129 : accès à l'application autonome « Résultats 2026 » (dossier resultats/) */
+App.routes['resultats'] = function () {
+  const u = new URL('resultats/', location.href.split('#')[0]).href;
+  $('#main').innerHTML = `<div class="card" style="max-width:560px"><h2 style="margin-top:0">🗳 Résultats des élections 2026</h2>
+    <p>Application autonome pour saisir au rectorat les résultats de tous les scrutins de l'académie : voix, %, sièges au quotient et au reste, bilan FO, élus SNETAA, PDF et Excel pour le national.</p>
+    <p><a class="btn" style="font-size:1.1rem;padding:.8rem 1.2rem" href="${u}" target="_blank" rel="noopener">Ouvrir l'application Résultats</a></p>
+    <p class="small">Une fois ouverte : menu du navigateur → « Ajouter à l'écran d'accueil ». Elle fonctionne ensuite sans réseau ; les résultats restent dans le téléphone.</p>
+    <p class="small mut">Adresse : <a href="${u}" target="_blank" rel="noopener">${u}</a></p></div>`;
+};

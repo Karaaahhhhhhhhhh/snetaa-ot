@@ -182,7 +182,9 @@ function home() {
   $('#titre').textContent = 'Résultats 2026 · Orléans-Tours';
   const cs = ST.scrutins.map(s => [s, calc(s)]);
   const fini = cs.filter(([, c]) => c.etat === 'complet' || c.etat === 'verifie').length;
-  let h = `<div class="card"><b>${fini} / ${cs.length} scrutins saisis</b><div class="prog"><i style="width:${cs.length ? fini * 100 / cs.length : 0}%"></i></div>
+  const inst = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let h = inst ? '' : `<div class="card" style="border:2px solid #E86800"><b>📲 Installer l'application sur ce téléphone</b><div class="small mut">Elle aura son icône sur l'écran d'accueil et marchera sans réseau.</div><button class="btn o big" onclick="installer()">📲 Installer maintenant</button></div>`;
+  h += `<div class="card"><b>${fini} / ${cs.length} scrutins saisis</b><div class="prog"><i style="width:${cs.length ? fini * 100 / cs.length : 0}%"></i></div>
     <div class="small mut">Touche un scrutin pour saisir. Tout est enregistré dans le téléphone au fil de la frappe, même sans réseau.</div></div>`;
   let g = null;
   cs.forEach(([s, c]) => {
@@ -457,6 +459,17 @@ function aide() {
 }
 function toutEffacer() { if (!confirm('Effacer TOUS les résultats saisis ?')) return; if (!confirm('Vraiment ? Pense à enregistrer une sauvegarde avant.')) return; ST = { v: 1, scrutins: scrutinsDepart(), cree: now() }; saveNow(); closeSheet(); go('home'); }
 
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; });
+window.addEventListener('appinstalled', () => { toast('✔ Application installée'); render(); });
+async function installer() {
+  if (deferredInstall) { deferredInstall.prompt(); const r = await deferredInstall.userChoice; deferredInstall = null; if (r.outcome === 'accepted') toast('✔ Installation en cours'); return; }
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  sheet(`<h3>Installer sur l'écran d'accueil</h3><div class="small">${ios
+    ? '<p>Sur iPhone, dans <b>Safari</b> :</p><p>1. Touche le bouton <b>Partager</b> (carré avec une flèche vers le haut), en bas de l\'écran.</p><p>2. Choisis <b>« Sur l\'écran d\'accueil »</b>, puis <b>Ajouter</b>.</p>'
+    : '<p>Sur Android, dans <b>Chrome</b> :</p><p>1. Touche les <b>⋮</b> en haut à droite.</p><p>2. Choisis <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.</p><p>Si tu es dans l\'application Claude ou un autre navigateur intégré, ouvre d\'abord le lien dans Chrome (⋮ → « Ouvrir dans Chrome »).</p>'}
+    <p>L\'icône « Résultats 2026 » apparaît ensuite sur ton écran d\'accueil.</p></div><button class="btn big" onclick="closeSheet()">Compris</button>`);
+}
 load(); history.replaceState(route, ''); render();
 window.addEventListener('pagehide', () => { try { saveNow(); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) try { saveNow(); } catch (e) { } });
