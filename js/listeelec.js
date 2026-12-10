@@ -172,10 +172,70 @@ const Controle = {
   },
   noms(p) { return [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean).map(n => Controle.mots(n)).filter(a => a.length); },
   /* correspondance large (pour ne jamais signaler à tort) : même 1er prénom, et nom identique ou inclus (nom composé, nom d'usage + naissance) */
+  /* correspondance : lien confirmé à la main (p.leCle), puis nom + 1er prénom (large), puis rapprochement sûr (fautes, inversion, prénom composé…) */
   trouve(p) {
-    const cands = Controle.idx().get(Controle.pre1(p.prenom)) || []; if (!cands.length) return null;
+    if (p.leCle) { const x = (LE._idx || []).find(y => norm(y.nom) + '|' + norm(y.prenom) === p.leCle); if (x) return x; }
+    const cands = Controle.idx().get(Controle.pre1(p.prenom)) || [];
     const ns = Controle.noms(p);
-    return cands.find(x => { const a = Controle.mots(x.nom); return ns.some(b => b.every(w => a.includes(w)) || a.every(w => b.includes(w))); }) || null;
+    const x = cands.find(x => { const a = Controle.mots(x.nom); return ns.some(b => b.every(w => a.includes(w)) || a.every(w => b.includes(w))); });
+    if (x) return x;
+    const r = Controle.rapprocher(p); return r.sur || null;
+  },
+  /* index de rapprochement : mots du nom, 1er prénom, établissement */
+  ridx() {
+    if (Controle._ri && Controle._riFor === LE._idx) return Controle._ri;
+    const parMot = new Map(), parEt = new Map(), add = (m, k, x) => { if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(x); };
+    (LE._idx || []).forEach(x => { Controle.mots(x.nom).forEach(w => { if (w.length >= 3) add(parMot, w, x); if (w.length >= 4) { add(parMot, 'n4:' + w.slice(0, 4), x); add(parMot, 'f4:' + w.slice(-4), x); } }); Controle.mots(x.prenom).forEach(w => w.length >= 3 && add(parMot, 'p:' + w, x)); add(parEt, x.ei, x); });
+    const uaiEt = new Map(); (LE.d.et || []).forEach((e, i) => { const u = typeof Partic !== 'undefined' ? Partic.uaiDe(e[0], String(e[1] || '')) : ''; if (u) uaiEt.set(i, u); });
+    Controle._ri = { parMot, parEt, uaiEt }; Controle._riFor = LE._idx; return Controle._ri;
+  },
+  /* score d'un électeur pour une fiche ; nom 0-3, prénom 0-3, établissement 0/2 */
+  noter(p, x) {
+    const R = Controle.ridx(), M = Controle.mots, a = M(x.nom), ap = M(x.prenom), ns = Controle.noms(p), pp = M(p.prenom), p1 = pp[0] || '', x1 = ap[0] || '';
+    let nom = 0; ns.forEach(b => { if (b.every(w => a.includes(w)) || a.every(w => b.includes(w))) nom = 3; else if (nom < 3) { const jb = b.join(''), ja = a.join(''); if (b.some(w => w.length >= 4 && a.includes(w))) nom = Math.max(nom, 2.5); else if (Math.min(jb.length, ja.length) >= 4 && Controle.dist(jb, ja) <= (jb.length >= 8 ? 2 : 1)) nom = Math.max(nom, 2); } });
+    let pre = 0; if (p1 && p1 === x1) pre = 3; else if (p1 && (ap.includes(p1) || pp.includes(x1))) pre = 2.5; else if (p1.length >= 4 && Controle.dist(p1, x1) <= 1) pre = 2; else if (p1 && x1 && p1[0] === x1[0]) pre = 0.5;
+    const inv = ns.some(b => b.some(w => ap.includes(w))) && pp.some(w => a.includes(w));
+    const u = R.uaiEt.get(x.ei), etab = u && (p.affectations || []).some(af => af.uai && MajLE.memeEtab(af.uai, u)) ? 2 : 0;
+    return { x, nom, pre, etab, inv, s: inv ? 6 + etab : nom + pre + etab };
+  },
+  rapprocher(p) {
+    if (!LE._idx || !LE._idx.length) return { sur: null, cands: [] };
+    const sig = [p.nom, p.prenom, p.nomNaissance, (p.nomsAutres || []).join(','), (p.leNon || []).join(','), (p.affectations || []).map(a => a.uai).join(',')].join('|');
+    if (Controle._rcFor !== LE._idx) { Controle._rc = new Map(); Controle._rcFor = LE._idx; }
+    const c0 = Controle._rc.get(p.id); if (c0 && c0.sig === sig) return c0.r;
+    const r = Controle._rapprocher(p); Controle._rc.set(p.id, { sig, r }); return r;
+  },
+  _rapprocher(p) {
+    const R = Controle.ridx(), set = new Set(), M = Controle.mots;
+    Controle.noms(p).forEach(b => b.forEach(w => { (R.parMot.get(w) || []).forEach(x => set.add(x)); if (w.length >= 4) { (R.parMot.get('n4:' + w.slice(0, 4)) || []).forEach(x => set.add(x)); (R.parMot.get('f4:' + w.slice(-4)) || []).forEach(x => set.add(x)); } }));
+    M(p.prenom).forEach(w => (R.parMot.get(w) || []).forEach(x => { if (set.size < 4000) set.add(x); })); // inversion nom / prénom, fautes sur le nom
+    M(p.prenom).forEach(w => (R.parMot.get('p:' + w) || []).forEach(x => set.add(x)));
+    (p.affectations || []).forEach(af => { if (!af.uai) return; R.uaiEt.forEach((u, ei) => { if (MajLE.memeEtab(af.uai, u)) (R.parEt.get(ei) || []).forEach(x => set.add(x)); }); });
+    const nv = p.leNon || [];
+    const l = [...set].filter(x => !nv.includes(norm(x.nom) + '|' + norm(x.prenom))).map(x => Controle.noter(p, x)).filter(c => c.inv || (c.nom >= 2 && c.pre >= 2) || (c.nom >= 2.5 && c.etab) || (c.pre >= 2.5 && c.etab) || (c.nom >= 3 && c.pre >= 0.5)).sort((a, b) => b.s - a.s);
+    const best = l[0], second = l[1];
+    const surOk = best && (best.inv || (best.nom >= 2.5 && best.pre >= 2.5) || (best.nom >= 2 && best.pre >= 2 && best.etab)) && (!second || second.s < best.s - 0.9);
+    return { sur: surOk ? best.x : null, cands: l.slice(0, 4) };
+  },
+  raison(c) { return [c.inv ? 'nom et prénom inversés' : '', c.nom >= 3 ? 'même nom' : c.nom >= 2.5 ? 'nom proche (nom composé, d\'usage ou de naissance)' : c.nom >= 2 ? 'nom à 1-2 lettres près' : '', c.pre >= 3 ? 'même prénom' : c.pre >= 2.5 ? 'prénom composé' : c.pre >= 2 ? 'prénom à 1 lettre près' : c.pre ? 'même initiale' : '', c.etab ? 'même établissement' : ''].filter(Boolean).join(', '); },
+  /* « c'est la même personne » : lien mémorisé + votes de la liste reportés sur la fiche */
+  lier(pid, cle) {
+    Controle.invalider();
+    const p = P.get(pid), x = (LE._idx || []).find(y => norm(y.nom) + '|' + norm(y.prenom) === cle); if (!p || !x) return;
+    p.leCle = cle; if (norm(x.nom) !== norm(p.nom) && !Controle.noms(p).some(b => b.join(' ') === norm(x.nom))) p.nomsAutres = Array.from(new Set([...(p.nomsAutres || []), x.nom]));
+    Controle.reporterVotes(p, x); P.touch(p); D.meta.equipeModif = nowISO(); log('Rapprochement avec la liste électorale', P.full(p) + ' = ' + x.nom + ' ' + x.prenom); save(); App.route();
+  },
+  pasLui(pid, cle) { Controle.invalider(); const p = P.get(pid); if (!p) return; p.leNon = Array.from(new Set([...(p.leNon || []), cle])); P.touch(p); save(); App.route(); },
+  reporterVotes(p, x) {
+    p.vote = p.vote || { contacts: [] }; p.vote.heures = p.vote.heures || {};
+    x.sc.forEach(([si, dt]) => { if (!dt) return; const k = Scrutins.deLibelle(LE.d.sc[si] || ''); if (!k) return; Scrutins.marquer(p, k, dt.slice(0, 10), 'liste électorale (rapprochement)'); if (!p.vote.heures[k]) p.vote.heures[k] = dt; });
+    p.vote.elec = Object.assign({}, p.vote.elec || {}, { corps: x.co, statut: x.st, etab: x.et, cp: x.cp, vu: todayISO() }); if (Scrutins.sync) Scrutins.sync(p);
+  },
+  /* reporte les votes de la liste sur les fiches retrouvées par rapprochement (le croisement des votes ne les avait pas reconnues) */
+  reporterTous() {
+    let n = 0; Controle.cahier().concat(Controle.retires()).forEach(p => { const x = Controle.trouve(p); if (!x || !x.nv) return; const av = JSON.stringify(p.vote.scrutins || {}); Controle.reporterVotes(p, x); if (JSON.stringify(p.vote.scrutins || {}) !== av) { P.touch(p); n++; } });
+    if (n) { D.meta.equipeModif = nowISO(); log('Votes reportés depuis la liste électorale', plural(n, 'fiche')); save(); }
+    return n;
   },
   dist(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; },
   /* électeurs proches (homonyme de nom, ou même prénom et nom à 1-2 lettres près) */
@@ -185,13 +245,19 @@ const Controle = {
     return r.slice(0, 4);
   },
   cahier() { return P.visibles().filter(p => !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe)); },
-  absents() { if (!LE._idx || !LE._idx.length) return []; return Controle.cahier().filter(p => !Controle.trouve(p)); },
+  absents() {
+    if (!LE._idx || !LE._idx.length) return [];
+    const now = Date.now(); if (Controle._ab && Controle._abFor === LE._idx && now - Controle._abT < 15000) return Controle._ab.filter(p => Votants.ep(p));
+    Controle._ab = Controle.cahier().filter(p => !Controle.trouve(p)); Controle._abFor = LE._idx; Controle._abT = now; return Controle._ab;
+  },
+  invalider() { Controle._ab = null; },
   retires() { return P.visibles().filter(p => p.vote && p.vote.horsListe); },
   badge() {
     if (!LE._idx) { if (!Controle._ch) { Controle._ch = true; LE.charger().then(() => UI.renderNav()).catch(() => { }); } return 0; }
     return Controle.absents().length;
   },
   retirer(ids, motif) {
+    Controle.invalider();
     motif = String(motif || '').trim(); if (!motif) { UI.toast('Indique un motif', 'r'); return; }
     let n = 0; ids.forEach(id => { const p = P.get(id); if (!p) return; p.vote = p.vote || { contacts: [] }; p.vote.horsListe = { motif, date: nowISO(), par: ME ? ME.id : '' }; P.touch(p); n++; });
     if (n) { log('Retrait du cahier de votants', n + ' fiche(s) : ' + motif); D.meta.equipeModif = nowISO(); }
@@ -199,7 +265,22 @@ const Controle = {
   },
   retirerUn(id) { const i = document.querySelector(`[data-motif="${id}"]`); Controle.retirer([id], i ? i.value : ''); },
   retirerSel() { if (!Controle.sel.size) return UI.toast('Coche au moins une personne', 'r'); Controle.retirer([...Controle.sel], $('#ctl_motif').value); },
-  remettre(id) { const p = P.get(id); if (!p || !p.vote) return; delete p.vote.horsListe; P.touch(p); D.meta.equipeModif = nowISO(); log('Remis dans le cahier de votants', P.full(p)); UI.renderNav(); App.route(); },
+  remettre(id) { Controle.remettreIds([id]); },
+  selR: new Set(), fR: { cat: '', motif: '' },
+  remettreIds(ids) {
+    Controle.invalider();
+    let n = 0; ids.forEach(id => { const p = P.get(id); if (!p || !p.vote || !p.vote.horsListe) return; delete p.vote.horsListe; P.touch(p); n++; });
+    if (!n) return UI.toast('Aucune personne cochée', 'r');
+    D.meta.equipeModif = nowISO(); log('Remis dans le cahier de votants', plural(n, 'personne')); Controle.selR.clear(); save();
+    UI.toast(plural(n, 'personne remise', 'personnes remises') + ' dans le cahier', 'g'); UI.renderNav(); App.route();
+  },
+  async remettreSel() {
+    const ids = [...Controle.selR]; if (!ids.length) return UI.toast('Coche d\'abord les personnes à remettre', 'r');
+    if (!await UI.confirm(`Remettre <b>${plural(ids.length, 'personne')}</b> dans le cahier de votants ? Elles compteront de nouveau dans le taux et les relances.`, 'Remettre')) return;
+    Controle.remettreIds(ids);
+  },
+  cocherR(on) { $$('input.retsel').forEach(c => { if (c.closest('tr').style.display === 'none') return; c.checked = on; on ? Controle.selR.add(c.value) : Controle.selR.delete(c.value); }); Controle.majNR(); },
+  majNR() { const e = $('#ret_n'); if (e) e.textContent = Controle.selR.size; },
   exporter() {
     exportXLSX('Cahier_absents_liste_electorale_' + todayISO() + '.xlsx', { Absents: Controle.absents().map(p => ({ Nom: p.nom, Prénom: p.prenom, 'Nom de naissance': p.nomNaissance || '', Catégorie: p.categorie, Statut: STATUT(p.statut)[1], Établissement: P.etab(p), Militant: userName(p.militant), 'Électeurs proches': Controle.proches(p).map(x => x.nom + ' ' + x.prenom + ' (' + x.et + ')').join(' ; ') })) });
   },
@@ -210,21 +291,34 @@ const Controle = {
       <div class="toolbar"><a class="btn sec" href="#/liste-electorale">🗳 Électeurs & émargement</a></div></div>`;
     if (!L.length) { $('#main').innerHTML = h + `<div class="alert w">Aucune liste électorale importée sur cet appareil : importe d'abord les fichiers <b>emargement_….csv</b> (« Non émargé » et « Émargé ») dans <a href="#/liste-electorale">Électeurs & émargement</a>.</div>`; return; }
     if (!non) h += `<div class="alert r"><b>Attention : seuls les émargés ont été importés.</b> Une personne absente peut simplement ne pas avoir encore voté. Importe la liste <b>« Non émargé »</b> avant de retirer qui que ce soit.</div>`;
+    Controle.invalider(); const nRep = Controle.reporterTous(); if (nRep) UI.toast(plural(nRep, 'fiche retrouvée par rapprochement', 'fiches retrouvées par rapprochement') + ' : votes de la liste reportés', 'g');
     const ab = Controle.absents(), re = Controle.retires();
     const dl = `<datalist id="ctl_motifs">${Controle.MOTIFS.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
     h += dl + `<div class="tiles"><div class="tile" style="cursor:default"><div class="n">${Controle.cahier().length}</div><div class="l">personnes dans le cahier</div></div><div class="tile" style="cursor:default;border-top-color:var(--bord)"><div class="n">${ab.length}</div><div class="l">absentes de la liste électorale</div></div><div class="tile" style="cursor:default"><div class="n">${re.length}</div><div class="l">déjà retirées du cahier</div></div><div class="tile" style="cursor:default"><div class="n">${L.length}</div><div class="l">électeurs dans la liste importée</div></div></div>
-      <div class="alert small">Correspondance volontairement large : même premier prénom et même nom (nom d'usage, nom de naissance ou autre nom connu, nom composé accepté). Les « électeurs proches » signalent une faute de frappe ou un changement de nom possible : <b>dans ce cas, corrige plutôt la fiche</b> que de la retirer. Une personne retirée disparaît du cahier, des relances et des envois, mais sa fiche est conservée et peut être remise à tout moment.</div>`;
+      <div class="alert small">Rapprochement automatique : même nom et même prénom (nom d'usage, de naissance ou autre nom connu, noms et prénoms composés), puis fautes de frappe, nom et prénom inversés, prénom composé, même établissement. Les cas sûrs sont reconnus d'office (et leurs votes reportés) ; pour les autres, les électeurs ressemblants sont proposés : <b>« ✔ C'est lui / elle »</b> lie la fiche à l'électeur (et reporte ses votes), « ✗ » écarte la proposition. Une personne retirée disparaît du cahier, des relances et des envois, mais sa fiche est conservée et peut être remise à tout moment.</div>`;
     if (ab.length) {
       h += `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><h3 style="margin:0;flex:1">${plural(ab.length, 'personne absente', 'personnes absentes')} de la liste électorale</h3><button class="btn sm sec" onclick="Controle.exporter()">Exporter (Excel)</button></div>
         ${mod ? `<div class="toolbar" style="margin:.6rem 0"><label class="small"><input type="checkbox" onchange="Controle.sel.clear();if(this.checked)Controle.absents().forEach(p=>Controle.sel.add(p.id));document.querySelectorAll('input.ctlsel').forEach(c=>c.checked=this.checked);document.getElementById('ctl_n').textContent=Controle.sel.size"> tout cocher</label> <input id="ctl_motif" list="ctl_motifs" placeholder="Motif pour la sélection" style="min-width:260px" value="Absent(e) de la liste électorale"> <button class="btn sm" onclick="Controle.retirerSel()">Retirer la sélection (<span id="ctl_n">0</span>)</button></div>` : ''}
         <div class="tablewrap"><table data-tx="controle-liste"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Statut</th><th>Établissement</th><th>Militant</th><th>Électeurs proches dans la liste</th>${mod ? '<th>Motif</th><th></th>' : ''}</tr></thead><tbody>${ab.map(p => {
-          const pr = Controle.proches(p);
+          const pr = Controle.rapprocher(p).cands;
           return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="ctlsel" ${Controle.sel.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.sel.add('${p.id}'):Controle.sel.delete('${p.id}');document.getElementById('ctl_n').textContent=Controle.sel.size"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a>${p.nomNaissance ? `<br><span class="small mut">né(e) ${esc(p.nomNaissance)}</span>` : ''}</td><td>${esc(p.prenom)}</td><td class="small">${esc(p.categorie || '')}</td><td class="small">${esc(STATUT(p.statut)[1])}</td><td class="small">${esc(P.etab(p))}</td><td class="small">${esc(userName(p.militant))}</td>
-            <td class="small">${pr.length ? pr.map(x => `${esc(x.nom)} ${esc(x.prenom)}<br><span class="mut">${esc(x.et)} ${esc(x.cp)} · ${esc(x.st)}</span>`).join('<hr style="margin:.2rem 0;border:0;border-top:1px dashed var(--line)">') : '<span class="mut">aucun</span>'}</td>
+            <td class="small">${pr.length ? pr.map(c => { const x = c.x, k = norm(x.nom) + '|' + norm(x.prenom); return `<div style="padding:.15rem 0"><b>${esc(x.nom)} ${esc(x.prenom)}</b> <span class="mut">${esc(x.et)} ${esc(x.cp)} · ${esc(x.co || x.st)}${x.nv ? ' · a voté' : ''}</span><br><span class="mut">${esc(Controle.raison(c))}</span>${mod ? ` <button class="btn sm" onclick="Controle.lier('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✔ C'est lui / elle</button> <button class="btn sm ghost" onclick="Controle.pasLui('${p.id}','${esc(k).replace(/'/g, "\\'")}')">✗</button>` : ''}</div>`; }).join('<hr style="margin:.2rem 0;border:0;border-top:1px dashed var(--line)">') : '<span class="mut">aucun électeur ressemblant</span>'}</td>
             ${mod ? `<td><input data-motif="${p.id}" list="ctl_motifs" placeholder="Motif" style="min-width:190px" value="Absent(e) de la liste électorale"></td><td><button class="btn sm" onclick="Controle.retirerUn('${p.id}')">Retirer</button></td>` : ''}</tr>`;
         }).join('')}</tbody></table></div></div>`;
     } else h += `<div class="alert g">✔ Toutes les personnes du cahier de votants figurent dans la liste électorale importée.</div>`;
-    if (re.length) h += `<div class="card"><h3 style="margin-top:0">Retirées du cahier de votants (${re.length})</h3><div class="tablewrap"><table data-tx="controle-retires"><thead><tr><th>Nom</th><th>Prénom</th><th>Établissement</th><th>Motif</th><th>Retiré(e) le</th><th>Par</th><th>Dans la liste ?</th>${mod ? '<th></th>' : ''}</tr></thead><tbody>${re.map(p => { const t = Controle.trouve(p); return `<tr data-pid="${p.id}"><td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a></td><td>${esc(p.prenom)}</td><td class="small">${esc(P.etab(p))}</td><td>${esc(p.vote.horsListe.motif)}</td><td class="small">${fmtDT(p.vote.horsListe.date)}</td><td class="small">${esc(userName(p.vote.horsListe.par))}</td><td class="small">${t ? `<span class="tag w">⚠ trouvé(e) : ${esc(t.et)}</span>` : 'non'}</td>${mod ? `<td><button class="btn sm sec" onclick="Controle.remettre('${p.id}')">↶ Remettre</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
+    if (re.length) {
+      const fR = Controle.fR, cats = [...new Set(re.map(p => p.categorie || ''))].sort(), motifs = [...new Set(re.map(p => p.vote.horsListe.motif || ''))].sort();
+      if (fR.cat && !cats.includes(fR.cat)) fR.cat = ''; if (fR.motif && !motifs.includes(fR.motif)) fR.motif = '';
+      const trouves = re.filter(p => Controle.trouve(p));
+      const reV = re.filter(p => (!fR.cat || (p.categorie || '') === fR.cat) && (!fR.motif || p.vote.horsListe.motif === fR.motif));
+      const sel = (k, v, opts, lib) => `<select onchange="Controle.fR.${k}=this.value;Controle.selR.clear();Controle.page()"><option value="">${lib}</option>${opts.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(k === 'cat' ? (REF.categories[o] || o || '—') : (o || '—'))} (${re.filter(p => (k === 'cat' ? (p.categorie || '') : p.vote.horsListe.motif) === o).length})</option>`).join('')}</select>`;
+      h += `<div class="card"><h3 style="margin-top:0">Retirées du cahier de votants (${re.length})</h3>
+        ${mod ? `<div class="toolbar" style="margin:.4rem 0">${sel('cat', fR.cat, cats, 'Toutes catégories')}${sel('motif', fR.motif, motifs, 'Tous motifs')}
+          <button class="btn sm sec" onclick="Controle.cocherR(true)">Tout cocher (affichées)</button><button class="btn sm sec" onclick="Controle.cocherR(false)">Tout décocher</button>
+          <button class="btn sm" onclick="Controle.remettreSel()">↶ Remettre dans le cahier (<span id="ret_n">${Controle.selR.size}</span>)</button>${trouves.length ? `<button class="btn sm" style="background:#1a7f37" onclick="Controle.selR=new Set(${esc(JSON.stringify(trouves.map(p => p.id)))});Controle.remettreSel()">↶ Remettre les ${trouves.length} retrouvé(e)s dans la liste</button>` : ''}</div>
+          <p class="small mut" style="margin:.2rem 0">Clique sur un titre de colonne pour trier ou filtrer (établissement, date, motif…) ; « Tout cocher » ne coche que les lignes affichées.</p>` : ''}
+        <div class="tablewrap"><table data-tx="controle-retires"><thead><tr>${mod ? '<th></th>' : ''}<th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Établissement</th><th>Motif</th><th>Retiré(e) le</th><th>Par</th><th>Dans la liste ?</th>${mod ? '<th></th>' : ''}</tr></thead><tbody>${reV.map(p => { const t = Controle.trouve(p); return `<tr data-pid="${p.id}">${mod ? `<td><input type="checkbox" class="retsel" value="${p.id}" ${Controle.selR.has(p.id) ? 'checked' : ''} onchange="this.checked?Controle.selR.add(this.value):Controle.selR.delete(this.value);Controle.majNR()"></td>` : ''}<td><a href="#/fiche/${p.id}"><b>${esc(p.nom)}</b></a></td><td>${esc(p.prenom)}</td><td class="small">${esc(REF.categories[p.categorie] || p.categorie || '')}</td><td class="small">${esc(P.etab(p))}</td><td>${esc(p.vote.horsListe.motif)}</td><td class="small">${fmtDT(p.vote.horsListe.date)}</td><td class="small">${esc(userName(p.vote.horsListe.par))}</td><td class="small">${t ? `<span class="tag w">⚠ trouvé(e) : ${esc(t.et)}</span>` : 'non'}</td>${mod ? `<td><button class="btn sm sec" onclick="Controle.remettre('${p.id}')">↶ Remettre</button></td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
+    }
     $('#main').innerHTML = h;
   }
 };
@@ -270,7 +364,7 @@ const MajLE = {
     D.personnes.filter(p => !p.archive && p.statut !== 'RETR').forEach(p => {
       const noms = [p.nom, p.nomNaissance, ...(p.nomsAutres || [])].filter(Boolean);
       let c = Array.from(new Set(noms.flatMap(n => byN.get(norm(n) + '|' + norm(p.prenom)) || [])));
-      if (!c.length) return;
+      if (!c.length) { const x = Controle.trouve(p); if (!x) return; c = [x]; }
       const racines = P.uais(p), uaiDe = x => { const u = Partic.uaiDe(x.et, String(x.cp || '')); return u ? SEP.racine(u) : ''; };
       const dejaLa = u => !!u && (p.affectations || []).some(a => MajLE.memeEtab(a.uai, u));
       if (c.length > 1) { const c2 = c.filter(x => dejaLa(uaiDe(x))); if (c2.length) c = c2; }
