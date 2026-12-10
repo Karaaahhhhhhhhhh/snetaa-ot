@@ -61,7 +61,7 @@
     for (let i = 0; i < 400; i++) { await pause(150 + Math.random() * 100); const tt = table(); const ap = tt ? donnees(tt).map(txt).join('|') : ''; if (ap && ap !== avant) { ok = true; break; } if (stop) break; if (i % 20 === 19) info(`Page ${derniere()} lue · ${vues.size} personnes · le portail est lent, attente de la page ${derniere() + 1}…`); }
     if (!ok) { if (nbPages && derniere() < nbPages) incomplet = `arrêt page ${derniere()} sur ${nbPages} (le portail ne répondait plus)`; break; }
     if (/captcha|je ne suis pas un robot|not a robot|trop de requ[êe]tes|too many requests/i.test(document.body.innerText)) { info('Vérification demandée par le portail : arrêt.'); break; } // jamais de contournement
-    const att = Math.round(3000 + Math.random() * 4000 + (page % 15 === 0 ? 8000 + Math.random() * 7000 : 0)); // en millisecondes // 3 à 7 s, et une pause plus longue de temps en temps
+    const att = 800 + Math.random() * 1400 + (page % 15 === 0 ? 3000 + Math.random() * 3000 : 0); // en millisecondes // 0,8 à 2,2 s (au millième), pause de 3 à 6 s toutes les 15 pages
     const fin = performance.now() + att; // durée au millième près (ex. 3,256 s), sans arrondi
     for (let r = att; r > 0 && !stop; r = fin - performance.now()) { info(`Page ${page} lue · ${vues.size} personnes · suivante dans ${(r / 1000).toFixed(1).replace('.', ',')} s`); await pause(Math.min(200 + Math.random() * 100, r)); }
     if (stop) break;

@@ -437,7 +437,10 @@ const MajLE = {
       // affectation (seulement si une seule ligne : pas de complément de service ambigu)
       if (c.length === 1) {
         const u = uaiDe(x);
+        const pr = (p.affectations || []).find(a => a.principal) || (p.affectations || [])[0];
         if (u && !dejaLa(u)) { const e = D.etablissements.find(y => y.uai === u); R.etab.push({ id: 'e' + p.id, p, avant: P.etab(p) || '—', apres: (e ? e.nom + (e.ville ? ' (' + e.ville + ')' : '') : x.et), liste: x.et + ' ' + x.cp, uai: u }); }
+        else if (u && pr && !MajLE.memeEtab(pr.uai, u)) R.etab.push({ id: 'e' + p.id, p, avant: P.etab(p) || '—', apres: 'principal : ' + x.et, liste: x.et + ' ' + x.cp, uai: u, principalSeul: true });
+        else if (!u && x.et && norm(P.etab(p)) !== norm(x.et)) R.etab.push({ id: 'e' + p.id, p, avant: P.etab(p) || '—', apres: x.et + ' (établissement hors de notre référentiel)', liste: x.et + ' ' + x.cp, uai: '', nomSeul: x.et });
       }
       const ns = MajLE.statutDe(x.st, x.co);
       if (ns && ns !== p.statut && !(MajLE.NE_PAS_ECRASER[p.statut] && (MajLE.NE_PAS_ECRASER[p.statut].length === 0 || MajLE.NE_PAS_ECRASER[p.statut].includes(ns))))
@@ -474,10 +477,12 @@ const MajLE = {
     R.etab.filter(c => MajLE.coch.has(c.id)).forEach(c => {
       const p = c.p, e = D.etablissements.find(y => y.uai === c.uai);
       note(c, 'affectations', JSON.parse(JSON.stringify(p.affectations || [])));
+      if (c.principalSeul) { const b = p.affectations.find(x => MajLE.memeEtab(x.uai, c.uai)); if (b) { p.affectations.forEach(x => x.principal = x === b); p.affectations.sort((x, y) => y.principal - x.principal); add(p, 'affectations'); add(p, 'etabUAI'); add(p, 'etabNom'); return; } }
       let a = p.affectations.find(x => x.principal) || p.affectations[0];
       if (!a) { a = { uai: '', nom: '', ville: '', principal: true }; p.affectations.push(a); }
       p.affectationsAnciennes = [...(p.affectationsAnciennes || []), { uai: a.uai, nom: a.nom, ville: a.ville, jusqu: todayISO(), source: 'liste électorale' }].filter(x => x.uai || x.nom);
-      a.uai = c.uai; a.nom = e ? e.nom : c.apres; a.ville = e ? e.ville || '' : ''; a.principal = true; add(p, 'affectations');
+      a.uai = c.uai; a.nom = e ? e.nom : (c.nomSeul || c.apres); a.ville = e ? e.ville || '' : ''; a.principal = true; a.source = 'liste électorale'; p.affectations.forEach(x => { if (x !== a) x.principal = false; });
+      add(p, 'affectations'); add(p, 'etabUAI'); add(p, 'etabNom'); // la liste électorale prime : protégée contre l'écrasement par un fichier national plus ancien
     });
     R.statut.filter(c => MajLE.coch.has(c.id)).forEach(c => { note(c, 'statut', c.p.statut || ''); c.p.statut = c.code; add(c.p, 'statut'); });
     R.civ.filter(c => MajLE.coch.has(c.id)).forEach(c => { note(c, 'civilite', c.p.civilite || ''); c.p.civilite = c.civ; add(c.p, 'civilite'); });
