@@ -1,0 +1,16 @@
+{
+  "name": "Résultats élections 2026 — Orléans-Tours",
+  "short_name": "Résultats 2026",
+  "description": "Saisie rapide des résultats des élections professionnelles 2026 de l'académie d'Orléans-Tours",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#601080",
+  "icons": [
+    { "src": "../img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

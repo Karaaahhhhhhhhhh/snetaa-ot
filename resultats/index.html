@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#601080">
+<title>Résultats 2026 · Orléans-Tours</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../img/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="back" class="hb hidden" aria-label="Retour">‹</button>
+  <div id="titre">Résultats 2026</div>
+  <button id="menuBtn" class="hb" aria-label="Menu">☰</button>
+</header>
+<main id="main"></main>
+<nav id="bar">
+  <button data-go="home">🗳<span>Scrutins</span></button>
+  <button data-go="fo">⭐<span>Bilan FO</span></button>
+  <button data-go="sieges">🪑<span>Sièges</span></button>
+  <button data-go="export">📄<span>PDF / Excel</span></button>
+</nav>
+<div id="toast"></div>
+<div id="sheet" class="hidden"><div class="sh"></div></div>
+<script src="../lib/xlsx.full.min.js"></script>
+<script src="../lib/jspdf.umd.min.js"></script>
+<script src="../lib/jspdf.plugin.autotable.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
