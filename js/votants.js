@@ -8,9 +8,29 @@ const Votants = {
   ep(p) { return !p.archive && p.statut !== 'RETR' && p.categorie !== 'externe' && !(p.vote && p.vote.horsListe); }, // horsListe : retiré(e) du cahier (absent(e) de la liste électorale), voir Controle
   vis() { return P.visibles().filter(Votants.ep); },
   /* relais d'établissement : collègue qui a voté (au moins un scrutin) dans un établissement où d'autres collègues du cahier n'ont pas tout voté */
+  /* établissement d'après la liste électorale (rectorat) quand la fiche n'en a pas */
+  etabElec(p) {
+    let et = '', cp = ''; const e = p.vote && p.vote.elec;
+    if (e && e.etab) { et = e.etab; cp = e.cp || ''; }
+    else if (typeof Controle !== 'undefined' && LE._idx && LE._idx.length) { const x = Controle.trouve(p); if (x && !x.manuel && x.et) { et = x.et; cp = x.cp || ''; } }
+    if (!et) return null;
+    const u = typeof Partic !== 'undefined' ? Partic.uaiDe(et, String(cp)) : ''; const r = u && D.etablissements.find(y => y.uai === u);
+    return { uai: u || '', nom: r ? r.nom : et, ville: r ? r.ville || '' : '' };
+  },
+  /* complète l'affectation des fiches du cahier qui n'ont pas d'établissement, d'après la liste électorale */
+  completerEtabs() {
+    let n = 0;
+    Votants.vis().forEach(p => {
+      if (P.etab(p) || P.uais(p).length) return; const e = Votants.etabElec(p); if (!e) return;
+      p.affectations = (p.affectations || []).filter(a => a.uai || a.nom); p.affectations.push({ uai: e.uai, nom: e.nom, ville: e.ville, principal: true, source: 'liste électorale' }); P.touch(p, ['affectations']); n++;
+    });
+    if (n) { log('Établissements complétés d\'après la liste électorale', plural(n, 'fiche')); D.meta.equipeModif = nowISO(); save(); }
+    return n;
+  },
+  cleEtab(p) { const u = P.uais(p); return u.length ? u : (P.etab(p) ? ['nom:' + norm(P.etab(p))] : []); },
   relais() {
     if (Votants._rel && Votants._relT === D.meta.majTs) return Votants._rel;
-    const parE = new Map(); Votants.vis().forEach(p => P.uais(p).forEach(u => { const l = parE.get(u) || parE.set(u, []).get(u); l.push(p); }));
+    const parE = new Map(); Votants.vis().forEach(p => Votants.cleEtab(p).forEach(u => { const l = parE.get(u) || parE.set(u, []).get(u); l.push(p); }));
     const m = new Map();
     parE.forEach((l, u) => { const non = l.filter(p => !p.vote.aVote); if (!non.length) return; l.filter(p => !Scrutins.etat(p).aucun).forEach(p => { const x = m.get(p.id) || m.set(p.id, { uais: [], non: [] }).get(p.id); x.uais.push(u); non.forEach(q => { if (q !== p && !x.non.includes(q)) x.non.push(q); }); }); });
     [...m.keys()].forEach(k => { if (!m.get(k).non.length) m.delete(k); });
@@ -18,7 +38,7 @@ const Votants = {
   },
   voirRelais(pid) {
     const p = P.get(pid), x = Votants.relais().get(pid); if (!x) return;
-    const etabs = x.uais.map(u => { const e = SEP.etab(u) || D.etablissements.find(y => y.uai === u); return e ? e.nom : u; }).join(', ');
+    const etabs = x.uais.map(u => { if (String(u).startsWith('nom:')) return P.etab(p); const e = SEP.etab(u) || D.etablissements.find(y => y.uai === u); return e ? e.nom : u; }).join(', ');
     UI.modal('🤝 ' + P.full(p) + ' peut relayer', `<p><b>${esc(P.full(p))}</b> a voté${p.vote.aVote ? ' à tous ses scrutins' : ' (au moins un scrutin)'}. Dans son établissement (${esc(etabs)}), <b>${plural(x.non.length, 'collègue n\'a', 'collègues n\'ont')}</b> pas encore tout voté :</p>
       <div class="tablewrap" style="max-height:45vh;overflow:auto"><table data-notx="1"><tbody>${x.non.map(q => `<tr><td><a href="#/fiche/${q.id}" onclick="UI.close()"><b>${esc(P.full(q))}</b></a><div class="small mut">${esc(q.discipline || STATUT(q.statut)[1] || '')}</div></td><td>${Scrutins.badge(q)}</td><td class="small">${esc(userName(q.militant))}</td></tr>`).join('')}</tbody></table></div>
       <p class="small">Appelle ${esc(p.prenom)} et demande-lui de rappeler à ces collègues de voter (le guide : ${esc(lienGuideVote())}).</p>
@@ -106,7 +126,7 @@ const Votants = {
         ${can('vot.repartir') ? `<button class="btn sm sec" onclick="UI.sel.size||Votants.ids().forEach(id=>UI.sel.add(id));Adh.bulkMilitant()">⚑ Attribuer un militant</button>` : ''}
       </div></div><div id="votlist"></div>`;
     Votants.renderList();
-    if (typeof LE !== 'undefined' && !LE._idx) LE.charger().then(() => { if ($('#votpart')) Votants.renderPart(Votants.filtered()); }).catch(() => { });
+    if (typeof LE !== 'undefined') (LE._idx ? Promise.resolve() : LE.charger()).then(() => { const n = can('vot.modifier') ? Votants.completerEtabs() : 0; if (n) { UI.toast(plural(n, 'établissement complété', 'établissements complétés') + ' d\'après la liste électorale', 'g'); if ($('#votlist')) Votants.renderList(); } else if ($('#votpart')) Votants.renderPart(Votants.filtered()); }).catch(() => { });
   },
   ids() { return UI.sel.size ? Array.from(UI.sel) : TX.garder('votants', Votants.filtered().map(p => p.id)); },
   renderDeb: debounce(() => Votants.renderList(), 200),
@@ -150,7 +170,7 @@ const Votants = {
       const rel = REL.get(p.id);
       return `<tr data-pid="${p.id}"${rel ? ' class="relais"' : ''}><td><input type="checkbox" class="rowsel" ${UI.sel.has(p.id) ? 'checked' : ''} onchange="UI.selToggle('${p.id}',this.checked)"></td>
         <td><a href="#/fiche/${p.id}"><b>${esc(P.full(p))}</b></a>${rel ? ` <button type="button" class="tag relaistag" onclick="Votants.voirRelais('${p.id}')" title="A voté ; ${rel.non.length} collègue(s) de son établissement n'ont pas tout voté : il ou elle peut les relancer">🤝 relais · ${rel.non.length} à relancer</button>` : ''}<div class="small mut">${esc(p.discipline || STATUT(p.statut)[0] || '')}${tels ? ' · ' + tels : ''}${!mobileDe(p) ? ` <a href="#" class="tag ko" style="text-decoration:none" title="Pas de portable : clique pour en ajouter un" onclick="event.preventDefault();Adh.ajoutPortable('${p.id}')">📵 + portable</a>` : ''}</div></td>
-        <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p))}</td>
+        <td class="hide-m">${P.cotisTag(p)}</td><td class="nowrap">${AnneesAdh.cellule(p)}</td><td class="small">${esc(P.etab(p)) || (() => { const e = p.vote && p.vote.elec && p.vote.elec.etab; return e ? esc(e) + ' <span class="mut">(liste élect.)</span>' : '<span class="mut">—</span>'; })()}</td>
         <td>${ed ? `<select style="border-left:6px solid ${it[2]};min-width:150px" onchange="Votants.setInt('${p.id}',this.value);this.style.borderLeftColor=intention(this.value)[2]">${UI.opts(REF.intentions.map(i => [i[0], i[1]]), p.vote.intention)}</select>` : `<span class="dot" style="background:${it[2]}"></span>${esc(it[1])}`}</td>
         <td class="small hide-m">${lc ? fmtDate(lc.date) + ' · ' + esc((REF.canaux.find(c => c[0] === lc.canal) || ['', ''])[1]) : '<span class="mut">—</span>'}</td>
         <td class="small hide-m">${esc(userName(p.militant))}</td>
