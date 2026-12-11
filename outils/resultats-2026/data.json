@@ -1,0 +1,1673 @@
+{
+ "csaa": {
+  "titre": "Comité social d'administration académique (CSA-A)",
+  "court": "CSA académique",
+  "sieges": 10,
+  "participation": 42.32,
+  "participation22": 41.5,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    889,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    887,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    93,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    7073,
+    6
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    1861,
+    1
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    689,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    263,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    3345,
+    3
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    855,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    185,
+    0
+   ]
+  ],
+  "r22": {
+   "FSU": [
+    6574,
+    6
+   ],
+   "UNSA": [
+    3259,
+    3
+   ],
+   "FO": [
+    1897,
+    1
+   ],
+   "CFDT": [
+    1003,
+    0
+   ],
+   "CGT": [
+    864,
+    0
+   ],
+   "SNALC": [
+    774,
+    0
+   ],
+   "SUD": [
+    559,
+    0
+   ]
+  },
+  "autres22": 534,
+  "total22": 15464,
+  "source22": "2022 : bulletin n° 76 du SNUEP-FSU Orléans-Tours (janvier 2023), qui regroupe les petites listes dans « Autres ».",
+  "analyse": [
+   [
+    "FO conserve son siège et sa 3e place.",
+    "1 861 voix (11,53 %) contre 1 897 en 2022 (12,27 %) : −36 voix et −0,74 pt, alors que le nombre d'exprimés progresse (+676)."
+   ],
+   [
+    "Un 2e siège FO était à 370 voix.",
+    "Le 10e et dernier siège est allé à l'UNSA avec une moyenne de 1 115 voix : il fallait 2 231 voix à FO pour le lui prendre."
+   ],
+   [
+    "La répartition des sièges ne change pas.",
+    "FSU 6, UNSA 3, FO 1, comme en 2022. La FSU se renforce (43,82 %, +1,31 pt, +499 voix) ; l'UNSA est stable (20,72 %, −0,35 pt)."
+   ],
+   [
+    "Les autres listes restent sous le seuil d'un siège.",
+    "SGEN-CFDT recule (−0,98 pt), SUD (+0,65 pt) et SNALC (+0,49 pt) progressent, la CGT est stable. Nouveau : le S2DE obtient 1,63 %."
+   ],
+   [
+    "Élus FO.",
+    "Titulaire : Muriel NAVARRO-GOBET. Suppléant : Christophe DENAGE (SNETAA-FO), selon l'ordre de la liste."
+   ]
+  ]
+ },
+ "capd36": {
+  "titre": "CAPD des instituteurs et professeurs des écoles de l'Indre",
+  "court": "CAPD Indre (36)",
+  "sieges": 5,
+  "participation": 56.96,
+  "inscrits": 1020,
+  "votants": 581,
+  "blancs": 17,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    16,
+    0
+   ],
+   [
+    "UNSA",
+    "SE-UNSA",
+    233,
+    2
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    35,
+    0
+   ],
+   [
+    "FSU",
+    "SNUipp-FSU",
+    280,
+    3
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO présente, sans siège.",
+    "35 voix (6,21 %), 3e sur 4 listes. Le 5e et dernier siège est allé au SNUipp-FSU avec une moyenne de 93,3 voix : il fallait 94 voix à FO pour l'obtenir, soit 59 de plus."
+   ],
+   [
+    "Le SNUipp-FSU et le SE-UNSA se partagent les 5 sièges.",
+    "SNUipp-FSU 280 voix (49,65 %, 3 sièges), SE-UNSA 233 voix (41,31 %, 2 sièges). Le SGEN-CFDT obtient 16 voix (2,84 %)."
+   ],
+   [
+    "Une forte participation.",
+    "581 votants sur 1 020 inscrits (56,96 %), 17 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "capd28": {
+  "titre": "CAPD des instituteurs et professeurs des écoles d'Eure-et-Loir",
+  "court": "CAPD Eure-et-Loir (28)",
+  "sieges": 7,
+  "participation": 41.26,
+  "inscrits": 2390,
+  "votants": 986,
+  "blancs": 24,
+  "listes": [
+   [
+    "UNSA",
+    "SE-UNSA",
+    298,
+    2
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    107,
+    1
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    40,
+    0
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action 28",
+    41,
+    0
+   ],
+   [
+    "FSU",
+    "SNUipp-FSU",
+    476,
+    4
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO obtient 1 siège.",
+    "107 voix (11,12 %), 3e liste. Le siège est gagné au reste, à la plus forte moyenne : 107 pour FO contre 99,3 pour la 3e place du SE-UNSA."
+   ],
+   [
+    "Un siège arraché de justesse.",
+    "Avec 8 voix de moins (99), FO aurait perdu ce siège au profit du SE-UNSA, à qui il manquait 23 voix pour le prendre."
+   ],
+   [
+    "Le SNUipp-FSU majoritaire.",
+    "476 voix (49,48 %, 4 sièges), devant le SE-UNSA 298 voix (30,98 %, 2 sièges). CGT (41) et SGEN-CFDT (40) restent sans siège."
+   ],
+   [
+    "Participation de 41,26 %.",
+    "986 votants sur 2 390 inscrits, 24 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "capd18": {
+  "titre": "CAPD des instituteurs et professeurs des écoles du Cher",
+  "court": "CAPD Cher (18)",
+  "sieges": 5,
+  "participation": 47.05,
+  "inscrits": 1426,
+  "votants": 671,
+  "blancs": 12,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    14,
+    0
+   ],
+   [
+    "UNSA",
+    "SE-UNSA",
+    147,
+    1
+   ],
+   [
+    "FSU",
+    "SNUipp-FSU",
+    465,
+    4
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    13,
+    0
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    20,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO présente, sans siège.",
+    "14 voix (2,12 %), 4e sur 5 listes. Le 5e siège est allé au SNUipp-FSU avec une moyenne de 116,25 voix : il en fallait 117 à FO, soit 103 de plus."
+   ],
+   [
+    "Le SNUipp-FSU très largement majoritaire.",
+    "465 voix (70,56 %, 4 sièges), devant le SE-UNSA 147 voix (22,31 %, 1 siège). CGT (20) et SGEN-CFDT (13) restent sans siège."
+   ],
+   [
+    "Participation de 47,05 %.",
+    "671 votants sur 1 426 inscrits, 12 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "capd37": {
+  "titre": "CAPD des instituteurs et professeurs des écoles d'Indre-et-Loire",
+  "court": "CAPD Indre-et-Loire (37)",
+  "sieges": 10,
+  "participation": 58.63,
+  "inscrits": 2927,
+  "votants": 1716,
+  "blancs": 20,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    574,
+    4
+   ],
+   [
+    "UNSA",
+    "SE-UNSA",
+    127,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    24,
+    0
+   ],
+   [
+    "FSU",
+    "SNUipp-FSU",
+    927,
+    6
+   ],
+   [
+    "CGTSUD",
+    "CGT Éduc'action et SUD Éducation",
+    44,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO, 2e force du département avec 4 sièges.",
+    "574 voix (33,84 %) : 3 sièges au quotient et 1 au reste. FO devance très largement le SE-UNSA (127 voix, 7,49 %, aucun siège)."
+   ],
+   [
+    "Le 4e siège FO est solide.",
+    "Il a été obtenu avec une moyenne de 143,5 voix, devant le 7e siège du SNUipp-FSU (132,4) : FO l'aurait perdu avec 45 voix de moins."
+   ],
+   [
+    "Un 5e siège était à 199 voix.",
+    "Il fallait 773 voix à FO pour prendre le 6e siège du SNUipp-FSU (moyenne 154,5)."
+   ],
+   [
+    "Le SNUipp-FSU reste majoritaire.",
+    "927 voix (54,66 %, 6 sièges). La liste CGT-SUD (44) et le SGEN-CFDT (24) n'ont pas de siège. Participation forte : 58,63 % (1 716 votants sur 2 927 inscrits)."
+   ]
+  ]
+ },
+ "capd41": {
+  "titre": "CAPD des instituteurs et professeurs des écoles du Loir-et-Cher",
+  "court": "CAPD Loir-et-Cher (41)",
+  "sieges": 7,
+  "participation": 55.96,
+  "inscrits": 1603,
+  "votants": 897,
+  "blancs": 22,
+  "listes": [
+   [
+    "FSU",
+    "SNUipp-FSU",
+    713,
+    7
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    33,
+    0
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    45,
+    0
+   ],
+   [
+    "UNSA",
+    "SE-UNSA",
+    44,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    40,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO 2e liste du département, sans siège.",
+    "45 voix (5,14 %), juste devant le SE-UNSA (44), le SNALC (40) et le SGEN-CFDT (33)."
+   ],
+   [
+    "Le SNUipp-FSU remporte les 7 sièges.",
+    "713 voix (81,49 %) : 5 sièges au quotient (125 voix) et 2 au reste. Le 7e siège a été attribué avec une moyenne de 101,86 voix : il fallait 102 voix à FO pour l'obtenir, soit 57 de plus."
+   ],
+   [
+    "Participation de 55,96 %.",
+    "897 votants sur 1 603 inscrits, 22 bulletins blancs ou nuls. Chiffres tirés du procès-verbal n° 551."
+   ]
+  ]
+ },
+ "capd45": {
+  "titre": "CAPD des instituteurs et professeurs des écoles du Loiret",
+  "court": "CAPD Loiret (45)",
+  "sieges": 10,
+  "participation": null,
+  "inscrits": null,
+  "votants": 1536,
+  "blancs": 40,
+  "listes": [
+   [
+    "FSU",
+    "SNUipp-FSU",
+    590,
+    5
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    62,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    162,
+    1
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    113,
+    0
+   ],
+   [
+    "UNSA",
+    "SE-UNSA",
+    569,
+    4
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "Un siège FO manqué de 6 voix.",
+    "FO obtient 113 voix (7,55 %). Le 10e et dernier siège est allé au SNUipp-FSU avec une moyenne de 118 voix : avec 119 voix, FO l'emportait. Le 4e siège du SE-UNSA s'est joué de peu lui aussi (moyenne 142,25)."
+   ],
+   [
+    "Un duel SNUipp-FSU / SE-UNSA.",
+    "SNUipp-FSU 590 voix (39,44 %, 5 sièges), SE-UNSA 569 voix (38,03 %, 4 sièges). Le SGEN-CFDT obtient 1 siège avec 162 voix (10,83 %) ; le SNALC (62) n'a pas de siège."
+   ],
+   [
+    "Votants.",
+    "1 536 votants, 40 bulletins blancs ou nuls, 1 496 exprimés. Le nombre d'inscrits n'apparaît pas sur la photo."
+   ]
+  ]
+ },
+ "ccma": {
+  "titre": "Commission consultative mixte académique (maîtres du privé)",
+  "court": "CCMA enseignement privé",
+  "sieges": 6,
+  "participation": 29.71,
+  "inscrits": 2619,
+  "votants": 778,
+  "blancs": 13,
+  "listes": [
+   [
+    "CFDT",
+    "SEP-CFDT Centre-Val de Loire",
+    250,
+    2
+   ],
+   [
+    "SPELC",
+    "SPELC CPC",
+    255,
+    2
+   ],
+   [
+    "CFTC",
+    "SNEC-CFTC",
+    129,
+    1
+   ],
+   [
+    "CGT",
+    "CGT Enseignement privé",
+    131,
+    1
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "Pas de liste FNEC FP-FO à ce scrutin.",
+    "Quatre listes en présence pour les maîtres de l'enseignement privé sous contrat."
+   ],
+   [
+    "SPELC et CFDT à égalité de sièges.",
+    "SPELC 255 voix (33,33 %, 2 sièges) ; SEP-CFDT 250 voix (32,68 %, 2 sièges, dont 1 au reste). CGT 131 voix (17,12 %) et SNEC-CFTC 129 voix (16,86 %) ont 1 siège chacun."
+   ],
+   [
+    "Faible participation : 29,71 %.",
+    "778 votants sur 2 619 inscrits, 13 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "capa-perdir": {
+  "titre": "CAPA des personnels de direction",
+  "court": "CAPA personnels de direction",
+  "sieges": 2,
+  "participation": 80.44,
+  "inscrits": 542,
+  "votants": 436,
+  "blancs": 24,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    29,
+    0
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    51,
+    0
+   ],
+   [
+    "UNSA",
+    "SNPDEN-UNSA",
+    331,
+    2
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO 2e liste, sans siège.",
+    "51 voix (12,41 %), devant le SGEN-CFDT (29 voix, 7,06 %). Le 2e siège est allé au SNPDEN-UNSA avec une moyenne de 165,50 : il fallait 166 voix à FO, soit 115 de plus."
+   ],
+   [
+    "Le SNPDEN-UNSA remporte les 2 sièges.",
+    "331 voix (80,54 %) : 1 siège au quotient (205,50 voix) et 1 au reste."
+   ],
+   [
+    "Très forte participation : 80,44 %.",
+    "436 votants sur 542 inscrits. Le procès-verbal n° 411 indique 24 blancs ou nuls et 411 exprimés : l'écart d'une voix avec 436 − 24 = 412 est à vérifier sur l'original."
+   ]
+  ]
+ },
+ "csasd28": {
+  "titre": "CSA spécial départemental d'Eure-et-Loir (CSA-SD 28)",
+  "court": "CSA-SD Eure-et-Loir (28)",
+  "sieges": 10,
+  "participation": 38.69,
+  "inscrits": 6408,
+  "votants": 2479,
+  "blancs": 80,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    184,
+    1
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    189,
+    1
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    36,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    526,
+    3
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    118,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    23,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    128,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    137,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    14,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    1044,
+    5
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO obtient 1 siège.",
+    "184 voix (7,67 %), 4e liste. Le siège est gagné au reste (3e siège attribué à la plus forte moyenne, moyenne 184), devant le 3e siège de l'UNSA (175,33)."
+   ],
+   [
+    "Un siège gagné avec une petite marge.",
+    "Avec 9 voix de moins (175), FO aurait perdu ce siège au profit de l'UNSA. SUD (189 voix) obtient aussi 1 siège au reste."
+   ],
+   [
+    "La FSU et l'UNSA en tête.",
+    "FSU 1 044 voix (43,52 %, 5 sièges) ; UNSA 526 voix (21,93 %, 3 sièges). SNALC (137), SGEN-CFDT (128) et CGT (118) restent sans siège."
+   ],
+   [
+    "Participation de 38,69 %.",
+    "2 479 votants sur 6 408 inscrits, 80 bulletins blancs ou nuls. Ces voix sont celles du CSA académique pour le département (procès-verbal)."
+   ]
+  ]
+ },
+ "csasd36": {
+  "titre": "CSA spécial départemental de l'Indre (CSA-SD 36)",
+  "court": "CSA-SD Indre (36)",
+  "sieges": 10,
+  "participation": 44.68,
+  "inscrits": 3203,
+  "votants": 1431,
+  "blancs": 55,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    75,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    13,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    629,
+    6
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    57,
+    0
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    25,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    20,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    363,
+    3
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    118,
+    1
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    17,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    59,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège.",
+    "57 voix (4,14 %), 6e liste, juste derrière le SNALC (59) et le SGEN-CFDT (75). Le 10e siège est allé à la FSU avec une moyenne de 104,83 : il fallait 105 voix à FO, soit 48 de plus."
+   ],
+   [
+    "La FSU et l'UNSA dominent.",
+    "FSU 629 voix (45,71 %, 6 sièges) ; UNSA 363 voix (26,38 %, 3 sièges). La CGT obtient 1 siège au reste avec 118 voix (8,58 %)."
+   ],
+   [
+    "Participation de 44,68 %.",
+    "1 431 votants sur 3 203 inscrits, 55 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "csasd37": {
+  "titre": "CSA spécial départemental d'Indre-et-Loire (CSA-SD 37)",
+  "court": "CSA-SD Indre-et-Loire (37)",
+  "sieges": 10,
+  "participation": 46.78,
+  "inscrits": 8716,
+  "votants": 4077,
+  "blancs": 97,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    138,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    181,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    22,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    1693,
+    6
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    961,
+    3
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    188,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    37,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    480,
+    1
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    240,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    40,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO 2e organisation du département avec 3 sièges.",
+    "961 voix (24,15 %) : 2 sièges au quotient (398 voix) et 1 au reste (moyenne 320,33). FO devance très largement l'UNSA (480 voix, 12,06 %, 1 siège)."
+   ],
+   [
+    "Un 3e siège solide, un 4e à 168 voix.",
+    "FO aurait gardé son 3e siège même avec 240 voix de moins. Le 10e siège est allé à la FSU (moyenne 282,17) : il fallait 1 129 voix à FO pour l'obtenir."
+   ],
+   [
+    "La FSU en tête.",
+    "1 693 voix (42,54 %, 6 sièges). CGT (240), SUD (188), SNALC (181) et SGEN-CFDT (138) restent sans siège."
+   ],
+   [
+    "Participation de 46,78 %.",
+    "4 077 votants sur 8 716 inscrits, 97 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "csasd18": {
+  "titre": "CSA spécial départemental du Cher (CSA-SD 18)",
+  "court": "CSA-SD Cher (18)",
+  "sieges": 10,
+  "participation": 40.2,
+  "inscrits": 4299,
+  "votants": 1728,
+  "blancs": 60,
+  "listes": [
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    8,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    976,
+    8
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    37,
+    0
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    39,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    39,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    311,
+    2
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    66,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    20,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    55,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    117,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège.",
+    "37 voix (2,22 %). Le 10e siège est allé à la FSU avec une moyenne de 122 : il fallait 123 voix à FO, soit 86 de plus."
+   ],
+   [
+    "La FSU écrase le scrutin.",
+    "976 voix (58,51 %, 8 sièges, dont 3 au reste). L'UNSA obtient 2 sièges avec 311 voix (18,65 %). Le SNALC (117) frôle le dernier siège."
+   ],
+   [
+    "Participation de 40,20 %.",
+    "1 728 votants sur 4 299 inscrits, 60 bulletins blancs ou nuls. Procès-verbal photographié de loin : les petits chiffres sont à confirmer, le total des voix (1 668) est cohérent."
+   ]
+  ]
+ },
+ "csasd45": {
+  "titre": "CSA spécial départemental du Loiret (CSA-SD 45)",
+  "court": "CSA-SD Loiret (45)",
+  "sieges": 10,
+  "participation": 37.4,
+  "inscrits": 10631,
+  "votants": 3976,
+  "blancs": 108,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    334,
+    1
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    256,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    27,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    1393,
+    4
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    290,
+    1
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    176,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    65,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    1118,
+    4
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    160,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    49,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO obtient 1 siège.",
+    "290 voix (7,50 %), 4e liste. Le siège est gagné au reste (moyenne 290), devant le 4e siège de l'UNSA (279,50)."
+   ],
+   [
+    "Un siège gagné de justesse.",
+    "Avec 11 voix de moins (279), FO aurait perdu ce siège au profit de l'UNSA."
+   ],
+   [
+    "Duel FSU / UNSA.",
+    "FSU 1 393 voix (36,01 %, 4 sièges) ; UNSA 1 118 voix (28,90 %, 4 sièges) ; SGEN-CFDT 334 voix (8,64 %, 1 siège). SNALC (256), SUD (176) et CGT (160) n'ont pas de siège."
+   ],
+   [
+    "Participation de 37,40 %.",
+    "3 976 votants sur 10 631 inscrits, 108 bulletins blancs ou nuls. Photo floue : le total des voix (3 868) est cohérent, le nombre d'inscrits est à confirmer."
+   ]
+  ]
+ },
+ "csasd41": {
+  "titre": "CSA spécial départemental du Loir-et-Cher (CSA-SD 41)",
+  "court": "CSA-SD Loir-et-Cher (41)",
+  "sieges": 10,
+  "participation": 48.23,
+  "inscrits": 4485,
+  "votants": 2163,
+  "blancs": 69,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    85,
+    0
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    115,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    7,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    1161,
+    8
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    290,
+    1
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    45,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    64,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    191,
+    1
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    118,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    18,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO 2e organisation du département, avec 1 siège.",
+    "290 voix (13,85 %), siège obtenu au quotient (209,40 voix). FO devance l'UNSA (191 voix, 9,12 %, 1 siège)."
+   ],
+   [
+    "Un 2e siège FO manqué d'UNE voix.",
+    "Le 10e siège est allé au 8e siège de la FSU avec une moyenne de 145,125. FO, avec 290 voix, avait une moyenne de 145,00 : avec 291 voix (145,50), FO prenait ce siège."
+   ],
+   [
+    "La FSU très largement en tête.",
+    "1 161 voix (55,44 %, 8 sièges, dont 3 au reste). CGT (118), SNALC (115) et SGEN-CFDT (85) n'ont pas de siège."
+   ],
+   [
+    "Participation de 48,23 %.",
+    "2 163 votants sur 4 485 inscrits, 69 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "csasa": {
+  "titre": "CSA spécial académique (services du rectorat)",
+  "court": "CSA spécial académique",
+  "sieges": 10,
+  "participation": 49.57,
+  "inscrits": 1644,
+  "votants": 815,
+  "blancs": 60,
+  "listes": [
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    74,
+    1
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    22,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES",
+    2,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    177,
+    3
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    42,
+    0
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    27,
+    0
+   ],
+   [
+    "S2DE",
+    "S2DE (directeurs d'école)",
+    2,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    356,
+    6
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    35,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    18,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège, à 18 voix du dernier.",
+    "42 voix (5,56 %), 4e liste. Le 10e siège est allé à la FSU avec une moyenne de 59,00 : il fallait 60 voix à FO."
+   ],
+   [
+    "L'UNSA majoritaire.",
+    "356 voix (47,15 %, 6 sièges), devant la FSU 177 voix (23,44 %, 3 sièges) et le SGEN-CFDT 74 voix (9,80 %, 1 siège au reste)."
+   ],
+   [
+    "Participation de 49,57 %.",
+    "815 votants sur 1 644 inscrits, 60 bulletins blancs ou nuls."
+   ]
+  ]
+ },
+ "ccp-ens": {
+  "titre": "CCP des contractuels enseignants, d'éducation et psychologues",
+  "court": "CCP contractuels enseignants",
+  "sieges": 5,
+  "participation": 21.03,
+  "inscrits": 1769,
+  "votants": 372,
+  "blancs": 11,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    39,
+    1
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    27,
+    0
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    39,
+    1
+   ],
+   [
+    "FSU",
+    "FSU",
+    142,
+    3
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    26,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    33,
+    0
+   ],
+   [
+    "SNAPEN",
+    "SNAPEN Orléans-Tours",
+    0,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    36,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES Défense des contractuels",
+    13,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    6,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO obtient 1 siège, à égalité avec la CGT.",
+    "39 voix (10,80 %), 2e ex aequo. Les 4e et 5e sièges sont revenus à FO et à la CGT (moyenne 39 chacune), juste devant l'UNSA (36)."
+   ],
+   [
+    "Un siège gagné de justesse.",
+    "Le procès-verbal attribue les 4e et 5e sièges à FO et à la CGT, ex aequo à 39,00 de moyenne. Avec 3 voix de moins, FO était à égalité avec l'UNSA ; avec 4 de moins, elle perdait le siège."
+   ],
+   [
+    "La FSU en tête.",
+    "142 voix (39,34 %, 3 sièges). UNSA (36), SGEN-CFDT (33), SUD (27) et SNALC (26) n'ont pas de siège."
+   ],
+   [
+    "Participation faible : 21,03 %.",
+    "372 votants sur 1 769 inscrits, 11 blancs ou nuls, 361 exprimés. 10 listes : le SNCL-SIES-SAGES (13) et Action & Démocratie (6) complètent le tableau ; le SNAPEN n'a recueilli aucune voix."
+   ]
+  ]
+ },
+ "ccp-aed": {
+  "titre": "CCP des contractuels de surveillance et d'accompagnement (AED, AESH)",
+  "court": "CCP AED-AESH",
+  "sieges": 6,
+  "participation": 16.59,
+  "inscrits": 6268,
+  "votants": 1040,
+  "blancs": 33,
+  "listes": [
+   [
+    "SNALC",
+    "SNALC",
+    68,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    381,
+    3
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    130,
+    1
+   ],
+   [
+    "SNAPEN",
+    "SNAPEN AESH Orléans-Tours",
+    15,
+    0
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    86,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    21,
+    0
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    5,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    197,
+    2
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES : défense des AED et des AESH",
+    8,
+    0
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    96,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO obtient 1 siège, 3e organisation.",
+    "130 voix (12,91 %). Le siège est gagné au reste avec la plus forte moyenne (130), devant le 3e siège de la FSU (127)."
+   ],
+   [
+    "Un siège solide, un 2e à 68 voix.",
+    "FO aurait gardé son siège avec 31 voix de moins. Le 6e siège est allé à l'UNSA (moyenne 98,5) : il fallait 198 voix à FO pour un 2e siège."
+   ],
+   [
+    "La FSU en tête, l'UNSA 2e.",
+    "FSU 381 voix (37,84 %, 3 sièges) ; UNSA 197 voix (19,56 %, 2 sièges). CGT (96), SUD (86) et SNALC (68) n'ont pas de siège."
+   ],
+   [
+    "Très faible participation : 16,59 %.",
+    "1 040 votants sur 6 268 inscrits, 33 bulletins blancs ou nuls, 1 007 exprimés."
+   ]
+  ]
+ },
+ "capa2": {
+  "titre": "CAPA des enseignants du 2nd degré, CPE et PsyEN",
+  "court": "CAPA enseignants 2nd degré",
+  "sieges": 19,
+  "participation": 46.82,
+  "inscrits": 14284,
+  "votants": 6688,
+  "blancs": 200,
+  "listes": [
+   [
+    "FSU",
+    "FSU",
+    3002,
+    10
+   ],
+   [
+    "SUD",
+    "SUD Éducation",
+    403,
+    1
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    424,
+    1
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    704,
+    2
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    547,
+    1
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    667,
+    2
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    741,
+    2
+   ]
+  ],
+  "r22": null,
+  "manque22": "En 2022, il existait une CAPA par corps (certifiés, PLP, agrégés, EPS, CPE, PsyEN). La CAPA unique de 2026 n'a donc pas d'équivalent direct en 2022 : la comparaison demanderait d'additionner les résultats 2022 de chaque CAPA de corps.",
+  "analyse": [
+   [
+    "FO obtient 2 sièges sur 19.",
+    "667 voix (10,28 %), 4e organisation : 1 siège au quotient (341,47 voix) et 1 au reste (moyenne 333,5). FO l'aurait gardé avec 66 voix de moins ; un 3e siège était à 234 voix. SNALC (704) et UNSA (741) ont aussi 2 sièges."
+   ],
+   [
+    "Élus FO (ordre de la liste).",
+    "Titulaires : Laurent THEBAUT, Isabelle LOHR. Suppléants : Christophe DENAGE (SNETAA-FO), François DESPLANCHES."
+   ],
+   [
+    "La FSU majoritaire.",
+    "3 002 voix (46,27 %, 10 sièges). CGT (547), SGEN-CFDT (424) et SUD (403) obtiennent 1 siège chacun."
+   ],
+   [
+    "Participation de 46,82 %.",
+    "6 688 votants sur 14 284 inscrits, 200 bulletins blancs ou nuls, 6 488 exprimés."
+   ]
+  ]
+ },
+ "_synth": [
+  [
+   "Des sièges gagnés de justesse.",
+   "CAPD 28 (8 voix d'avance), CSA-SD 28 (9 voix), CSA-SD 45 (11 voix), CCP contractuels enseignants (ex aequo avec la CGT, 4 voix d'avance sur l'UNSA)."
+  ],
+  [
+   "Des sièges manqués de peu.",
+   "CSA-SD 41 : 2e siège manqué d'UNE voix. CCP contractuels ATSS : 4 voix. CAPD 45 : 6 voix. CSA spécial académique : 18 voix. CAPD 41 : 57 voix. CAPD 36 : 59 voix."
+  ],
+  [
+   "Points forts.",
+   "Indre-et-Loire : CAPD 4 sièges (33,84 %), CSA-SD 3 sièges (24,15 %). FO 2e au CSA-SD 41 (13,85 %) et à la CAPA personnels de direction (12,41 %). CAPA 2nd degré : 2 sièges. CAPA ADJAENES : 16,53 %, devant la CFDT."
+  ]
+ ],
+ "ccp-atss": {
+  "titre": "CCP des contractuels ATPSS",
+  "court": "CCP contractuels ATSS",
+  "sieges": 6,
+  "participation": 25.48,
+  "inscrits": 569,
+  "votants": 145,
+  "blancs": 21,
+  "listes": [
+   [
+    "SUD",
+    "SUD Éducation",
+    1,
+    0
+   ],
+   [
+    "SNAPEN",
+    "SNAPEN Orléans-Tours",
+    3,
+    0
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    10,
+    0
+   ],
+   [
+    "SNCL",
+    "SNCL-SIES-SAGES : défense des contractuels",
+    3,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    25,
+    1
+   ],
+   [
+    "FSU",
+    "FSU",
+    41,
+    3
+   ],
+   [
+    "CGT",
+    "CGT Éduc'action",
+    15,
+    1
+   ],
+   [
+    "AD",
+    "Action & Démocratie CFE-CGC",
+    3,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    18,
+    1
+   ],
+   [
+    "SNALC",
+    "SNALC",
+    5,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège, à 4 voix du dernier.",
+    "10 voix (8,06 %), 5e liste. Le 6e siège est allé à la FSU avec une moyenne de 13,67 : avec 14 voix, FO l'emportait."
+   ],
+   [
+    "Un petit scrutin très disputé.",
+    "124 suffrages exprimés pour 6 sièges : FSU 41 voix (33,06 %, 3 sièges), UNSA 25 (20,16 %, 1), SGEN-CFDT 18 (14,52 %, 1), CGT 15 (12,10 %, 1)."
+   ],
+   [
+    "Participation de 25,48 %.",
+    "145 votants sur 569 inscrits, 21 bulletins blancs ou nuls, 124 exprimés."
+   ]
+  ]
+ },
+ "capa-atrf": {
+  "titre": "CAPA des ATRF (adjoints techniques de recherche et de formation)",
+  "court": "CAPA ATRF",
+  "sieges": 2,
+  "participation": 52.95,
+  "inscrits": 474,
+  "votants": 251,
+  "blancs": 23,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    17,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    113,
+    1
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    40,
+    0
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    58,
+    1
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège.",
+    "17 voix (7,46 %), 4e liste. Le 2e siège est allé au SGEN-CFDT (58 voix) : il fallait 59 voix à FO, soit 42 de plus."
+   ],
+   [
+    "Deux sièges partagés.",
+    "FSU 113 voix (49,56 %, 1 siège), SGEN-CFDT 58 voix (25,44 %, 1 siège), UNSA 40 voix (17,54 %)."
+   ],
+   [
+    "Participation de 52,95 %.",
+    "251 votants sur 474 inscrits, 23 bulletins blancs ou nuls, 228 exprimés."
+   ]
+  ]
+ },
+ "capa-inf": {
+  "titre": "CAPA des infirmiers (INFENES), CTSS et assistants de service social (ASSAE)",
+  "court": "CAPA INFENES, CTSS, ASSAE",
+  "sieges": 2,
+  "participation": 55.32,
+  "inscrits": 432,
+  "votants": 239,
+  "blancs": 10,
+  "listes": [
+   [
+    "SNIES",
+    "SNIES-UNSA / SNASEN",
+    71,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    152,
+    2
+   ],
+   [
+    "FO",
+    "FNEC FP-FO",
+    6,
+    0
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO sans siège.",
+    "6 voix (2,62 %), 3e liste. Le 2e siège est allé à la FSU avec une moyenne de 76 : il fallait 77 voix à FO."
+   ],
+   [
+    "La FSU remporte les 2 sièges.",
+    "152 voix (66,38 %) : 1 siège au quotient et 1 au reste, devant SNIES-SNASEN (71 voix, 31 %)."
+   ],
+   [
+    "Participation de 55,32 %.",
+    "239 votants sur 432 inscrits, 10 bulletins blancs ou nuls, 229 exprimés."
+   ]
+  ]
+ },
+ "capa-adj": {
+  "titre": "CAPA des ADJAENES et ATEE (adjoints administratifs et techniques)",
+  "court": "CAPA ADJAENES, ATEE",
+  "sieges": 2,
+  "participation": 55.82,
+  "inscrits": 910,
+  "votants": 508,
+  "blancs": 30,
+  "listes": [
+   [
+    "FO",
+    "FNEC FP-FO",
+    79,
+    0
+   ],
+   [
+    "UNSA",
+    "UNSA Éducation",
+    191,
+    1
+   ],
+   [
+    "CFDT",
+    "SGEN-CFDT",
+    70,
+    0
+   ],
+   [
+    "FSU",
+    "FSU",
+    138,
+    1
+   ]
+  ],
+  "r22": null,
+  "analyse": [
+   [
+    "FO 3e, sans siège.",
+    "79 voix (16,53 %), devant le SGEN-CFDT (70). Le 2e siège est allé à la FSU (138 voix) : il fallait 139 voix à FO, soit 60 de plus."
+   ],
+   [
+    "Deux sièges partagés.",
+    "UNSA 191 voix (39,96 %, 1 siège), FSU 138 voix (28,87 %, 1 siège)."
+   ],
+   [
+    "Participation de 55,82 %.",
+    "508 votants sur 910 inscrits, 30 bulletins blancs ou nuls, 478 exprimés."
+   ]
+  ]
+ }
+}

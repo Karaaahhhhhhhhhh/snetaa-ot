@@ -17,7 +17,7 @@ const OS_PRIVE = [['SPELC', 'SPELC'], ['CFDT', 'FEP-CFDT'], ['CFTC', 'SNEC-CFTC'
 const DEPS = [['18', 'Cher'], ['28', 'Eure-et-Loir'], ['36', 'Indre'], ['37', 'Indre-et-Loire'], ['41', 'Loir-et-Cher'], ['45', 'Loiret']];
 const FO_CAPA = `THEBAUT Laurent|Lycée Pothier, Orléans (45)
 LOHR Isabelle|Collège Georges Brassens, Esvres (37)
-DENAGE Christophe|LPO Henri Brisson, Vierzon (18)|S
+DENAGE Christophe|LPO Henri Brisson, Vierzon (18)
 DESPLANCHES François|Collège Saint-Exupéry, Le Controis-en-Sologne (41)
 HOIBIAN Marion|Collège Étienne Dolet, Orléans (45)
 EPRINCHARD Yannick|Lycée Albert Bayet, Tours (37)
@@ -47,14 +47,14 @@ GHAZALI Hayat|Collège Beaulieu, Joué-lès-Tours (37)
 VARENNES Sophie|Collège Malraux, Amboise (37)
 PEILLON Florian|Collège Montjoie, Saran (45)
 PETIT Pierre|LPO Pasteur, Le Blanc (36)
-GUILLERM Valérie|LP Denis Papin, Romorantin (41)|S
+GUILLERM Valérie|LP Denis Papin, Romorantin (41)
 SERRANO Anne-Sophie|Lycée Thérèse Planiol, Loches (37)
 DREVET Christelle|Lycée Vaucanson, Tours (37)
 GRUVIER Stéphanie|Lycée Léonard de Vinci, Amboise (37)
 AUDEBERT Pauline|LGT Grandmont, Tours (37)
 CROIZAT Aude|Lycée Vaucanson, Tours (37)`;
 const FO_CSAA = `NAVARRO-GOBET Muriel|PLC, Lycée Vinci, Amboise (37)
-DENAGE Christophe|PLP, Lycée Brisson, Vierzon (18)|S
+DENAGE Christophe|PLP, Lycée Brisson, Vierzon (18)
 JAUVIS Thibaut|PE, École du Grand Clair, Germigny-des-Prés (45)
 JEANSON Ségolène|AAE, Collège Rabelais, Tours (37)
 DEGERT Anne-Sophie|Perdir, Collège Jeanne d'Arc, Orléans (45)
@@ -65,7 +65,7 @@ GLEHEN Cécile|PE, École Berthelot, Dreux (28)
 LOMBARD Manuela|AESH, École Mignonne, Joué-lès-Tours (37)
 MEURQUIN Cédric|PLC, Collège De Coubertin, Saint-Jean-de-Braye (45)
 LEBASTARD-HERMIER Noémie|PE, École Rabelais-Richelieu, Amboise (37)
-GUILLERM Valérie|PLP, Lycée Papin, Romorantin (41)|S
+GUILLERM Valérie|PLP, Lycée Papin, Romorantin (41)
 LAMOUREUX Aurore|PE, École Decourtye, Chaudon (28)
 LOHR Isabelle|PLC, Collège Brassens, Esvres (37)
 QUESSARD Gilles|PLC, Collège Curie, Saint-Laurent-Nouan (41)
