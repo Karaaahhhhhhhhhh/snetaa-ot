@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-11 n°131';
+const APP_VERSION = '2026-12-11 n°132';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -326,7 +326,7 @@ function migrate() {
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   majCorrectifV2();
-  majModelesV3(); majModelesV4(); majModelesV7();
+  majModelesV3(); majModelesV4(); majModelesV7(); majMerciV2();
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -420,6 +420,13 @@ function majModelesV7() {
   const ids = ['mail-v26-merci']; let aj = 0;
   Comm.defaultModeles().filter(n => ids.includes(n.id)).forEach(n => { if (!D.modeles.some(x => x.id === n.id)) { D.modeles.push(n); aj++; } });
   M.modelesV7 = todayISO() + ' : ' + aj + ' ajouté(s)';
+}
+/* n°132 : mail de remerciement sans guide de vote ni {signature} (la boîte Thunderbird a sa signature) */
+function majMerciV2() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.merciV2 || typeof Comm === 'undefined') return;
+  const m = D.modeles.find(x => x.id === 'mail-v26-merci'), n = Comm.defaultModeles().find(x => x.id === 'mail-v26-merci');
+  if (m && n && !m.perso) { m.corps = n.corps; m.objet = n.objet; }
+  M.merciV2 = todayISO() + (m ? (m.perso ? ' : modèle modifié à la main, gardé' : ' : modèle corrigé') : ' : absent');
 }
 function majPonctuelles() {
   // n°100 : première intégration des données de la liste électorale déjà importée (affectation, statut, civilité)
