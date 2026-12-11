@@ -290,24 +290,26 @@ Bonjour {prenom},
     if (st.exclAcad === undefined) st.exclAcad = true;
     const nAcad = st.exclAcad ? ps.filter(p => !p.emailInvalide && !Mails.perso(p) && Mails.toutes(p).length).length : 0;
     const R = Comm.repartir(), avecMail = R.mail, avecTel = R.sms;
-    const cible = st.canal === 'sms' ? avecTel : avecMail;
+    st.exclus = st.exclus || {};
+    const cible = (st.canal === 'sms' ? avecTel : avecMail).filter(p => !st.exclus[p.id]);
+    const nExcl = (st.canal === 'sms' ? avecTel : avecMail).length - cible.length;
     const ex = cible[0] || ps[0];
     const html = `${UI.tabs('cmtab', [['mail', `✉ Mail (${avecMail.length})`], ['sms', `📱 SMS (${avecTel.length})`]], st.canal, '(k=>{Comm.st.canal=k;Comm.st.mo=(D.modeles.find(m=>m.canal===k)||{}).id;Comm.renderEnvoi()})')}
       <div class="frow"><div class="f"><label>Modèle</label><select onchange="Comm.st.mo=this.value;Comm.renderEnvoi()">${Object.entries(Comm.cats()).map(([c, l]) => { const ms = D.modeles.filter(m => m.canal === st.canal && (m.cat || 'general') === c); return ms.length ? `<optgroup label="${esc(l)}">${ms.map(m => `<option value="${m.id}" ${m.id === st.mo ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></div></div>
       ${Comm.panneauRep(R)}
-      <p class="small" id="env_cnt">${plural(ps.length, 'personne')} sélectionnée(s) : <b>${cible.length}</b> recevront ce ${st.canal === 'sms' ? 'SMS' : 'mail'} (répartition ci-dessus).</p>
+      <p class="small" id="env_cnt">${plural(ps.length, 'personne')} sélectionnée(s) : <b>${cible.length}</b> recevront ce ${st.canal === 'sms' ? 'SMS' : 'mail'} (répartition ci-dessus).${nExcl ? ` <span style="color:#C80030">${plural(nExcl, 'destinataire')} retiré(s) de la liste</span> — <a href="#" onclick="event.preventDefault();Comm.st.exclus={};Comm.renderEnvoi()">tout rétablir</a>` : ''}</p>
       ${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').length ? `<details ${(st.pubs || []).length ? 'open' : ''}><summary><b>Ajouter des liens vers des publications</b> (${(st.pubs || []).length} choisie(s))</summary><div style="max-height:160px;overflow:auto;margin:.4rem 0">${Pubs.liste().filter(x => x.url && x.categorie !== 'Bulletin d\'adhésion').sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || ((a.date || '') < (b.date || '') ? 1 : -1)).map(x => `<label class="chk"><input type="checkbox" ${(st.pubs || []).includes(x.id) ? 'checked' : ''} onchange="Comm.st.pubs=Comm.st.pubs||[];this.checked?Comm.st.pubs.push('${x.id}'):Comm.st.pubs.splice(Comm.st.pubs.indexOf('${x.id}'),1);Comm.renderEnvoi()"> ${x.epingle ? '📌 ' : ''}${esc(x.titre)} <span class="small mut">${fmtDate(x.date)}</span></label>`).join('')}</div></details>` : ''}
       ${st.canal === 'mail' ? `<label class="chk" style="display:block;margin:.3rem 0"><input type="checkbox" ${st.exclAcad ? 'checked' : ''} onchange="Comm.st.exclAcad=this.checked;Comm.renderEnvoi()"> <b>N'utiliser que les adresses personnelles</b> (jamais d'adresse académique @ac-…fr : interdit pendant les élections)${nAcad ? ` — <span class="mut">${plural(nAcad, 'personne')} écartée(s) : adresse académique seulement</span>` : ''}</label>` : ''}
       <h3>Ce que recevra ${esc(ex ? P.full(ex) : '')}</h3><div id="env_vis" style="background:#eef0f5;padding:12px;border-radius:10px">${Comm.visuel(st.canal, st.canal === 'mail' ? Comm.remplir(mo.objet || '', ex) : '', Comm.corps(ex), ex ? (st.canal === 'sms' ? (ex.telPortable || ex.telFixe || '') : Comm.adr(ex)) : '')}</div>
       <div class="small" style="margin:.3rem 0 0;text-align:right"><a href="#" onclick="Comm.png('#env_vis .visuel','apercu_${st.canal}');return false">⬇ Enregistrer cet aperçu en image</a></div>
       <h3>Envoyer</h3>
       ${st.canal === 'mail' ? `<div class="grid g2"><div><b>Un par un (personnalisé)</b><p class="small mut">Ouvre chaque mail prérempli dans ta messagerie.</p><button class="btn sm" onclick="Comm.unParUn()">Voir la liste</button></div>
-        <div><b>Publipostage personnalisé</b><p class="small mut">Fichier CSV pour Thunderbird (extension Mail Merge) : destinataire {{Email}}, objet {{Objet}}, corps {{Texte}}.</p><button class="btn sm" onclick="Comm.csv()">Télécharger le CSV</button></div>
+        <div><b>Publipostage personnalisé</b><p class="small mut">Fichier CSV pour Thunderbird (extension Mail Merge) : destinataire {{Email}}, objet {{Objet}}, corps {{Texte}}.</p><button class="btn sm" onclick="Comm.verifier()">Vérifier les destinataires et télécharger le CSV</button></div>
         <div><b>Envoi groupé en copie cachée</b><p class="small mut">Un seul mail, sans personnalisation (le prénom est retiré). Par lots de 50 adresses.</p><button class="btn sm" onclick="Comm.cci()">Préparer les lots</button></div>
         <div><b>Copier les adresses</b><p class="small mut">Pour les coller dans ta messagerie.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>Comm.adr(p)).join(', '))">Copier ${cible.length} adresses</button></div></div>`
         : `<div class="grid g2"><div><b>Un par un depuis le téléphone</b><p class="small mut">Sur mobile, chaque bouton ouvre l'application SMS avec le texte personnalisé.</p><button class="btn sm" onclick="Comm.unParUn()">Voir la liste</button></div>
         <div><b>📲 Préparer pour le téléphone</b><p class="small mut">Prépare ici tous les SMS personnalisés ; tu les envoies ensuite depuis ton téléphone (via la sauvegarde Dropbox).</p><button class="btn sm" onclick="SmsPrep.preparer()">Préparer ${cible.length} SMS</button></div>
-        <div><b>Copier numéros et texte</b><p class="small mut">Pour un envoi groupé depuis ton téléphone ou un service d'envoi de SMS.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>mobileDe(p)||(telsDe(p)[0]||{}).n||'').join(', '))">Copier les numéros</button> <button class="btn sm sec" onclick="Comm.csv()">CSV personnalisé</button></div></div>`}`;
+        <div><b>Copier numéros et texte</b><p class="small mut">Pour un envoi groupé depuis ton téléphone ou un service d'envoi de SMS.</p><button class="btn sm sec" onclick="copyText(Comm.st.cible.map(p=>mobileDe(p)||(telsDe(p)[0]||{}).n||'').join(', '))">Copier les numéros</button> <button class="btn sm sec" onclick="Comm.verifier()">CSV personnalisé</button></div></div>`}`;
     Comm.st.cible = cible;
     UI.modal('Envoyer un ' + (st.canal === 'sms' ? 'SMS' : 'mail') + ' type', html, [{ label: 'Fermer' }, { label: '✓ Noter l\'envoi dans les fiches', onClick: () => { Comm.noter(); } }], { wide: true, nofocus: true });
   },
@@ -326,7 +328,7 @@ Bonjour {prenom},
   choixRep(pid, v) { Comm.st.rep[pid] = v; Comm.majRep(); },
   toutRep(v) { Comm.st.repDef = v; Comm.st.rep = {}; Comm.renderEnvoi(); },
   majRep() {
-    const st = Comm.st, R = Comm.repartir(); st.cible = st.canal === 'sms' ? R.sms : R.mail;
+    const st = Comm.st, R = Comm.repartir(); st.exclus = st.exclus || {}; st.cible = (st.canal === 'sms' ? R.sms : R.mail).filter(p => !st.exclus[p.id]);
     const tb = $$('#cmtab button'); if (tb[0]) tb[0].textContent = `✉ Mail (${R.mail.length})`; if (tb[1]) tb[1].textContent = `📱 SMS (${R.sms.length})`;
     const c = $('#rep_cnt'); if (c) c.innerHTML = Comm.repResume(R);
     const e = $('#env_cnt b'); if (e) e.textContent = st.cible.length;
@@ -356,6 +358,48 @@ Bonjour {prenom},
     Comm.memoriser('un par un');
     const l = Comm.st.cible;
     UI.modal('Envoi un par un', `<div class="tablewrap" style="max-height:60vh"><table><tbody>${l.map((p, i) => `<tr><td><b>${esc(P.full(p))}</b><div class="small mut">${esc(Comm.st.canal === 'sms' ? (mobileDe(p) || (telsDe(p)[0] || {}).n || '') : Comm.adr(p))}</div></td><td class="right"><a class="btn sm" href="${esc(Comm.lien(p))}" target="_blank" rel="noopener" onclick="Comm.noter(['${p.id}']);this.textContent='✓ envoyé';this.classList.add('ok')">${Comm.st.canal === 'sms' ? 'SMS' : 'Mail'}</a></td></tr>`).join('')}</tbody></table></div>`, [{ label: 'Fermer' }], { wide: true });
+  },
+  /* vérification des destinataires avant d'éditer le fichier de publipostage : lire, décocher, retirer */
+  verifier() {
+    const st = Comm.st, R = Comm.repartir(), sms = st.canal === 'sms'; st.exclus = st.exclus || {};
+    const base = sms ? R.sms : R.mail;
+    const coord = p => sms ? (mobileDe(p) || (telsDe(p)[0] || {}).n || '') : Comm.adr(p);
+    const vus = {}; base.forEach(p => { const k = coord(p).toLowerCase().replace(/\s/g, ''); vus[k] = (vus[k] || 0) + 1; });
+    const alertes = p => { const c = coord(p), k = c.toLowerCase().replace(/\s/g, ''), a = [];
+      if (!c) a.push(['aucune ' + (sms ? 'numéro' : 'adresse'), 'r']);
+      else if (!sms && !/^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/i.test(c)) a.push(['adresse douteuse', 'r']);
+      if (!sms && /@ac-[a-z-]+\.fr$/i.test(c)) a.push(['académique', 'w']);
+      if (c && vus[k] > 1) a.push(['en double', 'w']);
+      return a.map(([t, cl]) => `<span class="tag ${cl}">${t}</span>`).join(' '); };
+    const tri = base.slice().sort((a, b) => P.full(a).localeCompare(P.full(b), 'fr'));
+    const html = `<p class="small">Lis la liste avant d'éditer le fichier. <b>Décoche</b> les personnes à qui ce ${sms ? 'SMS' : 'mail'} ne doit pas partir : elles ne seront pas dans le fichier (elles restent bien sûr dans le fichier des adhérents).</p>
+      <div class="toolbar" style="margin:.3rem 0;flex-wrap:wrap;gap:.3rem"><input id="vd_q" placeholder="🔍 Chercher un nom ou une adresse" style="flex:1 1 220px" oninput="Comm.vdFiltre()">
+        <button class="btn sm sec" onclick="Comm.vdTout(true)">Tout cocher</button><button class="btn sm sec" onclick="Comm.vdTout(false)">Tout décocher</button>
+        ${sms ? '' : '<button class="btn sm sec" onclick="Comm.vdAcad()">Décocher les adresses académiques</button>'}</div>
+      <p class="small" id="vd_cnt"></p>
+      <div class="tablewrap" style="max-height:55vh;overflow:auto"><table data-notx="1"><thead><tr><th></th><th>Nom</th><th>${sms ? 'Portable' : 'Adresse mail'}</th><th></th></tr></thead><tbody>${tri.map(p => `<tr data-vd="${p.id}" data-q="${esc((P.full(p) + ' ' + coord(p)).toLowerCase())}" data-acad="${!sms && /@ac-[a-z-]+\.fr$/i.test(coord(p)) ? 1 : ''}" style="${st.exclus[p.id] ? 'opacity:.45' : ''}">
+        <td><input type="checkbox" ${st.exclus[p.id] ? '' : 'checked'} onchange="Comm.vdMaj()" aria-label="Garder ${esc(P.full(p))}"></td>
+        <td><b>${esc(P.full(p))}</b></td><td style="font-family:monospace;word-break:break-all">${esc(coord(p)) || '<span class="mut">—</span>'}</td><td class="nowrap">${alertes(p)}</td></tr>`).join('')}</tbody></table></div>`;
+    UI.modal('Vérifier les destinataires', html, [
+      { label: '← Retour', onClick: () => { Comm.vdLire(); setTimeout(() => Comm.renderEnvoi(), 30); } },
+      { label: '⬇ Éditer le fichier', onClick: () => { const n = Comm.vdLire(); if (!n) { UI.toast('Aucun destinataire coché', 'r'); return false; } Comm.csv(); UI.toast('Fichier édité pour ' + plural(n, 'destinataire'), 'g'); setTimeout(() => Comm.renderEnvoi(), 30); } }
+    ], { wide: true, nofocus: true });
+    Comm.vdMaj();
+  },
+  vdLignes() { return $$('#modal tr[data-vd]'); },
+  vdMaj() {
+    let n = 0, t = 0; Comm.vdLignes().forEach(tr => { const c = tr.querySelector('input').checked; t++; if (c) n++; tr.style.opacity = c ? '' : '.45'; });
+    const e = $('#vd_cnt'); if (e) e.innerHTML = `<b>${n}</b> destinataire(s) coché(s) sur ${t}${t - n ? ` · <span style="color:#C80030">${t - n} retiré(s)</span>` : ''}`;
+    const b = $$('#modal .mfoot button')[1]; if (b) b.textContent = `⬇ Éditer le fichier (${n})`;
+  },
+  vdFiltre() { const q = ($('#vd_q').value || '').toLowerCase().trim(); Comm.vdLignes().forEach(tr => { tr.style.display = !q || tr.dataset.q.includes(q) ? '' : 'none'; }); },
+  vdTout(v) { Comm.vdLignes().forEach(tr => { if (tr.style.display !== 'none') tr.querySelector('input').checked = v; }); Comm.vdMaj(); },
+  vdAcad() { Comm.vdLignes().forEach(tr => { if (tr.dataset.acad) tr.querySelector('input').checked = false; }); Comm.vdMaj(); },
+  /* enregistre les choix : décochés = exclus ; renvoie le nombre de cochés et met à jour la cible */
+  vdLire() {
+    const st = Comm.st; st.exclus = st.exclus || {}; let n = 0;
+    Comm.vdLignes().forEach(tr => { const id = tr.dataset.vd; if (tr.querySelector('input').checked) { delete st.exclus[id]; n++; } else st.exclus[id] = 1; });
+    const R = Comm.repartir(); st.cible = (st.canal === 'sms' ? R.sms : R.mail).filter(p => !st.exclus[p.id]); return n;
   },
   csv() {
     Comm.memoriser('publipostage CSV');
