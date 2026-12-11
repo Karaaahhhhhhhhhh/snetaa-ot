@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 11/12/2026 : **version n°130** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 11/12/2026 : **version n°131** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 
 
 ## Reprise dans une nouvelle discussion (11/12/2026)
@@ -11,6 +11,7 @@ La discussion précédente s'est terminée sur la soirée électorale du 10/12/2
 - **Module élections professionnelles : NE PAS le retirer ni le mettre en veille** tant que Christophe ne le demande pas explicitement. La mise en veille (masquer les menus, garder les données, réactivable pour 2030) reste prévue, plus tard, sur demande.
 - **Application autonome `resultats/`** (Résultats 2026) : en ligne, installable à part (manifeste id `./resultats-2026`, icône urne orange ; le manifeste principal a désormais `id ./index.html` et `scope ./index.html` pour que les deux applis coexistent sur le téléphone). Le résultat national du CSA MEN y est injecté automatiquement (majDonnees). Les listes FO de l'appli ne marquent plus aucun adhérent SNETAA dans le code (cases à cocher sur l'appareil).
 - **Résultats académiques 2026** : outils et données dans `outils/resultats-2026/` (voir LISEZMOI). Bilan FO : 16 sièges sur 174. Les adhérents SNETAA à surligner sur les listes FO se passent dans un fichier JSON hors dépôt.
+- **n°131** : modèle « 🙏 Mail 2026 : merci et résultats (vous) » (id mail-v26-merci, catégorie Élections, texte validé par Christophe le 11/12) ; majModelesV7 (drapeau modelesV7) l'ajoute s'il manque.
 - **FAIT n°130** (demande du 10/12) : case « Ajouter au mail la préconisation… » (National.preco, cochée par défaut, non mémorisée) sur la page Différences → national ; paragraphe National.PRECO_MAIL ajouté avant « Merci de bien vouloir mettre à jour… ». Texte de la demande : dans le mail au national « différences de fichier » (page Différences → national), ajouter un paragraphe de préconisation : que les bulletins d'adhésion, les formulaires d'adhésion en ligne et les messages du national aux adhérents (relances, etc.) invitent à donner une **adresse mail personnelle plutôt qu'académique**, parce que (1) pendant les élections professionnelles on n'a pas le droit d'écrire sur les boîtes académiques, (2) quand un adhérent change d'académie on perd le contact, alors qu'avec une adresse perso on peut encore le relancer et apprendre ainsi son changement d'académie.
 - Autres idées en attente : voir « En attente / idées » en bas de ce document.
 

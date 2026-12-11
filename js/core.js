@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-11 n°130';
+const APP_VERSION = '2026-12-11 n°131';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -326,7 +326,7 @@ function migrate() {
   if (!D.modeles.length && (typeof Comm !== "undefined" && Comm)) D.modeles = Comm.defaultModeles();
   if ((typeof Comm !== "undefined" && Comm) && D.modeles.length) Comm.defaultModeles().forEach(m => { if ((['adhesion', 'sms-adhesion', 'relance-adh-encours', 'sms-relance-adh'].includes(m.id) || /^sms-v26-|^mail-v26-/.test(m.id)) && !D.modeles.some(x => x.id === m.id)) D.modeles.push(m); });
   majCorrectifV2();
-  majModelesV3(); majModelesV4();
+  majModelesV3(); majModelesV4(); majModelesV7();
   if ((typeof Comm !== 'undefined' && Comm) && !(D.meta.majFaites || {}).lienVote) { D.modeles.forEach(Comm.avecLienVote); (D.meta.majFaites = D.meta.majFaites || {}).lienVote = todayISO(); }
   { // déc. 2026 : bonne adresse du portail des élections dans les modèles et les liens utiles déjà enregistrés
     const bon = 'https://electionspro2026.education-superieur-recherche-jeunesse-sports.gouv.fr/portail/accueil', vieux = /https:\/\/(www\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/electionspro2026|electionspro2026\.education-superieur-recherche-jeunesse-sports\.gouv\.fr\/portail\/identification-portail-electeur)/g;
@@ -413,6 +413,13 @@ function majModelesV4() {
   if (manuel && !D.modeles.some(x => x.id === 'sms-v26-accompagne-tu')) { manuel.id = 'sms-v26-accompagne-tu'; manuel.perso = true; manuel.cat = manuel.cat || 'elections'; manuel.canal = manuel.canal || 'sms'; }
   let aj = 0; Comm.defaultModeles().filter(n => ids.includes(n.id)).forEach(n => { if (!D.modeles.some(x => x.id === n.id)) { D.modeles.push(n); aj++; } });
   M.modelesV6 = todayISO() + ' : ' + aj + ' ajoutés' + (manuel ? ', modèle manuel repris' : '');
+}
+/* n°131 : mail de remerciement après les élections (ajouté s'il manque) */
+function majModelesV7() {
+  const M = D.meta.majFaites = D.meta.majFaites || {}; if (M.modelesV7 || typeof Comm === 'undefined' || !D.modeles.length) return;
+  const ids = ['mail-v26-merci']; let aj = 0;
+  Comm.defaultModeles().filter(n => ids.includes(n.id)).forEach(n => { if (!D.modeles.some(x => x.id === n.id)) { D.modeles.push(n); aj++; } });
+  M.modelesV7 = todayISO() + ' : ' + aj + ' ajouté(s)';
 }
 function majPonctuelles() {
   // n°100 : première intégration des données de la liste électorale déjà importée (affectation, statut, civilité)
