@@ -1,6 +1,6 @@
 # Point de reprise — application SNETAA-FO Orléans-Tours
 
-État au 11/12/2026 : **version n°133** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
+État au 11/12/2026 : **version n°134** en ligne (https://karaaahhhhhhhhhh.github.io/snetaa-ot/, dépôt `Karaaahhhhhhhhhh/snetaa-ot`, branche `main`).
 
 
 ## Reprise dans une nouvelle discussion (11/12/2026)
@@ -11,6 +11,7 @@ La discussion précédente s'est terminée sur la soirée électorale du 10/12/2
 - **Module élections professionnelles : NE PAS le retirer ni le mettre en veille** tant que Christophe ne le demande pas explicitement. La mise en veille (masquer les menus, garder les données, réactivable pour 2030) reste prévue, plus tard, sur demande.
 - **Application autonome `resultats/`** (Résultats 2026) : en ligne, installable à part (manifeste id `./resultats-2026`, icône urne orange ; le manifeste principal a désormais `id ./index.html` et `scope ./index.html` pour que les deux applis coexistent sur le téléphone). Le résultat national du CSA MEN y est injecté automatiquement (majDonnees). Les listes FO de l'appli ne marquent plus aucun adhérent SNETAA dans le code (cases à cocher sur l'appareil).
 - **Résultats académiques 2026** : outils et données dans `outils/resultats-2026/` (voir LISEZMOI). Bilan FO : 16 sièges sur 174. Les adhérents SNETAA à surligner sur les listes FO se passent dans un fichier JSON hors dépôt.
+- **n°134** : modèle « Mail 2026 : merci et résultats – RECTIFICATIF (vous) » (id mail-v26-merci-rectif, validé le 11/12) : objet « [SNETAA-FO] Rectificatif – … », paragraphe d'excuses en tête, signature écrite en dur (pas {signature}), exclu du guide de vote ; majModelesV8.
 - **n°133** : écran « Vérifier les destinataires » (Comm.verifier, vdMaj/vdLire…) avant l'édition du CSV de publipostage (mail et SMS) : liste triée par nom avec adresse/numéro lisible, recherche, cases à décocher, « Décocher les adresses académiques », alertes (académique, en double, adresse douteuse) ; les décochés vont dans Comm.st.exclus et sortent de st.cible (donc aussi de un-par-un, copie cachée, copie des adresses et de l'envoi mémorisé) ; « tout rétablir » dans la fenêtre d'envoi.
 - **n°132** : Comm.SANS_GUIDE (ids exclus de avecLienVote : pas de lien du guide ajouté d'office) ; mail-v26-merci sans {signature} (la boîte Thunderbird ajoute sa signature) ; majMerciV2 corrige le modèle déjà installé s'il n'a pas été modifié à la main.
 - **n°131** : modèle « 🙏 Mail 2026 : merci et résultats (vous) » (id mail-v26-merci, catégorie Élections, texte validé par Christophe le 11/12) ; majModelesV7 (drapeau modelesV7) l'ajoute s'il manque.
