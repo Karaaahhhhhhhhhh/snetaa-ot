@@ -44,25 +44,57 @@ const CR = {
         <div style="max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:.3rem .5rem">${iv.map(i => `<label class="chk" style="display:flex;gap:.4rem;align-items:flex-start;margin:.2rem 0"><input type="checkbox" class="cr_i" value="${esc(i.id)}" data-ouv="${Interv.ouverte(i) ? 1 : ''}" checked><span><span class="tag ${Interv.ouverte(i) ? 'w' : 'ok'}">${Interv.ouverte(i) ? 'En cours' : 'Clôturée'}</span> <b>${esc(i.objet || i.type || 'Intervention')}</b> <span class="small mut">contact le ${fmtDate(i.date)} · ${plural(Interv.etapes(i).length, 'étape')}</span></span></label>`).join('')}</div>` : ''}
       <h3 style="margin:.8rem 0 .3rem">Options</h3>
       <label class="chk"><input type="checkbox" id="cr_pj" checked> Joindre les pièces (captures d'écran, contenu des mails)</label><br>
-      <label class="chk"><input type="checkbox" id="cr_conf" checked> Mention « Document interne et confidentiel »</label>`;
+      <label class="chk"><input type="checkbox" id="cr_conf" checked> Mention « Document interne et confidentiel »</label>
+      <div class="card" style="margin-top:.6rem;padding:.5rem .7rem;border-left:4px solid #601080"><label class="chk" style="font-weight:600"><input type="checkbox" id="cr_anon" onchange="CR.anonMaj()"> 🕶 Anonymiser le document</label>
+        <div class="small mut" id="cr_anon_d" style="margin:.2rem 0 0 1.6rem">Remplace le nom et le prénom du collègue par « le collègue », retire ses coordonnées, son n° d'adhérent, sa date de naissance et le nom de son établissement (seul le département reste), masque les adresses mail et les numéros de téléphone dans tous les textes, et ne reproduit pas les captures d'écran (elles peuvent montrer des noms).</div>
+        <div class="alert w small" id="cr_anon_w" style="display:none;margin:.4rem 0 0">Les noms d'autres personnes cités dans les textes (chef d'établissement, collègues…) ne peuvent pas être repérés automatiquement : relis le PDF avant de le transmettre.</div></div>`;
     UI.modal('Compte rendu de suivi (PDF)', html, [
       { label: 'Annuler' },
       { label: '📄 Créer le PDF', onClick: m => {
-        const o = { parties: $$('.cr_p', m).filter(c => c.checked).map(c => c.value), interv: $$('.cr_i', m).filter(c => c.checked).map(c => c.value), pj: $('#cr_pj', m).checked, conf: $('#cr_conf', m).checked };
+        const o = { parties: $$('.cr_p', m).filter(c => c.checked).map(c => c.value), interv: $$('.cr_i', m).filter(c => c.checked).map(c => c.value), pj: $('#cr_pj', m).checked, conf: $('#cr_conf', m).checked, anon: $('#cr_anon', m).checked };
+        if (o.anon) { o.parties = o.parties.filter(k => k !== 'coord'); }
         if (!o.parties.length) { UI.toast('Coche au moins une partie', 'r'); return false; }
         setTimeout(() => CR.imprimer(pid, o), 50);
       } }
     ], { wide: true });
   },
+  anonMaj() {
+    const on = $('#cr_anon').checked, c = $('#modal .cr_p[value="coord"]');
+    if (c) { c.checked = !on; c.disabled = on; }
+    $('#cr_anon_w').style.display = on ? '' : 'none';
+  },
+  /* jetons à masquer : nom(s), prénom(s), parties locales des adresses mail */
+  jetons(p) {
+    const l = [p.nom, p.prenom, p.nomNaissance, ...(p.nomsAutres || []), ...(p.prenomsAutres || [])]
+      .flatMap(x => String(x || '').split(/[\s\-']+/)).map(x => x.trim()).filter(x => x.length >= 2);
+    return Array.from(new Set(l)).sort((a, b) => b.length - a.length);
+  },
+  masquer(txt, jet) {
+    let t = String(txt || '');
+    t = t.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[adresse mail masquée]');
+    t = t.replace(/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/g, '[téléphone masqué]');
+    jet.forEach(j => { const r = new RegExp('(^|[^\\p{L}])' + j.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'giu'); t = t.replace(r, '$1[X]'); });
+    return t.replace(/\[X\](\s+\[X\])+/g, '[X]');
+  },
+  /* passe sur tout le texte du document une fois construit */
+  anonymiser(z, p) {
+    const jet = CR.jetons(p), w = document.createTreeWalker(z, NodeFilter.SHOW_TEXT); let n; const l = [];
+    while ((n = w.nextNode())) l.push(n);
+    l.forEach(x => { const v = CR.masquer(x.nodeValue, jet); if (v !== x.nodeValue) x.nodeValue = v; });
+    $$('img', z).forEach(i => i.setAttribute('alt', ''));
+  },
   coche(mode) { $$('#modal .cr_i').forEach(c => { c.checked = mode === null ? true : mode === 'ouv' ? !!c.dataset.ouv : false; }); },
 
   /* ---------- construction du document ---------- */
+  depLib(p) { const d = P.dep(p); return d ? (REF.departements[d] || '') + ' (' + d + ')' : ''; },
+  mandLib(m, o) { return o && o.anon ? (Mandats.type(m.type)[1] || 'Mandat') : Mandats.libelle(m); },
   kv(l) { const r = l.filter(x => x[1]); return r.length ? `<table class="mini kvt">${r.map(([a, b]) => `<tr><td class="kl">${esc(a)}</td><td>${b}</td></tr>`).join('')}</table>` : '<p class="m">Non renseigné.</p>'; },
   canal(c) { return (REF.canaux.find(x => x[0] === c) || ['', c || ''])[1]; },
   pieces(l, pj) {
     if (!l || !l.length) return '';
     if (!pj) return `<div class="m">${plural(l.length, 'pièce jointe', 'pièces jointes')} (non reproduites)</div>`;
     const im = l.filter(x => x.type === 'image'), au = l.filter(x => x.type !== 'image');
+    if (pj === 'sansimages' && im.length) return `<div class="m">${plural(im.length, 'capture d\'écran non reproduite', 'captures d\'écran non reproduites')} (anonymisation)</div>` + CR.pieces(au, true);
     return (im.length ? `<div class="pjs">${im.map(x => `<img class="pj" src="${fichierSur(x.data)}" alt="${esc(x.nom || '')}">`).join('')}</div>` : '')
       + au.map(x => x.type === 'mail'
         ? `<div class="mailpj"><b>✉ ${esc(x.objet || x.nom || 'Mail')}</b>${x.de ? ' — de ' + esc(x.de) : ''}${x.a ? ' — à ' + esc(x.a) : ''}${x.date ? ' — ' + esc(/^\d{4}-\d{2}-\d{2}$/.test(x.date) ? fmtDate(x.date) : fmtDT(x.date)) : ''}<div class="txt">${esc(x.texte || '')}</div></div>`
@@ -75,12 +107,12 @@ const CR = {
     const mandEnCours = Mandats.de(p);
     const nOuv = (p.interventions || []).filter(Interv.ouverte).length, nTot = (p.interventions || []).length;
     const aff = (p.affectations || []).find(a => a.principal) || (p.affectations || [])[0];
-    let h = `<div class="rp cr"><div class="tete"><img src="img/logo-snetaa.png" alt=""><div style="flex:1"><div class="t1">Compte rendu de suivi</div><div class="t2">${esc(p.civilite ? p.civilite + ' ' : '')}${esc(P.full(p))}</div>
-      <div class="t3">${esc([cat, st[1], aff ? aff.nom + (aff.ville ? ' (' + aff.ville + ')' : '') : ''].filter(Boolean).join(' · '))}<br>Établi le ${fmtDate(todayISO())}${typeof ME !== 'undefined' && ME && userName(ME.id) ? ' par ' + esc(userName(ME.id)) : ''} · SNETAA-FO Orléans-Tours</div></div></div>
+    let h = `<div class="rp cr"><div class="tete"><img src="img/logo-snetaa.png" alt=""><div style="flex:1"><div class="t1">Compte rendu de suivi</div><div class="t2">${o.anon ? 'Dossier anonymisé' : esc(p.civilite ? p.civilite + ' ' : '') + esc(P.full(p))}</div>
+      <div class="t3">${esc([cat, st[1], o.anon ? CR.depLib(p) : aff ? aff.nom + (aff.ville ? ' (' + aff.ville + ')' : '') : ''].filter(Boolean).join(' · '))}<br>Établi le ${fmtDate(todayISO())}${typeof ME !== 'undefined' && ME && userName(ME.id) ? ' par ' + esc(userName(ME.id)) : ''} · SNETAA-FO Orléans-Tours</div></div></div>
       ${o.conf ? '<div class="conf">Document interne et confidentiel : il contient des données personnelles. Ne pas diffuser.</div>' : ''}
       <div class="kpis"><div class="k"><div class="v">${esc(cat || '—')}</div><div class="l">${esc({ ajour: 'Cotisation à jour', retard: 'Cotisation à relancer', ancien: 'Ancien adhérent', inconnu: 'Cotisation non renseignée' }[P.cotis(p)] || '')}</div></div>
         <div class="k o"><div class="v">${nOuv}</div><div class="l">intervention(s) en cours sur ${nTot}</div></div>
-        <div class="k g"><div class="v">${mandEnCours.length}</div><div class="l">mandat(s) en cours${mandEnCours.length ? ' : ' + esc(mandEnCours.map(Mandats.libelle).join(', ')) : ''}</div></div></div>`;
+        <div class="k g"><div class="v">${mandEnCours.length}</div><div class="l">mandat(s) en cours${mandEnCours.length ? ' : ' + esc(mandEnCours.map(m => CR.mandLib(m, o)).join(', ')) : ''}</div></div></div>`;
 
     if (has('coord')) {
       const tels = telsDe(p, true).map(t => `<span class="nw">${t.mobile ? 'Portable' : 'Fixe'} : ${esc(t.n)}</span>`).join('<br>');
@@ -95,7 +127,7 @@ const CR = {
         ['Statut / corps', esc(st[1] || '')], ['Discipline', esc(p.discipline ? p.discipline + ' — ' + discLabel(p.discipline) : '')], ['Carrière', esc(Carriere.resume(p) || '')],
         ['Corps antérieurs', esc((p.statutsAnterieurs || []).map(s => STATUT(s)[1] || s).join(', '))], ['Département', esc(P.dep(p) ? P.dep(p) + ' ' + (REF.departements[P.dep(p)] || '') : '')],
         ['Militant référent', esc(userName(p.militant) || '')],
-        ['Affectation(s)', (p.affectations || []).map(a => `${a.principal ? '★ ' : ''}<b>${esc(a.nom || '')}</b> ${esc([a.uai, a.ville, a.quotite].filter(Boolean).join(' · '))}`).join('<br>')]])}</div>`;
+        ['Affectation(s)', o.anon ? esc(CR.depLib(p) ? 'établissement · ' + CR.depLib(p) : '') : (p.affectations || []).map(a => `${a.principal ? '★ ' : ''}<b>${esc(a.nom || '')}</b> ${esc([a.uai, a.ville, a.quotite].filter(Boolean).join(' · '))}`).join('<br>')]])}</div>`;
     }
     if (has('adh')) {
       const l = (p.cotisations || []).slice().sort((a, b) => a.periode < b.periode ? 1 : -1);
@@ -107,7 +139,7 @@ const CR = {
     }
     if (has('mand')) {
       const l = (p.mandats || []).slice().sort((a, b) => (b.debut || '') < (a.debut || '') ? -1 : 1);
-      h += `<div class="bloc"><h2>Mandats</h2><table><thead><tr><th>Mandat</th><th>Du</th><th>Au</th><th></th></tr></thead><tbody>${l.map(m => `<tr><td>${esc(Mandats.libelle(m))}</td><td class="nw">${fmtDate(m.debut)}</td><td class="nw">${fmtDate(m.fin)}</td><td>${Mandats.actif(m) ? 'en cours' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      h += `<div class="bloc"><h2>Mandats</h2><table><thead><tr><th>Mandat</th><th>Du</th><th>Au</th><th></th></tr></thead><tbody>${l.map(m => `<tr><td>${esc(CR.mandLib(m, o))}</td><td class="nw">${fmtDate(m.debut)}</td><td class="nw">${fmtDate(m.fin)}</td><td>${Mandats.actif(m) ? 'en cours' : ''}</td></tr>`).join('')}</tbody></table></div>`;
     }
     if (has('interv') && CR.hist()) {
       h += `<h2>Interventions suivies (${ivs.length})</h2>` + (ivs.map(i => {
@@ -135,14 +167,15 @@ const CR = {
       h += `<div class="bloc"><h2>Reclassements</h2>` + l.map(d => `<div class="etape"><div class="eh">${d.mode === 'contr' ? 'Indice de contractuel · recrutement ' + fmtDate(d.dateRecrutement) : esc(d.corps || '') + ' · ' + esc(d.concours || '') + ' · effet ' + fmtDate(d.dateEffet)}</div><div>${esc(d.resume || 'non calculée')}</div><div class="m">${plural((d.periodes || []).length, 'période')}, dont ${(d.periodes || []).filter(x => x.source === 'piece').length} justifiée(s) par une pièce</div></div>`).join('') + `<div class="m">Le détail de chaque estimation s'édite depuis l'onglet Reclassement (« Fiche PDF »).</div></div>`;
     }
     if (has('notes') && p.notes) h += `<div class="bloc"><h2>Notes de la fiche</h2><div class="txt">${esc(p.notes)}</div></div>`;
-    h += `<div class="pied">SNETAA-FO Orléans-Tours · Compte rendu de suivi de ${esc(P.full(p))} établi le ${fmtDate(todayISO())} à partir de l'application de gestion syndicale.${o.conf ? ' Document interne et confidentiel.' : ''}</div></div>`;
+    h += `<div class="pied">SNETAA-FO Orléans-Tours · Compte rendu de suivi ${o.anon ? '(dossier anonymisé)' : 'de ' + esc(P.full(p))} établi le ${fmtDate(todayISO())} à partir de l'application de gestion syndicale.${o.conf ? ' Document interne et confidentiel.' : ''}</div></div>`;
     return h;
   },
   imprimer(pid, o) {
     const p = P.get(pid); if (!p) return;
     let z = $('#printzone'); if (!z) { z = document.createElement('div'); z.id = 'printzone'; document.body.appendChild(z); }
-    z.innerHTML = CR.html(p, o); document.body.classList.add('printing');
-    log('Compte rendu de suivi (PDF)', P.full(p));
+    if (o.anon) o.pj = o.pj ? 'sansimages' : false;
+    z.innerHTML = CR.html(p, o); if (o.anon) CR.anonymiser(z, p); document.body.classList.add('printing');
+    log('Compte rendu de suivi (PDF)' + (o.anon ? ' anonymisé' : ''), P.full(p));
     const fin = () => { document.body.classList.remove('printing'); z.innerHTML = ''; window.removeEventListener('afterprint', fin); };
     window.addEventListener('afterprint', fin);
     const ims = Array.from(z.querySelectorAll('img')).filter(i => !i.complete);
