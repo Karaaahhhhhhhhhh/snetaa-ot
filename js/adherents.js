@@ -220,6 +220,7 @@ const Adh = {
         ${tel && can('com.envoyer') ? `<button class="btn sec" onclick="Comm.envoyerSelection(['${p.id}'],'sms')">SMS</button><a class="btn sec" href="tel:${esc(phoneIntl(tel))}">☎ Appeler</a>` : ''}
         ${can('com.envoyer') && p.statut !== 'RETR' && p.categorie !== 'externe' && (p.categorie !== 'adherent' || ['ancien', 'retard'].includes(P.cotis(p))) ? `<button class="btn ok" onclick="Comm.envoyerSelection(['${p.id}'],null,'adhesion')">Proposer l'adhésion</button>` : ''}
         ${can('adh.modifier') ? `<button class="btn sec" onclick="Interv.nouvelle('${p.id}')">+ Intervention</button><button class="btn sec" onclick="Adh.importMessage('${p.id}')">⇩ Archiver un message</button><button class="btn sec" onclick="Adh.menu('${p.id}')">Autres actions ▾</button>` : ''}
+        <button class="btn sec" onclick="CR.ouvrir('${p.id}')" title="Compte rendu de suivi du dossier, à enregistrer en PDF">📄 Compte rendu</button>
       </div></div></div>${Valid.bandeau(p)}`;
     const tabs = [['id', 'Identité & affectation'], ['cotis', 'Adhésion & cotisations'], ['mand', `Mandats (${Mandats.de(p).length})`], ['hist', `Historique (${p.interventions.length + p.messages.length})`], ['mut', `Mutations (${(p.mutations || []).length})`], ['recl', `Reclassement (${(D.reclassements || []).filter(x => x.pid === p.id).length})`], ['vote', 'Élections'], ['reu', 'Réunions'], ['nat', 'Fichier national']];
     if (!can('adh.historique')) tabs.splice(tabs.findIndex(t => t[0] === 'hist'), 1);
