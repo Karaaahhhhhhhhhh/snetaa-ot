@@ -72,6 +72,7 @@ CsSauv.page = function () {
   return `<div class="card"><h2>Où sont mes notes ?</h2><p class="small">Les séances, notes, votes, suites et interlocuteurs du carnet sont enregistrés avec les autres données de l'application, sur cet appareil, et compris dans ses <b>sauvegardes chiffrées</b>. Ils ne sont jamais envoyés aux membres de l'équipe.</p>
     ${can('adm.sauvegarde') ? `<button class="btn" onclick="App.go('sauvegarde')">💾 Ouvrir la page Sauvegarde</button>` : ''}</div>
     <div class="card"><h2>Version autonome du carnet</h2><p class="small">Le carnet existe aussi en fichier seul, utilisable hors de l'application. Pour passer de l'un à l'autre :</p>
+    <p><a class="btn o" href="${CS_URL_AUTONOME}" target="_blank" rel="noopener">📲 Ouvrir et installer la version autonome</a></p>
     <div class="row"><button class="btn sec" onclick="$('#f_rest').click()">⇪ Reprendre une sauvegarde du carnet autonome</button><input type="file" id="f_rest" accept=".json" hidden onchange="CsSauv.importer(this.files[0]);this.value=''"><button class="btn ghost" onclick="CsSauv.exporter()">⇩ Exporter pour le carnet autonome</button></div></div>`;
 };
 const csRendre = CsApp.rendre;
@@ -83,4 +84,33 @@ if (INTEGRE) {
     $('#main').innerHTML = `<div class="cs cs-in"><div class="cs-bar"><button class="back btn sm" id="cs-back" style="display:none" onclick="CsApp.retour()">‹ Séances</button><div style="flex:1;min-width:0"><h1 id="cs-titre">Carnet de séance</h1><div class="small mut" id="cs-sous"></div></div></div><nav class="tabs" id="cs-tabs"></nav><main id="cs-main"></main></div>`;
     CsApp.rendre();
   };
+}
+/* ---------- Installation de la version autonome (icône sur l'écran d'accueil / le bureau) ---------- */
+const CS_URL_AUTONOME = 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/carnet/';
+const CsInst = {
+  evt: null,
+  installee() { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } },
+  ios() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  enLigne() { return /^https?:/.test(location.protocol) && /\/carnet\//.test(location.pathname); },
+  async installer() {
+    if (CsInst.evt) { CsInst.evt.prompt(); const r = await CsInst.evt.userChoice.catch(() => null); CsInst.evt = null; CsInst.maj(); if (r && r.outcome === 'accepted') toast('Carnet installé : son icône est sur ton écran d\'accueil.'); return; }
+    modal('Installer le carnet', CsInst.aide(), [{ l: 'Fermer' }]);
+  },
+  aide() {
+    if (!CsInst.enLigne()) return `<p>Pour avoir l'icône du carnet sur ton téléphone ou ton ordinateur, ouvre sa version en ligne puis installe-la :</p><p><a href="${CS_URL_AUTONOME}" target="_blank" rel="noopener"><b>${CS_URL_AUTONOME}</b></a></p><p class="small mut">Ensuite tout fonctionne sans réseau, et tes notes restent sur l'appareil. Elles ne passent pas d'elles-mêmes d'une version à l'autre : utilise la sauvegarde chiffrée.</p>`;
+    if (CsInst.ios()) return `<ol><li>Ouvre cette page dans <b>Safari</b>.</li><li>Touche le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li></ol>`;
+    return `<ol><li><b>Android (Chrome)</b> : menu <b>⋮</b> → <b>Installer l'application</b> (ou « Ajouter à l'écran d'accueil »).</li><li><b>Ordinateur (Chrome, Edge)</b> : icône <b>⊕</b> ou écran avec flèche à droite de la barre d'adresse → <b>Installer</b>.</li></ol><p class="small mut">Le carnet s'ouvre alors dans sa propre fenêtre, avec son icône, même sans réseau.</p>`;
+  },
+  maj() { const b = $('#cs-inst'); if (b) b.style.display = !INTEGRE && !CsInst.installee() ? '' : 'none'; }
+};
+if (!INTEGRE) {
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); CsInst.evt = e; CsInst.maj(); });
+  window.addEventListener('appinstalled', () => { CsInst.evt = null; CsInst.maj(); });
+  const csPageSauvAuto = CsSauv.page;
+  CsSauv.page = function () {
+    if (INTEGRE) return csPageSauvAuto();
+    return (CsInst.installee() ? '' : `<div class="card"><h2>📲 Installer le carnet</h2><p class="small">Ajoute l'icône du carnet sur ton téléphone ou ton ordinateur : il s'ouvrira comme une application, même sans réseau.</p><button class="btn o" onclick="CsInst.installer()">Installer</button></div>`) + csPageSauvAuto();
+  };
+  if ('serviceWorker' in navigator && CsInst.enLigne()) navigator.serviceWorker.register('sw.js').catch(() => { });
+  setTimeout(CsInst.maj, 0);
 }

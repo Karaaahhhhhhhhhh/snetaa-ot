@@ -671,7 +671,7 @@ const Sauv = {
     return `<div class="card"><h2>Sauvegarde</h2><p class="small">Tout est enregistré <b>dans ce navigateur, sur cet appareil</b>, et fonctionne sans réseau. Une sauvegarde chiffrée permet de retrouver tes notes ou de les passer du téléphone à l'ordinateur.</p>
       <p class="small mut">Dernière sauvegarde : ${S.prefs.lastBackup ? new Date(S.prefs.lastBackup).toLocaleString('fr-FR') : 'jamais'} · ${S.seances.length} séance(s), ${S.interlocuteurs.length} interlocuteur(s) · ${(taille / 1024).toFixed(0)} Ko</p>
       <div class="row"><button class="btn" onclick="Sauv.exporter()">💾 Sauvegarder (chiffré)</button><button class="btn sec" onclick="$('#f_rest').click()">⇪ Restaurer ou fusionner</button><input type="file" id="f_rest" accept=".json" hidden onchange="Sauv.importer(this.files[0]);this.value=''"></div></div>
-      <div class="card"><h2>Intégration à l'application SNETAA-FO</h2><p class="small">Ce carnet est conçu pour devenir un module de l'application SNETAA-FO : la même sauvegarde pourra y être reprise, avec tes séances, notes et suites.</p></div>
+      <div class="card"><h2>Avec l'application SNETAA-FO</h2><p class="small">Le carnet existe aussi dans l'application SNETAA-FO (Vie syndicale → Carnet de séance). Pour y passer tes séances, notes et suites : sauvegarde ici, puis, dans le carnet de l'application, onglet Sauvegarde → « Reprendre une sauvegarde du carnet autonome ».</p></div>
       <div class="card"><h2>Effacer</h2><p class="small">Supprime toutes les données de cet appareil (pense à sauvegarder avant).</p><button class="btn r" onclick="Sauv.effacer()">Tout effacer sur cet appareil</button></div>`;
   },
   async exporter() {

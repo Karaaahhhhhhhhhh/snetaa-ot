@@ -39,6 +39,7 @@ css = re.sub(r'\n\s*\n', '\n', css).strip()
 
 # ---------- JS : objets préfixés Cs, encapsulés ----------
 NOMS = ['I', 'Seance', 'Prep', 'Notes', 'Votes', 'Suites', 'CR', 'Imp', 'Sauv', 'App', 'Hote', 'Crypt']
+EXPOSES = NOMS + ['Inst']
 for n in NOMS:
     js = re.sub(r'(?<![\w.$])' + n + r'(?=\.)', 'Cs' + n, js)
     js = js.replace('const ' + n + ' = ', 'const Cs' + n + ' = ')
@@ -81,7 +82,7 @@ entete = """/* =================================================================
 sortie = entete + "(function () {\n'use strict';\nconst CS_CSS = " + repr(css).replace('\\n', '\\n') + ";\n" \
     + "(function () { if (document.getElementById('cs-style')) return; const st = document.createElement('style'); st.id = 'cs-style'; st.textContent = CS_CSS; document.head.appendChild(st); })();\n" \
     + js.replace("\nCsApp.rendre", "\nCsApp.rendre") + "\n" + integ \
-    + "\nObject.assign(window, { " + ', '.join('Cs' + n for n in NOMS if n not in ('Hote',)) + " });\n})();\n"
+    + "\nObject.assign(window, { " + ', '.join('Cs' + n for n in EXPOSES if n not in ('Hote',)) + " });\n})();\n"
 (R / 'js/carnet.js').write_text(sortie, encoding='utf-8')
 
 # ---------- version autonome ----------
@@ -92,13 +93,17 @@ coquille = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#601080">
 <title>Carnet de séance</title>
+@@TETE@@
 <style>#printzone{display:none}@media print{@page{size:A4;margin:16mm 15mm}body.printing>*:not(#printzone){display:none!important}body.printing{background:#fff}body.printing #printzone{display:block}}</style>
 </head>
 <body class="cs">
-<header class="top"><button class="back" id="cs-back" style="display:none" onclick="CsApp.retour()">‹</button><div style="flex:1;min-width:0"><h1 id="cs-titre">Carnet de séance</h1><div class="sub" id="cs-sous">SNETAA-FO · FNEC FP-FO Orléans-Tours</div></div></header>
+<header class="top"><button class="back" id="cs-back" style="display:none" onclick="CsApp.retour()">‹</button><div style="flex:1;min-width:0"><h1 id="cs-titre">Carnet de séance</h1><div class="sub" id="cs-sous">SNETAA-FO · FNEC FP-FO Orléans-Tours</div></div><button class="back" id="cs-inst" style="display:none" onclick="CsInst.installer()" title="Installer le carnet">📲 Installer</button></header>
 <main id="cs-main"></main>
 <nav class="tabs" id="cs-tabs"></nav>
 <script>
 """ + sortie.replace('</script', '<\\/script') + "</script>\n</body>\n</html>\n"
-(R / 'outils/carnet/Carnet de seance.html').write_text(coquille, encoding='utf-8')
+import base64
+fav = base64.b64encode((R / 'carnet/favicon-64.png').read_bytes()).decode()
+(R / 'outils/carnet/Carnet de seance.html').write_text(coquille.replace('@@TETE@@', '<link rel="icon" type="image/png" href="data:image/png;base64,' + fav + '">'), encoding='utf-8')
+(R / 'carnet/index.html').write_text(coquille.replace('@@TETE@@', '<meta name="description" content="Carnet de séance : prise de notes des instances et réunions syndicales, hors ligne.">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" href="favicon-64.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Carnet">'), encoding='utf-8')
 print('ok', len(sortie))

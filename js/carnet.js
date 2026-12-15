@@ -590,7 +590,7 @@ const CsSauv = {
     return `<div class="card"><h2>Sauvegarde</h2><p class="small">Tout est enregistré <b>dans ce navigateur, sur cet appareil</b>, et fonctionne sans réseau. Une sauvegarde chiffrée permet de retrouver tes notes ou de les passer du téléphone à l'ordinateur.</p>
       <p class="small mut">Dernière sauvegarde : ${S.prefs.lastBackup ? new Date(S.prefs.lastBackup).toLocaleString('fr-FR') : 'jamais'} · ${S.seances.length} séance(s), ${S.interlocuteurs.length} interlocuteur(s) · ${(taille / 1024).toFixed(0)} Ko</p>
       <div class="row"><button class="btn" onclick="CsSauv.exporter()">💾 Sauvegarder (chiffré)</button><button class="btn sec" onclick="$('#f_rest').click()">⇪ Restaurer ou fusionner</button><input type="file" id="f_rest" accept=".json" hidden onchange="CsSauv.importer(this.files[0]);this.value=''"></div></div>
-      <div class="card"><h2>Intégration à l'application SNETAA-FO</h2><p class="small">Ce carnet est conçu pour devenir un module de l'application SNETAA-FO : la même sauvegarde pourra y être reprise, avec tes séances, notes et suites.</p></div>
+      <div class="card"><h2>Avec l'application SNETAA-FO</h2><p class="small">Le carnet existe aussi dans l'application SNETAA-FO (Vie syndicale → Carnet de séance). Pour y passer tes séances, notes et suites : sauvegarde ici, puis, dans le carnet de l'application, onglet Sauvegarde → « Reprendre une sauvegarde du carnet autonome ».</p></div>
       <div class="card"><h2>Effacer</h2><p class="small">Supprime toutes les données de cet appareil (pense à sauvegarder avant).</p><button class="btn r" onclick="CsSauv.effacer()">Tout effacer sur cet appareil</button></div>`;
   },
   async exporter() {
@@ -716,6 +716,7 @@ CsSauv.page = function () {
   return `<div class="card"><h2>Où sont mes notes ?</h2><p class="small">Les séances, notes, votes, suites et interlocuteurs du carnet sont enregistrés avec les autres données de l'application, sur cet appareil, et compris dans ses <b>sauvegardes chiffrées</b>. Ils ne sont jamais envoyés aux membres de l'équipe.</p>
     ${can('adm.sauvegarde') ? `<button class="btn" onclick="App.go('sauvegarde')">💾 Ouvrir la page Sauvegarde</button>` : ''}</div>
     <div class="card"><h2>Version autonome du carnet</h2><p class="small">Le carnet existe aussi en fichier seul, utilisable hors de l'application. Pour passer de l'un à l'autre :</p>
+    <p><a class="btn o" href="${CS_URL_AUTONOME}" target="_blank" rel="noopener">📲 Ouvrir et installer la version autonome</a></p>
     <div class="row"><button class="btn sec" onclick="$('#f_rest').click()">⇪ Reprendre une sauvegarde du carnet autonome</button><input type="file" id="f_rest" accept=".json" hidden onchange="CsSauv.importer(this.files[0]);this.value=''"><button class="btn ghost" onclick="CsSauv.exporter()">⇩ Exporter pour le carnet autonome</button></div></div>`;
 };
 const csRendre = CsApp.rendre;
@@ -728,6 +729,35 @@ if (INTEGRE) {
     CsApp.rendre();
   };
 }
+/* ---------- Installation de la version autonome (icône sur l'écran d'accueil / le bureau) ---------- */
+const CS_URL_AUTONOME = 'https://karaaahhhhhhhhhh.github.io/snetaa-ot/carnet/';
+const CsInst = {
+  evt: null,
+  installee() { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } },
+  ios() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); },
+  enLigne() { return /^https?:/.test(location.protocol) && /\/carnet\//.test(location.pathname); },
+  async installer() {
+    if (CsInst.evt) { CsInst.evt.prompt(); const r = await CsInst.evt.userChoice.catch(() => null); CsInst.evt = null; CsInst.maj(); if (r && r.outcome === 'accepted') toast('Carnet installé : son icône est sur ton écran d\'accueil.'); return; }
+    modal('Installer le carnet', CsInst.aide(), [{ l: 'Fermer' }]);
+  },
+  aide() {
+    if (!CsInst.enLigne()) return `<p>Pour avoir l'icône du carnet sur ton téléphone ou ton ordinateur, ouvre sa version en ligne puis installe-la :</p><p><a href="${CS_URL_AUTONOME}" target="_blank" rel="noopener"><b>${CS_URL_AUTONOME}</b></a></p><p class="small mut">Ensuite tout fonctionne sans réseau, et tes notes restent sur l'appareil. Elles ne passent pas d'elles-mêmes d'une version à l'autre : utilise la sauvegarde chiffrée.</p>`;
+    if (CsInst.ios()) return `<ol><li>Ouvre cette page dans <b>Safari</b>.</li><li>Touche le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li></ol>`;
+    return `<ol><li><b>Android (Chrome)</b> : menu <b>⋮</b> → <b>Installer l'application</b> (ou « Ajouter à l'écran d'accueil »).</li><li><b>Ordinateur (Chrome, Edge)</b> : icône <b>⊕</b> ou écran avec flèche à droite de la barre d'adresse → <b>Installer</b>.</li></ol><p class="small mut">Le carnet s'ouvre alors dans sa propre fenêtre, avec son icône, même sans réseau.</p>`;
+  },
+  maj() { const b = $('#cs-inst'); if (b) b.style.display = !INTEGRE && !CsInst.installee() ? '' : 'none'; }
+};
+if (!INTEGRE) {
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); CsInst.evt = e; CsInst.maj(); });
+  window.addEventListener('appinstalled', () => { CsInst.evt = null; CsInst.maj(); });
+  const csPageSauvAuto = CsSauv.page;
+  CsSauv.page = function () {
+    if (INTEGRE) return csPageSauvAuto();
+    return (CsInst.installee() ? '' : `<div class="card"><h2>📲 Installer le carnet</h2><p class="small">Ajoute l'icône du carnet sur ton téléphone ou ton ordinateur : il s'ouvrira comme une application, même sans réseau.</p><button class="btn o" onclick="CsInst.installer()">Installer</button></div>`) + csPageSauvAuto();
+  };
+  if ('serviceWorker' in navigator && CsInst.enLigne()) navigator.serviceWorker.register('sw.js').catch(() => { });
+  setTimeout(CsInst.maj, 0);
+}
 
-Object.assign(window, { CsI, CsSeance, CsPrep, CsNotes, CsVotes, CsSuites, CsCR, CsImp, CsSauv, CsApp, CsCrypt });
+Object.assign(window, { CsI, CsSeance, CsPrep, CsNotes, CsVotes, CsSuites, CsCR, CsImp, CsSauv, CsApp, CsCrypt, CsInst });
 })();
