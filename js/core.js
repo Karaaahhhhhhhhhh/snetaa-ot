@@ -3,7 +3,7 @@
    Noyau : données, référentiels, comptes, droits, navigation
    ========================================================= */
 'use strict';
-const APP_VERSION = '2026-12-14 n°136';
+const APP_VERSION = '2026-12-15 n°137';
 
 /* ---------- Utilitaires ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -736,6 +736,7 @@ const UI = {
     n.push(['publications', 'Publications & adhésion', '📰', 'com.envoyer', 'Communication']);
     n.push(['videos', 'Vidéos & podcasts', '▶', 'com.envoyer', 'Communication']);
     n.push(['reunions', 'Réunions & présences', '◷', 'reu.voir', 'Vie syndicale']);
+    n.push(['carnet', 'Carnet de séance', '✍', 'reu.voir', 'Vie syndicale']);
     n.push(['mandats', 'Mandats S1 / S2 / S3', '★', 'adh.voir', 'Vie syndicale']);
     n.push(['carte', 'Carte & déplacements', '🗺', 'adh.voir', 'Vie syndicale']);
     n.push(['grilles', 'Grilles & rémunérations', '💶', null, 'Ressources']);
