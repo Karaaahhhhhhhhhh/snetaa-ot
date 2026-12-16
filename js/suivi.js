@@ -199,12 +199,20 @@ const Interv = {
       .sort((a, b) => (Interv.ouverte(b) - Interv.ouverte(a)) || (Interv.derniere(a) < Interv.derniere(b) ? 1 : -1));
     const fb = (k, t) => `<button class="btn sm ${Interv.filtre === k ? '' : 'sec'}" onclick="Interv.filtre='${k}';Adh.fiche('${p.id}')">${t}</button>`;
     return `<div class="card"><div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center"><h3 style="margin:0;flex:1">Interventions</h3>${fb('ouv', 'En cours (' + nO + ')')}${fb('clo', 'Clôturées (' + (l.length - nO) + ')')}${fb('tout', 'Toutes (' + l.length + ')')}${mod ? `<button class="btn sm" onclick="Interv.nouvelle('${p.id}')">+ Nouvelle intervention</button>${l.length > 1 ? `<button class="btn sm sec" onclick="Interv.fusionner('${p.id}')" title="Réunir plusieurs interventions en un seul dossier">⧉ Fusionner</button>` : ''}<button class="btn sm sec" title="Importer un dossier de conseil préparé avec Claude" onclick="DossImp.ouvrir('${p.id}')">⇪ Importer un dossier</button>` : ''}</div>
-      ${vis.map(i => Interv.carte(p, i)).join('') || '<p class="mut">Aucune intervention' + (l.length ? ' dans ce filtre' : '') + '.</p>'}</div>`;
+      ${vis.map(i => Interv.carte(p, i)).join('') || '<p class="mut">Aucune intervention' + (l.length ? ' dans ce filtre' : '') + '.</p>'}${Interv.participations(p)}</div>`;
+  },
+  /* étapes d'autres dossiers auxquelles cette personne a pris part (vocal envoyé, accompagnement…) */
+  participations(p) {
+    const r = [];
+    (D.personnes || []).forEach(q => (q.interventions || []).forEach(i => Interv.etapes(i).forEach(e => (e.participants || []).forEach(x => { if (x.pid === p.id && q.id !== p.id) r.push({ q, i, e, x }); }))));
+    if (!r.length) return '';
+    r.sort((a, b) => (a.e.date || '') < (b.e.date || '') ? 1 : -1);
+    return `<details style="margin-top:.6rem"><summary><b>A pris part à ${plural(r.length, 'étape')} dans d'autres dossiers</b></summary><table class="mini" style="margin-top:.4rem"><tbody>${r.map(({ q, i, e, x }) => `<tr><td class="nw">${fmtDate(e.date)}</td><td><a href="#/fiche/${q.id}">${esc(P.full(q))}</a> · ${esc(i.objet || i.type || 'Intervention')}</td><td>${esc(e.quoi || '')}</td><td class="mut">${esc(x.role || '')}</td></tr>`).join('')}</tbody></table></details>`;
   },
   carte(p, i) {
     const ouv = Interv.ouverte(i), et = Interv.etapes(i), mod = can('adh.modifier'), canal = (REF.canaux.find(c => c[0] === i.canal) || ['', i.canal || ''])[1];
     return `<details class="interv ${ouv ? 'ouv' : ''}" ${ouv || Interv._ouvrir === i.id ? 'open' : ''}><summary><span class="tag ${ouv ? 'w' : 'ok'}">${ouv ? 'En cours' : 'Clôturée'}</span> <b>${esc(i.objet || i.type || 'Intervention')}</b> <span class="small mut">${esc([i.objet ? i.type : '', canal, 'contact le ' + fmtDate(i.date), plural(et.length, 'étape'), et.length ? 'dernière le ' + fmtDate(Interv.derniere(i)) : '', !ouv && i.dateCloture ? 'clôturée le ' + fmtDate(i.dateCloture) : ''].filter(Boolean).join(' · '))}</span></summary>
-      <div class="timeline" style="margin-top:.6rem">${et.map(e => `<div class="it"><b>${fmtDate(e.date)} — ${esc(e.quoi || 'Étape')}</b>${e.origine ? ' <span class="tag" title="Étape venue d\'une intervention fusionnée">' + esc(e.origine) + '</span>' : ''}${e.auteur ? ' <span class="small mut">par ' + esc(userName(e.auteur)) + '</span>' : ''} ${mod && !e.ancien ? `<button class="btn sm ghost noprint" onclick="Interv.etape('${p.id}','${i.id}','${e.id}')">Modifier</button>` : ''}${e.texte ? `<div class="msg">${esc(e.texte)}</div>` : ''}${Pieces.html(e.pieces)}</div>`).join('') || '<p class="mut small">Aucune étape notée.</p>'}</div>
+      <div class="timeline" style="margin-top:.6rem">${et.map(e => `<div class="it"><b>${fmtDate(e.date)} — ${esc(e.quoi || 'Étape')}</b>${e.origine ? ' <span class="tag" title="Étape venue d\'une intervention fusionnée">' + esc(e.origine) + '</span>' : ''}${e.auteur ? ' <span class="small mut">par ' + esc(userName(e.auteur)) + '</span>' : ''} ${mod && !e.ancien ? `<button class="btn sm ghost noprint" onclick="Interv.etape('${p.id}','${i.id}','${e.id}')">Modifier</button>` : ''}${typeof Part !== 'undefined' ? Part.html(e.participants) : ''}${e.texte ? `<div class="msg">${esc(e.texte)}</div>` : ''}${Pieces.html(e.pieces)}</div>`).join('') || '<p class="mut small">Aucune étape notée.</p>'}</div>
       ${mod ? `<p class="noprint" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.2rem"><button class="btn sm" onclick="Interv.etape('${p.id}','${i.id}')">+ Ajouter une étape (réponse, relance…)</button>${ouv ? `<button class="btn sm sec" onclick="Interv.statut('${p.id}','${i.id}',false)">✓ Clôturer</button>` : `<button class="btn sm sec" onclick="Interv.statut('${p.id}','${i.id}',true)">↺ Rouvrir</button>`}<button class="btn sm ghost" onclick="Interv.modifier('${p.id}','${i.id}')">Modifier l'en-tête</button><button class="btn sm ghost" onclick="Adh.supprItem('${p.id}','interventions','${i.id}')">Supprimer</button></p>` : ''}
       <div class="small mut">Ouverte par ${esc(userName(i.auteur) || '—')}</div></details>`;
   },
@@ -247,16 +255,17 @@ const Interv = {
     const e = eid ? i.etapes.find(x => x.id === eid) : { date: todayISO(), quoi: Interv.ouverte(i) ? 'Réponse apportée' : 'Note interne', texte: '' };
     Pieces.cur = (e.pieces || []).map(x => Object.assign({}, x));
     UI.modal((eid ? 'Modifier l\'étape' : 'Nouvelle étape') + ' — ' + (i.objet || i.type), `<div class="frow"><div class="f"><label>Date</label><input type="date" id="e_d" value="${esc(e.date)}"></div><div class="f" style="flex:2"><label>Quoi ?</label>${Interv.choixQuoi(e.quoi)}</div></div>
-      <div class="f"><label>Texte</label><textarea id="e_x" style="min-height:140px">${esc(e.texte || '')}</textarea></div>${typeof Transcr !== 'undefined' ? Transcr.zone() : ''}${Pieces.zone()}
+      <div class="f"><label>Texte</label><textarea id="e_x" style="min-height:140px">${esc(e.texte || '')}</textarea></div>${typeof Transcr !== 'undefined' ? Transcr.zone() : ''}${typeof Part !== 'undefined' ? Part.zone() : ''}${Pieces.zone()}
       ${Interv.ouverte(i) ? '<label class="chk"><input type="checkbox" id="e_c"> Clôturer l\'intervention après cette étape</label>' : ''}`,
       [...(eid ? [{ label: 'Supprimer l\'étape', cls: 'red', onClick: () => { i.etapes = i.etapes.filter(x => x.id !== eid); P.touch(p); Interv._ouvrir = i.id; App.route(); } }] : []), { label: 'Annuler' }, { label: 'Enregistrer', onClick: m => {
         const t = m.querySelector('#e_x').value.trim(); if (!t && !Pieces.cur.length) { UI.toast('Étape vide : écris un texte ou joins un élément', 'r'); return false; }
-        Object.assign(e, { date: m.querySelector('#e_d').value || todayISO(), quoi: Interv.lireQuoi(m) || 'Étape', texte: t, pieces: Pieces.cur });
+        Object.assign(e, { date: m.querySelector('#e_d').value || todayISO(), quoi: Interv.lireQuoi(m) || 'Étape', texte: t, pieces: Pieces.cur, participants: typeof Part !== 'undefined' ? Part.cur.slice() : (e.participants || []) });
         if (!eid) { e.id = uid(); e.auteur = ME.id; i.etapes.push(e); }
         const c = m.querySelector('#e_c'); if ((c && c.checked) || /^clôture$/i.test(e.quoi)) { i.statut = 'clôturée'; i.dateCloture = e.date; }
         Pieces.cur = []; P.touch(p); log('Intervention : étape', P.full(p) + ' — ' + e.quoi); Interv._ouvrir = i.id; App.route();
       } }], { wide: true });
     Pieces.armer($('#modal'), e.pieces);
+    if (typeof Part !== 'undefined') Part.armer(e.participants);
   },
   statut(pid, iid, ouvrir) {
     const p = P.get(pid), i = p.interventions.find(x => x.id === iid);

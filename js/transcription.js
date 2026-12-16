@@ -58,6 +58,7 @@ const Transcr = {
         const ent = `[Transcription automatique d'un vocal (${dur}) — à relire]\n`;
         x.value = (x.value.trim() ? x.value.trim() + '\n\n' : '') + ent + d.texte;
         const s = $('#e_qs'); if (s && /^(Réponse apportée|Note interne)$/.test(s.value) && Interv.QUOI.includes('Message vocal reçu')) { s.value = 'Message vocal reçu'; s.dispatchEvent(new Event('change')); }
+        if (typeof Part !== 'undefined') Part.auteurVocal();
         if (joindre) {
           if (f.size > Pieces.MAX) UI.toast('Fichier audio trop lourd pour être joint (3 Mo maximum) : seul le texte est gardé', 'w');
           else { Pieces.cur.push({ id: uid(), type: 'fichier', nom: f.name || 'vocal', data: await readFile(f, 'dataurl') }); Pieces.maj(); }

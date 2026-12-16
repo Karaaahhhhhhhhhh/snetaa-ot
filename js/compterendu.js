@@ -146,7 +146,7 @@ const CR = {
         const et = Interv.etapes(i), ouv = Interv.ouverte(i);
         return `<div class="dos"><div class="dh"><span class="etat ${ouv ? 'ouv' : ''}">${ouv ? 'En cours' : 'Clôturée'}</span> <b>${esc(i.objet || i.type || 'Intervention')}</b></div>
           <div class="m">${esc([i.objet ? i.type : '', CR.canal(i.canal), 'premier contact le ' + fmtDate(i.date), !ouv && i.dateCloture ? 'clôturée le ' + fmtDate(i.dateCloture) : '', i.auteur ? 'suivie par ' + userName(i.auteur) : ''].filter(Boolean).join(' · '))}</div>
-          ${et.map(e => `<div class="etape"><div class="eh">${fmtDate(e.date)} — ${esc(e.quoi || 'Étape')}${e.auteur ? ' <span class="m">(' + esc(userName(e.auteur)) + ')</span>' : ''}</div>${e.texte ? `<div class="txt">${esc(e.texte)}</div>` : ''}${CR.pieces(e.pieces, o.pj)}</div>`).join('') || '<p class="m">Aucune étape notée.</p>'}</div>`;
+          ${et.map(e => `<div class="etape"><div class="eh">${fmtDate(e.date)} — ${esc(e.quoi || 'Étape')}${e.auteur ? ' <span class="m">(' + esc(userName(e.auteur)) + ')</span>' : ''}</div>${(e.participants || []).length && typeof Part !== 'undefined' ? '<div class="m">👥 ' + esc(Part.texte(e.participants)) + '</div>' : ''}${e.texte ? `<div class="txt">${esc(e.texte)}</div>` : ''}${CR.pieces(e.pieces, o.pj)}</div>`).join('') || '<p class="m">Aucune étape notée.</p>'}</div>`;
       }).join('') || '<p class="m">Aucune intervention retenue.</p>');
     }
     if (has('msg') && CR.hist()) {
