@@ -386,7 +386,7 @@ const Votants = {
     if (Droits.roles(exp).includes('admin')) throw new Error('un administrateur n\'envoie pas de retour');
     const perms = Droits.perms(exp), autorises = Secu.perimetreIds(exp);
     r.militant = { id: exp.id, prenom: exp.prenom, nom: exp.nom };
-    const CHAMPS_NOUVEAU = ['id', 'nom', 'prenom', 'civilite', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'telPortable', 'telFixe', 'telsAutres', 'notes', 'vote', 'interventions', 'messages', 'created'];
+    const CHAMPS_NOUVEAU = ['id', 'nom', 'prenom', 'civilite', 'categorie', 'statut', 'discipline', 'affectations', 'email', 'telPortable', 'telFixe', 'telsAutres', 'notes', 'vote', 'interventions', 'messages', 'piecesDossier', 'created'];
     r.personnes = (Array.isArray(r.personnes) ? r.personnes : []).filter(np => np && typeof np.id === 'string' && (!P.get(np.id) || autorises.has(np.id)));
     r.validations = (Array.isArray(r.validations) ? r.validations : []).filter(v => v && v.par === exp.id && (autorises.has(v.pid) || r.personnes.some(n => n.id === v.pid)));
     r.journal = (Array.isArray(r.journal) ? r.journal : []).map(j => Object.assign({}, j, { u: exp.id }));
@@ -414,7 +414,7 @@ const Votants = {
       ['email', 'telPortable', 'telFixe', 'notes'].forEach(k => { if (np[k] && np[k] !== p[k] && !(r.validations || []).some(v => v.pid === p.id && v.statut === 'attente' && v.champs && v.champs[k])) champs[k] = { avant: p[k] || '', apres: np[k] }; });
       if (Object.keys(champs).length && !(D.validations || []).some(v => v.pid === p.id && v.statut === 'attente' && v.par === r.militant.id && JSON.stringify(v.champs) === JSON.stringify(champs))) { D.validations = D.validations || []; D.validations.push({ id: uid(), pid: p.id, nom: P.full(p), type: 'modif', champs, date: r.date, par: r.militant.id, statut: 'attente', source: 'retour' }); }
       const ch = [];
-      ['interventions', 'messages'].forEach(k => { const s = new Set(p[k].map(x => x.id)); (np[k] || []).forEach(x => { if (!s.has(x.id)) p[k].push(x); }); });
+      ['interventions', 'messages', 'piecesDossier'].forEach(k => { p[k] = p[k] || []; const s = new Set(p[k].map(x => x.id)); (np[k] || []).forEach(x => { if (!s.has(x.id)) p[k].push(x); }); });
       if (ch.length) P.touch(p, ch); nMaj++;
     });
     /* propositions faites sur l'appareil du militant (modifications, radiations…) */

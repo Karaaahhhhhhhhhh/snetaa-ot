@@ -13,6 +13,7 @@ const CR = {
     ['adh', 'Adhésion et cotisations'],
     ['mand', 'Mandats'],
     ['interv', 'Interventions suivies (dossiers, étapes)'],
+    ['pdoss', 'Pièces justificatives du dossier'],
     ['msg', 'Messages archivés et contacts'],
     ['mut', 'Mutations'],
     ['recl', 'Reclassements'],
@@ -25,6 +26,7 @@ const CR = {
       coord: true, pro: true, adh: true,
       mand: (p.mandats || []).length > 0,
       interv: CR.hist() && (p.interventions || []).length > 0,
+      pdoss: CR.hist() && (p.piecesDossier || []).length > 0,
       msg: CR.hist() && ((p.messages || []).length + ((p.vote && p.vote.contacts) || []).length) > 0,
       mut: (p.mutations || []).length > 0,
       recl: (D.reclassements || []).some(x => x.pid === p.id),
@@ -148,6 +150,11 @@ const CR = {
           <div class="m">${esc([i.objet ? i.type : '', CR.canal(i.canal), 'premier contact le ' + fmtDate(i.date), !ouv && i.dateCloture ? 'clôturée le ' + fmtDate(i.dateCloture) : '', i.auteur ? 'suivie par ' + userName(i.auteur) : ''].filter(Boolean).join(' · '))}</div>
           ${et.map(e => `<div class="etape"><div class="eh">${fmtDate(e.date)} — ${esc(e.quoi || 'Étape')}${e.auteur ? ' <span class="m">(' + esc(userName(e.auteur)) + ')</span>' : ''}</div>${(e.participants || []).length && typeof Part !== 'undefined' ? '<div class="m">👥 ' + esc(Part.texte(e.participants)) + '</div>' : ''}${e.texte ? `<div class="txt">${esc(e.texte)}</div>` : ''}${CR.pieces(e.pieces, o.pj)}</div>`).join('') || '<p class="m">Aucune étape notée.</p>'}</div>`;
       }).join('') || '<p class="m">Aucune intervention retenue.</p>');
+    }
+    if (has('pdoss') && CR.hist()) {
+      const l = (p.piecesDossier || []).slice().sort((a, b) => (a.date || '') < (b.date || '') ? -1 : 1);
+      h += `<h2>Pièces justificatives (${l.length})</h2>` + l.map(x => { const iv = x.iid && (p.interventions || []).find(i => i.id === x.iid);
+        return `<div class="etape"><div class="eh">${fmtDate(x.date)} — ${esc(x.nature || 'Pièce')}${x.titre ? ' : ' + esc(x.titre) : ''}</div>${iv ? `<div class="m">Rattachée à : ${esc(iv.objet || iv.type || 'Intervention')}</div>` : ''}${CR.pieces(x.fichiers, o.pj)}</div>`; }).join('');
     }
     if (has('msg') && CR.hist()) {
       const items = [...(p.messages || []).map(m => ({ d: m.date, k: 'm', o: m })), ...((p.vote && p.vote.contacts) || []).map(c => ({ d: c.date, k: 'c', o: c }))].sort((a, b) => (a.d || '') < (b.d || '') ? 1 : -1);
