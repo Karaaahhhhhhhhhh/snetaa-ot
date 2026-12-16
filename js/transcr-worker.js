@@ -1,17 +1,22 @@
 /* Transcription des vocaux (Whisper) dans le navigateur, hors de la page :
    l'audio ne quitte jamais l'appareil. Seul le modèle est téléchargé (une fois,
    puis gardé en cache par le navigateur). */
-import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
-
-env.allowLocalModels = false;
-let asr = null, courant = '';
+/* bibliothèque (transformers.js 4.3.2) et moteur de calcul (onnxruntime-web) hébergés avec l'application :
+   seul le modèle Whisper vient de Hugging Face (une fois, puis en cache) */
+const LIB = new URL('vendor/transformers.min.js', self.location).href;
+const ORT = { mjs: new URL('vendor/ort/ort-wasm-simd-threaded.mjs', self.location).href, wasm: new URL('vendor/ort/ort-wasm-simd-threaded.wasm', self.location).href };
+let T = null, asr = null, courant = '';
 
 self.onmessage = async e => {
   const { audio, modele } = e.data;
   try {
+    if (!T) {
+      try { T = await import(LIB); T.env.allowLocalModels = false; T.env.backends.onnx.wasm.wasmPaths = ORT; }
+      catch (x) { self.postMessage({ type: 'err', etape: 'lib', msg: 'bibliothèque de transcription non chargée (' + ((x && x.message) || x) + ')' }); return; }
+    }
     if (!asr || courant !== modele) {
       const fichiers = {};
-      asr = await pipeline('automatic-speech-recognition', modele, {
+      asr = await T.pipeline('automatic-speech-recognition', modele, {
         dtype: 'q8', device: 'wasm',
         progress_callback: p => {
           if (p.status === 'progress' && p.file) {

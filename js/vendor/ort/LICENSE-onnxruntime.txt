@@ -1,0 +1,3 @@
+onnxruntime-web 1.31.0-dev.20260914 (Microsoft) — licence MIT
+https://github.com/microsoft/onnxruntime/blob/main/LICENSE
+Fichiers : ort-wasm-simd-threaded.mjs / .wasm (moteur de calcul WebAssembly utilisé par transformers.js)

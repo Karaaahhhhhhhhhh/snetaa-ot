@@ -45,12 +45,12 @@ const Transcr = {
     const t0 = Date.now();
     Transcr.st(`Préparation de la transcription (${dur} d'audio)…`);
     if (!Transcr.w) Transcr.w = new Worker('js/transcr-worker.js', { type: 'module' });
-    Transcr.w.onerror = e => { Transcr.fin(); Transcr.st('La transcription n\'a pas pu démarrer (connexion nécessaire la première fois, pour télécharger le modèle).', 'err'); };
+    Transcr.w.onerror = e => { Transcr.fin(); Transcr.w = null; Transcr.st('Le moteur de transcription n\'a pas pu démarrer' + (e && e.message ? ' : ' + esc(e.message) : '') + '. Actualise la page (Ctrl + F5) et réessaie.', 'err'); };
     Transcr.w.onmessage = async e => {
       const d = e.data;
       if (d.type === 'dl') Transcr.st(`Téléchargement du modèle de transcription (première fois seulement${d.mo ? ', ' + d.mo + ' Mo' : ''}) : <b>${d.pct} %</b>`);
       else if (d.type === 'run') Transcr.st(`Transcription en cours (${dur} d'audio)… ⏳ Cela peut prendre environ la durée du vocal. Tu peux continuer à écrire.`);
-      else if (d.type === 'err') { Transcr.fin(); Transcr.st(/fetch|network|load/i.test(d.msg) ? 'Le modèle de transcription n\'a pas pu être téléchargé : une connexion internet est nécessaire la première fois. Réessaie une fois connecté.' : 'Échec de la transcription : ' + esc(d.msg), 'err'); }
+      else if (d.type === 'err') { Transcr.fin(); Transcr.st(d.etape === 'lib' ? 'Impossible de charger le moteur de transcription : ' + esc(d.msg) + '. Actualise la page (Ctrl + F5) et réessaie.' : /fetch|network|load/i.test(d.msg) ? 'Le modèle de transcription n\'a pas pu être téléchargé : une connexion internet est nécessaire la première fois. Réessaie une fois connecté.' : 'Échec de la transcription : ' + esc(d.msg), 'err'); }
       else if (d.type === 'ok') {
         Transcr.fin();
         if (!d.texte) { Transcr.st('Aucune parole reconnue dans ce vocal.', 'err'); return; }
