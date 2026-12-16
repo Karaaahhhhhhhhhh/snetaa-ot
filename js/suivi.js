@@ -154,7 +154,7 @@ const Pieces = {
 
 /* ---------- Interventions en plusieurs étapes ---------- */
 const Interv = {
-  QUOI: ['Demande du collègue', 'Réponse apportée', 'Demande de précisions', 'Relance', 'Appel téléphonique', 'Mail envoyé', 'Mail reçu', 'Rendez-vous / audience', 'Démarche auprès de l\'administration', 'Réponse de l\'administration', 'Note interne', 'Clôture'],
+  QUOI: ['Demande du collègue', 'Réponse apportée', 'Demande de précisions', 'Relance', 'Appel téléphonique', 'Mail envoyé', 'Mail reçu', 'Message vocal reçu', 'Rendez-vous / audience', 'Démarche auprès de l\'administration', 'Réponse de l\'administration', 'Note interne', 'Clôture'],
   filtre: 'tout',
   ouverte(i) { return i.statut === 'en cours'; },
   etapes(i) { const l = (i.etapes || []).slice(); if (i.detail) l.unshift({ id: '_', date: i.date, quoi: 'Détail', texte: i.detail, ancien: true }); return l.sort((a, b) => (a.date || '') < (b.date || '') ? -1 : 1); },
@@ -234,16 +234,24 @@ const Interv = {
     UI.modal('Modifier l\'intervention', Interv.entete(i) + (i.detail ? `<div class="f"><label>Détail (ancienne saisie)</label><textarea id="i_x" style="min-height:120px">${esc(i.detail)}</textarea></div>` : ''),
       [{ label: 'Annuler' }, { label: 'Enregistrer', onClick: m => { Interv.lireEntete(m, i); if (m.querySelector('#i_x')) i.detail = m.querySelector('#i_x').value; P.touch(p); Interv._ouvrir = i.id; App.route(); } }], { wide: true });
   },
+  /* « Quoi ? » : liste déroulante complète (plus de champ pré-rempli à effacer) + « Autre… » libre */
+  choixQuoi(v) {
+    const std = Interv.QUOI.includes(v), autre = v && !std;
+    return `<select id="e_qs" onchange="const a=this.value==='__autre';document.getElementById('e_q').style.display=a?'':'none';if(a)document.getElementById('e_q').focus()">
+      ${Interv.QUOI.map(q => `<option${q === v ? ' selected' : ''}>${esc(q)}</option>`).join('')}<option value="__autre"${autre ? ' selected' : ''}>Autre (préciser)…</option></select>
+      <input id="e_q" placeholder="Préciser l'étape" value="${autre ? esc(v) : ''}" style="margin-top:.3rem;${autre ? '' : 'display:none'}">`;
+  },
+  lireQuoi(m) { const s = m.querySelector('#e_qs'); return s.value === '__autre' ? m.querySelector('#e_q').value.trim() : s.value; },
   etape(pid, iid, eid) {
     const p = P.get(pid), i = p.interventions.find(x => x.id === iid); i.etapes = i.etapes || [];
     const e = eid ? i.etapes.find(x => x.id === eid) : { date: todayISO(), quoi: Interv.ouverte(i) ? 'Réponse apportée' : 'Note interne', texte: '' };
     Pieces.cur = (e.pieces || []).map(x => Object.assign({}, x));
-    UI.modal((eid ? 'Modifier l\'étape' : 'Nouvelle étape') + ' — ' + (i.objet || i.type), `<div class="frow"><div class="f"><label>Date</label><input type="date" id="e_d" value="${esc(e.date)}"></div><div class="f" style="flex:2"><label>Quoi ?</label><input id="e_q" list="iv_q" value="${esc(e.quoi || '')}">${Interv.datalist()}</div></div>
-      <div class="f"><label>Texte</label><textarea id="e_x" style="min-height:140px">${esc(e.texte || '')}</textarea></div>${Pieces.zone()}
+    UI.modal((eid ? 'Modifier l\'étape' : 'Nouvelle étape') + ' — ' + (i.objet || i.type), `<div class="frow"><div class="f"><label>Date</label><input type="date" id="e_d" value="${esc(e.date)}"></div><div class="f" style="flex:2"><label>Quoi ?</label>${Interv.choixQuoi(e.quoi)}</div></div>
+      <div class="f"><label>Texte</label><textarea id="e_x" style="min-height:140px">${esc(e.texte || '')}</textarea></div>${typeof Transcr !== 'undefined' ? Transcr.zone() : ''}${Pieces.zone()}
       ${Interv.ouverte(i) ? '<label class="chk"><input type="checkbox" id="e_c"> Clôturer l\'intervention après cette étape</label>' : ''}`,
       [...(eid ? [{ label: 'Supprimer l\'étape', cls: 'red', onClick: () => { i.etapes = i.etapes.filter(x => x.id !== eid); P.touch(p); Interv._ouvrir = i.id; App.route(); } }] : []), { label: 'Annuler' }, { label: 'Enregistrer', onClick: m => {
         const t = m.querySelector('#e_x').value.trim(); if (!t && !Pieces.cur.length) { UI.toast('Étape vide : écris un texte ou joins un élément', 'r'); return false; }
-        Object.assign(e, { date: m.querySelector('#e_d').value || todayISO(), quoi: m.querySelector('#e_q').value.trim() || 'Étape', texte: t, pieces: Pieces.cur });
+        Object.assign(e, { date: m.querySelector('#e_d').value || todayISO(), quoi: Interv.lireQuoi(m) || 'Étape', texte: t, pieces: Pieces.cur });
         if (!eid) { e.id = uid(); e.auteur = ME.id; i.etapes.push(e); }
         const c = m.querySelector('#e_c'); if ((c && c.checked) || /^clôture$/i.test(e.quoi)) { i.statut = 'clôturée'; i.dateCloture = e.date; }
         Pieces.cur = []; P.touch(p); log('Intervention : étape', P.full(p) + ' — ' + e.quoi); Interv._ouvrir = i.id; App.route();
