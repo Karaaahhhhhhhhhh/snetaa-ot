@@ -25,12 +25,12 @@ const Contacts = {
     if (typeof ORGAS_DSDEN_2026 === 'undefined') return;
     const M = D.meta.majFaites = D.meta.majFaites || {}, B = Contacts.base(), coupe = nc => { const t = nc.split(' '), k = t.findIndex(w => w === w.toUpperCase() && /[A-ZÀ-Ý]{2}/.test(w)); return [t.slice(0, k).join(' '), t.slice(k).join(' ')]; };
     ORGAS_DSDEN_2026.forEach(O => {
-      const cle = 'orga_' + O.cat.replace(/\W/g, '') + (O.version > 1 ? '_v' + O.version : ''); if (M[cle]) return; let n = 0, m = 0;
+      const cle = O.cle || ('orga_' + O.cat.replace(/\W/g, '') + (O.version > 1 ? '_v' + O.version : '')); if (M[cle]) return; let n = 0, m = 0;
       if (O.version > 1) B.lignes = B.lignes.filter(c => !(c.cat === O.cat && String(c.source || '').startsWith(O.source))); // version corrigée : on remplace les lignes de la version précédente
       const pose = (v, match) => { const ex = B.lignes.find(match); if (ex) { Object.keys(v).forEach(f => { if (v[f]) ex[f] = v[f]; }); m++; } else { B.lignes.push(Object.assign({ id: uid() }, v)); n++; } };
-      O.L.forEach(([service, fonction, nomc, tel, email, note]) => {
+      O.L.forEach(([service, fonction, nomc, tel, email, note, plus]) => {
         const [prenom, nom] = coupe(nomc);
-        pose({ cat: O.cat, dep: O.dep, entite: O.entite, service, fonction, prenom, nom, tel, email, std: O.std, adresse: O.adresse, source: O.source, validite: O.validite, note: note || '' },
+        pose(Object.assign({ cat: O.cat, dep: O.dep, entite: O.entite, service, fonction, prenom, nom, tel, email, std: O.std, adresse: O.adresse, source: O.source, validite: O.validite, note: [note, O.note].filter(Boolean).join(' · ') }, plus || {}),
           c => c.cat === O.cat && norm(c.nom || '') === norm(nom) && norm(c.prenom || '') === norm(prenom) && norm(c.service || '') === norm(service));
       });
       (O.chefs || []).forEach(([etab, ville, fonction, nomc]) => {
